@@ -1,0 +1,12 @@
+/administration
+  X-Robots-Tag: noindex, nofollow
+/administration.html
+  X-Robots-Tag: noindex, nofollow
+/espace-professionnel
+  X-Robots-Tag: noindex, nofollow
+/espace-professionnel.html
+  X-Robots-Tag: noindex, nofollow
+/candidature-envoyee
+  X-Robots-Tag: noindex, follow
+/candidature-envoyee.html
+  X-Robots-Tag: noindex, follow

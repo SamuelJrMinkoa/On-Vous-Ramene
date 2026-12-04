@@ -1,0 +1,403 @@
+(() => {
+  const MAPLIBRE_VERSION = "6.19.0";
+  const BOOKING_URL = "https://onvousramene.simplybook.it/v2/";
+  const MAP_CENTER = [-3.087, 45.777];
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  class OvrRouteSimulator extends HTMLElement {
+    connectedCallback() {
+      if (this.dataset.ready) return;
+      this.dataset.ready = "true";
+      this.innerHTML = `
+        <section class="route-sim" aria-labelledby="route-sim-title">
+          <div class="route-sim-copy">
+            <p class="eyebrow"><span></span> VOTRE RETOUR, EN UN COUP D’ŒIL</p>
+            <h2 id="route-sim-title">Estimez votre trajet</h2>
+            <p class="route-sim-intro">Indiquez votre départ et votre destination. Nous calculons un itinéraire routier réel pour votre propre voiture.</p>
+            <form class="route-form" novalidate>
+              <div class="address-field"><label for="route-origin">Adresse de départ</label><input id="route-origin" name="origin" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-origin-suggestions" aria-expanded="false" placeholder="Ex. Halles du Brézet, Clermont-Ferrand" required><div class="address-suggestions" id="route-origin-suggestions" role="listbox" aria-label="Suggestions pour l’adresse de départ" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
+              <div class="address-field"><label for="route-destination">Adresse d’arrivée</label><input id="route-destination" name="destination" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-destination-suggestions" aria-expanded="false" placeholder="Ex. 12 rue de la Paix, Riom" required><div class="address-suggestions" id="route-destination-suggestions" role="listbox" aria-label="Suggestions pour l’adresse d’arrivée" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
+              <button class="button button-primary route-submit" type="submit">Calculer mon trajet <span aria-hidden="true">↗</span></button>
+              <p class="route-status" role="status" aria-live="polite"></p>
+              <p class="route-privacy-note">Votre saisie est transmise à Geoapify pour proposer des adresses. Le trajet est calculé depuis les suggestions sélectionnées.</p>
+            </form>
+            <div class="route-result" hidden aria-live="polite"></div>
+          </div>
+          <div class="route-map-wrap">
+            <div class="route-map" role="region" aria-label="Carte de l’itinéraire calculé"></div>
+            <div class="route-map-placeholder"><span aria-hidden="true">⌖</span><strong>Votre itinéraire s’affichera ici</strong><small>Carte et estimation après saisie des adresses</small></div>
+            <p class="route-attribution-note">Itinéraire routier estimatif · Le temps réel peut varier selon la circulation.</p>
+          </div>
+        </section>`;
+      this.form = this.querySelector("form");
+      this.status = this.querySelector(".route-status");
+      this.result = this.querySelector(".route-result");
+      this.button = this.querySelector(".route-submit");
+      this.mapNode = this.querySelector(".route-map");
+      this.selectedAddresses = {};
+      this.suggestionState = {};
+      this.addressInputs = [...this.form.querySelectorAll("[data-address]")];
+      this.addressInputs.forEach((input) => this.bindAddressSuggestions(input));
+      this.form.addEventListener("submit", (event) => this.calculate(event));
+      this.mapObserver = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          this.mapObserver.disconnect();
+          this.loadMap();
+        }
+      }, { rootMargin: "250px" });
+      this.mapObserver.observe(this);
+    }
+
+    bindAddressSuggestions(input) {
+      const name = input.name;
+      const list = this.querySelector(`#${input.getAttribute("aria-controls")}`);
+      const hint = input.parentElement.querySelector(".address-hint");
+      this.suggestionState[name] = { input, list, hint, timer: null, controller: null, items: [], activeIndex: -1, lastQuery: "" };
+      const state = this.suggestionState[name];
+      input.addEventListener("input", () => {
+        const state = this.suggestionState[name];
+        delete this.selectedAddresses[name];
+        this.result.hidden = true;
+        state.controller?.abort();
+        this.closeSuggestions(state);
+        const query = input.value.trim();
+        if (query.length < 4) {
+          state.hint.textContent = "Saisissez au moins 4 caractères, puis choisissez une suggestion.";
+          return;
+        }
+        state.hint.textContent = "Recherche de suggestions…";
+        clearTimeout(state.timer);
+        state.timer = setTimeout(() => this.fetchSuggestions(state, query), 450);
+      });
+      input.addEventListener("focus", () => {
+        const state = this.suggestionState[name];
+        if (input.value.trim().length >= 4 && state.lastQuery === input.value.trim() && state.items.length) this.showSuggestions(state);
+      });
+      input.addEventListener("keydown", (event) => {
+        const state = this.suggestionState[name];
+        if (state.list.hidden || !state.items.length) return;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const direction = event.key === "ArrowDown" ? 1 : -1;
+          state.activeIndex = state.activeIndex < 0
+            ? (direction > 0 ? 0 : state.items.length - 1)
+            : (state.activeIndex + direction + state.items.length) % state.items.length;
+          this.updateActiveSuggestion(state);
+        } else if (event.key === "Enter" && state.activeIndex >= 0) {
+          event.preventDefault();
+          this.selectSuggestion(state, state.activeIndex);
+        } else if (event.key === "Escape") {
+          this.closeSuggestions(state);
+        }
+      });
+      list.addEventListener("click", (event) => {
+        const option = event.target.closest("[role=option]");
+        if (option) this.selectSuggestion(state, Number(option.dataset.index));
+      });
+      input.addEventListener("blur", () => setTimeout(() => {
+        if (!list.contains(document.activeElement)) this.closeSuggestions(this.suggestionState[name]);
+      }, 120));
+    }
+
+    async fetchSuggestions(state, query) {
+      const apiKey = window.OVR_MAP_CONFIG?.apiKey?.trim();
+      if (!apiKey) {
+        state.hint.textContent = "La recherche d’adresses sera disponible après la configuration du service cartographique.";
+        return;
+      }
+      state.controller?.abort();
+      state.controller = new AbortController();
+      state.lastQuery = query;
+      const params = new URLSearchParams({ text: query, apiKey, filter: "countrycode:fr", bias: `proximity:${MAP_CENTER[0]},${MAP_CENTER[1]}`, lang: "fr", limit: "5", format: "json" });
+      try {
+        const response = await fetch(`https://api.geoapify.com/v1/geocode/autocomplete?${params}`, { signal: state.controller.signal });
+        if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Vérifiez la clé Geoapify, l’accès à l’API d’autocomplétion et les domaines autorisés." : response.status === 429 ? "Limite de recherches atteinte. Patientez un instant puis réessayez." : "La recherche d’adresses est momentanément indisponible.");
+        const body = await response.json();
+        if (state.input.value.trim() !== query) return;
+        state.items = (body.results || []).filter((item) =>
+          item.lon !== null && item.lon !== undefined && item.lat !== null && item.lat !== undefined &&
+          Number.isFinite(Number(item.lon)) && Number.isFinite(Number(item.lat)) &&
+          (item.result_type === "building" || item.result_type === "amenity" || Boolean(item.housenumber && item.street))
+        );
+        state.activeIndex = -1;
+        this.renderSuggestions(state);
+        if (state.items.length) {
+          state.hint.textContent = "Choisissez l’adresse précise dans la liste pour calculer le trajet.";
+          this.showSuggestions(state);
+        } else {
+          state.hint.textContent = "Aucun point précis trouvé. Ajoutez le numéro et la rue, ou saisissez le nom d’un lieu.";
+          this.closeSuggestions(state);
+        }
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        state.hint.textContent = error.message || "Impossible de charger les suggestions.";
+        this.closeSuggestions(state);
+      }
+    }
+
+    renderSuggestions(state) {
+      state.list.replaceChildren();
+      state.items.forEach((item, index) => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "address-suggestion";
+        option.id = `${state.input.id}-option-${index}`;
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", "false");
+        option.tabIndex = -1;
+        option.dataset.index = String(index);
+        const title = document.createElement("strong");
+        title.textContent = item.formatted || [item.address_line1, item.address_line2].filter(Boolean).join(", ") || "Adresse";
+        const details = document.createElement("small");
+        details.textContent = item.result_type === "building" || item.housenumber ? "Adresse précise" : item.result_type === "amenity" ? "Lieu précis" : [item.postcode, item.city || item.town || item.village].filter(Boolean).join(" · ") || "Adresse précise";
+        option.append(title, details);
+        state.list.append(option);
+      });
+    }
+
+    showSuggestions(state) {
+      if (!state.items.length) return;
+      state.list.hidden = false;
+      state.input.setAttribute("aria-expanded", "true");
+    }
+
+    closeSuggestions(state) {
+      state.list.hidden = true;
+      state.input.setAttribute("aria-expanded", "false");
+      state.input.removeAttribute("aria-activedescendant");
+      state.activeIndex = -1;
+    }
+
+    updateActiveSuggestion(state) {
+      [...state.list.querySelectorAll("[role=option]")].forEach((option, index) => {
+        const active = index === state.activeIndex;
+        option.setAttribute("aria-selected", String(active));
+        option.classList.toggle("is-active", active);
+      });
+      const active = state.list.querySelector(`[data-index="${state.activeIndex}"]`);
+      if (active) {
+        state.input.setAttribute("aria-activedescendant", active.id);
+        active.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    selectSuggestion(state, index) {
+      const item = state.items[index];
+      if (!item) return;
+      const label = item.formatted || [item.address_line1, item.address_line2].filter(Boolean).join(", ");
+      state.input.value = label;
+      this.selectedAddresses[state.input.name] = { coordinates: [Number(item.lon), Number(item.lat)], label };
+      state.hint.textContent = "Adresse sélectionnée. Vous pouvez calculer votre trajet.";
+      this.closeSuggestions(state);
+    }
+
+    async loadMap() {
+      const apiKey = window.OVR_MAP_CONFIG?.apiKey?.trim();
+      if (!apiKey) {
+        this.showStatus("Le calcul cartographique sera disponible après la configuration du service de carte.", "info");
+        return;
+      }
+      try {
+        this.maplibre = await OvrRouteSimulator.loadMapLibre();
+        this.map = new this.maplibre.Map({
+          container: this.mapNode,
+          style: `https://maps.geoapify.com/v1/styles/dark-matter-dark-purple/style.json?apiKey=${encodeURIComponent(apiKey)}`,
+          center: MAP_CENTER,
+          zoom: 10,
+          attributionControl: true,
+          cooperativeGestures: true
+        });
+        this.map.addControl(new this.maplibre.NavigationControl({ showCompass: false }), "top-right");
+        this.map.on("load", () => { this.mapReady = true; });
+        this.map.on("error", (event) => {
+          if (event.error?.status === 401 || event.error?.status === 403) this.showStatus("La clé cartographique est refusée. Vérifiez-la et autorisez le domaine du site dans Geoapify.", "error");
+        });
+      } catch (error) {
+        this.showStatus("La carte n’a pas pu être chargée. Vérifiez votre connexion puis réessayez.", "error");
+      }
+    }
+
+    static loadMapLibre() {
+      if (OvrRouteSimulator.maplibre) return Promise.resolve(OvrRouteSimulator.maplibre);
+      if (OvrRouteSimulator.mapLibrePromise) return OvrRouteSimulator.mapLibrePromise;
+      OvrRouteSimulator.mapLibrePromise = import(`https://unpkg.com/maplibre-gl@${MAPLIBRE_VERSION}/dist/maplibre-gl.mjs`).then((library) => {
+        const css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = `https://unpkg.com/maplibre-gl@${MAPLIBRE_VERSION}/dist/maplibre-gl.css`;
+        document.head.append(css);
+        OvrRouteSimulator.maplibre = library;
+        return library;
+      });
+      return OvrRouteSimulator.mapLibrePromise;
+    }
+
+    async calculate(event) {
+      event.preventDefault();
+      const data = new FormData(this.form);
+      const originText = String(data.get("origin")).trim();
+      const destinationText = String(data.get("destination")).trim();
+      if (!originText || !destinationText) {
+        this.showStatus("Renseignez une adresse de départ et une adresse d’arrivée.", "error");
+        return;
+      }
+      if (!this.selectedAddresses.origin || !this.selectedAddresses.destination) {
+        const field = this.selectedAddresses.origin ? this.suggestionState.destination : this.suggestionState.origin;
+        field.input.focus();
+        this.showStatus("Choisissez une suggestion pour chacune des deux adresses avant de calculer le trajet.", "error");
+        return;
+      }
+      const apiKey = window.OVR_MAP_CONFIG?.apiKey?.trim();
+      if (!apiKey) {
+        this.showStatus("Le simulateur n’est pas encore configuré. Réessayez ultérieurement ou réservez directement en ligne.", "error");
+        return;
+      }
+      this.button.disabled = true;
+      this.result.hidden = true;
+      this.showStatus("Recherche des adresses et calcul de l’itinéraire…", "info");
+      try {
+        if (!this.map) await this.loadMap();
+        if (!this.map) throw new Error("Map not ready");
+        const [origin, destination] = [this.selectedAddresses.origin, this.selectedAddresses.destination];
+        const route = await this.getRoute(origin, destination, apiKey);
+        this.displayRoute(origin, destination, route);
+        this.renderResult(origin, destination, route);
+        this.showStatus("Itinéraire calculé à partir des données cartographiques.", "success");
+      } catch (error) {
+        const message = error instanceof TypeError
+          ? "La recherche n’a pas abouti. Vérifiez votre connexion et réessayez."
+          : error.message || "Impossible de calculer cet itinéraire. Vérifiez les adresses saisies.";
+        this.showStatus(message, "error");
+      } finally {
+        this.button.disabled = false;
+      }
+    }
+
+    async getRoute(origin, destination, token) {
+      const waypoints = `${origin.coordinates[1]},${origin.coordinates[0]}|${destination.coordinates[1]},${destination.coordinates[0]}`;
+      const params = new URLSearchParams({ waypoints, mode: "drive", format: "geojson", apiKey: token });
+      const response = await fetch(`https://api.geoapify.com/v1/routing?${params}`);
+      if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "La clé Geoapify est invalide ou le domaine n’est pas autorisé." : "Le calcul d’itinéraire est momentanément indisponible.");
+      const body = await response.json();
+      const feature = body.features?.[0];
+      const properties = feature?.properties;
+      const lines = feature?.geometry?.type === "LineString" ? [feature.geometry.coordinates] : feature?.geometry?.coordinates;
+      const coordinates = Array.isArray(lines) ? lines.flat().filter((point) => Array.isArray(point) && point.length >= 2) : [];
+      if (!coordinates.length || !Number.isFinite(properties?.time) || !Number.isFinite(properties?.distance)) {
+        throw new Error("Aucun itinéraire routier n’a été trouvé entre ces deux adresses.");
+      }
+      return { geometry: { type: "LineString", coordinates }, duration: properties.time, distance: properties.distance };
+    }
+
+    displayRoute(origin, destination, route) {
+      const sourceData = { type: "Feature", properties: {}, geometry: route.geometry };
+      const apply = () => {
+        const source = this.map.getSource("ovr-route");
+        if (source) source.setData(sourceData);
+        else {
+          this.map.addSource("ovr-route", { type: "geojson", data: sourceData });
+          this.map.addLayer({ id: "ovr-route-casing", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#210B4D", "line-width": 10, "line-opacity": .9 } });
+          this.map.addLayer({ id: "ovr-route-line", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#35E7F2", "line-width": 5, "line-opacity": .95 } });
+        }
+      };
+      if (!this.mapReady) this.map.once("load", apply); else apply();
+      const bounds = new this.maplibre.LngLatBounds(origin.coordinates, origin.coordinates);
+      bounds.extend(destination.coordinates);
+      route.geometry.coordinates.forEach((point) => bounds.extend(point));
+      this.map.fitBounds(bounds, { padding: 60, maxZoom: 14, duration: reducedMotion.matches ? 0 : 900 });
+      this.setPoint("ovr-start", origin.coordinates, "D", "Départ");
+      this.setPoint("ovr-end", destination.coordinates, "A", "Arrivée");
+      this.animateCar(route.geometry.coordinates);
+    }
+
+    setPoint(id, coordinates, text, label) {
+      this[`${id}Marker`]?.remove();
+      const node = document.createElement("div");
+      node.className = `route-map-marker route-map-marker-${id === "ovr-start" ? "start" : "end"}`;
+      const markerText = document.createElement("span");
+      markerText.textContent = text;
+      node.append(markerText);
+      node.setAttribute("aria-label", label);
+      this[`${id}Marker`] = new this.maplibre.Marker({ element: node, anchor: "center" }).setLngLat(coordinates).addTo(this.map);
+    }
+
+    animateCar(coords) {
+      this.carMarker?.remove();
+      const car = document.createElement("div");
+      car.className = "route-car-marker";
+      car.setAttribute("aria-label", "Véhicule OVR sur l’itinéraire");
+      car.innerHTML = `<svg viewBox="0 0 34 56" aria-hidden="true"><path d="m8 47-3-7V18l3-9c.7-2.2 2.1-3.5 4.4-3.5h9.2c2.3 0 3.7 1.3 4.4 3.5l3 9v22l-3 7z" fill="#7028E8" stroke="#fff" stroke-width="2"/><path d="m9 18 2.5-8h10l2.5 8v9H9z" fill="#35E7F2"/><path d="M6 18h4v7H6m18-7h4v7h-4m-18 13h4v7H6m18-7h4v7h-4" fill="#210B4D" stroke="#fff" stroke-width="1.5"/><text x="17" y="34" text-anchor="middle" font-size="6" font-weight="900" fill="#fff">OVR</text></svg>`;
+      this.carMarker = new this.maplibre.Marker({ element: car, anchor: "center", rotationAlignment: "map" }).setLngLat(coords[0]).addTo(this.map);
+      if (reducedMotion.matches || coords.length < 2) return;
+      const cumulative = [0];
+      for (let i = 1; i < coords.length; i++) cumulative.push(cumulative[i - 1] + haversine(coords[i - 1], coords[i]));
+      const total = cumulative[cumulative.length - 1];
+      if (!total) return;
+      let start;
+      const tick = (now) => {
+        if (!this.isConnected || !this.carMarker) return;
+        start ??= now;
+        const progress = ((now - start) % 18000) / 18000;
+        const target = progress * total;
+        let i = 1;
+        while (i < cumulative.length - 1 && cumulative[i] < target) i++;
+        const segment = cumulative[i] - cumulative[i - 1];
+        const ratio = segment ? (target - cumulative[i - 1]) / segment : 0;
+        const a = coords[i - 1], b = coords[i];
+        const point = [a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio];
+        const bearing = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI;
+        this.carMarker.setLngLat(point).setRotation(bearing);
+        this.animationFrame = requestAnimationFrame(tick);
+      };
+      this.animationFrame = requestAnimationFrame(tick);
+    }
+
+    renderResult(origin, destination, route) {
+      const minutes = route.duration / 60;
+      const roundedMinutes = Math.ceil(minutes);
+      const distance = route.distance / 1000;
+      const price = minutes < 15 ? "14,90 €"
+        : minutes <= 20 ? "24,90 €"
+        : minutes <= 30 ? "39,90 €"
+        : minutes <= 50 ? "45 €"
+        : null;
+      const eligible = minutes < 50;
+      const priceText = price ? `<div class="route-stat"><small>Prix estimatif</small><strong>${price}</strong></div>` : "";
+      this.result.innerHTML = `
+        <div class="route-addresses"><p><span>Départ</span>${escapeHtml(origin.label)}</p><p><span>Arrivée</span>${escapeHtml(destination.label)}</p></div>
+        <div class="route-stats"><div class="route-stat"><small>Distance routière</small><strong>${distance.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km</strong></div><div class="route-stat"><small>Durée estimée</small><strong>${roundedMinutes} min</strong></div>${priceText}</div>
+        <p class="route-eligibility ${eligible ? "is-eligible" : "is-ineligible"}">${eligible ? "Bonne nouvelle ! Votre course est éligible au service OVR." : "Notre service ne couvre malheureusement pas encore cette zone."}</p>
+        ${eligible ? `<a class="button button-primary route-booking" href="${BOOKING_URL}" target="_blank" rel="noopener noreferrer">RÉSERVER MA COURSE <span aria-hidden="true">↗</span></a>` : ""}`;
+      this.result.hidden = false;
+    }
+
+    showStatus(message, type) {
+      this.status.textContent = message;
+      this.status.dataset.type = type;
+    }
+
+    disconnectedCallback() {
+      this.mapObserver?.disconnect();
+      Object.values(this.suggestionState || {}).forEach((state) => {
+        clearTimeout(state.timer);
+        state.controller?.abort();
+      });
+      if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
+      this.map?.remove();
+    }
+  }
+
+  function haversine(a, b) {
+    const rad = Math.PI / 180;
+    const dLat = (b[1] - a[1]) * rad;
+    const dLon = (b[0] - a[0]) * rad;
+    const lat1 = a[1] * rad, lat2 = b[1] * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
+  }
+
+  if (!customElements.get("ovr-route-simulator")) customElements.define("ovr-route-simulator", OvrRouteSimulator);
+})();

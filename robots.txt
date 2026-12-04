@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://onvousramene.com/sitemap.xml
