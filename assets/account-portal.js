@@ -18,6 +18,8 @@
     notice.classList.toggle('is-success', !isError);
   };
   const readForm = (form) => Object.fromEntries(new FormData(form).entries());
+  const isInstagramBrowser = /Instagram/i.test(navigator.userAgent);
+  const googleBrowserHelp = 'Google ne peut pas finaliser la connexion depuis le navigateur intégré d’Instagram. Ouvrez onvousramene.com dans Safari ou votre navigateur habituel (menu ⋯ d’Instagram, puis « Ouvrir dans le navigateur ») et réessayez.';
   const setView = (view) => {
     loginView.hidden = view !== 'login';
     resetForm.hidden = view !== 'reset';
@@ -84,10 +86,14 @@
         }
         await completeCustomer(user, metadata);
         role = await getRole(user);
-      } else if (selectedType === 'customer' && !metadata.account_type && role === 'professional') {
+      } else if ((selectedType === 'customer' || (metadata.account_type == null && user.app_metadata?.provider === 'google'))
+        && !metadata.account_type && (role === 'professional' || !role)) {
         const { data: ownedBusiness, error: businessError } = await client.from('businesses').select('id').eq('owner_id', user.id).maybeSingle();
         if (businessError) throw businessError;
-        if (ownedBusiness) { location.replace('espace-professionnel.html'); return; }
+        if (ownedBusiness) {
+          if (role === 'professional') { location.replace('espace-professionnel.html'); return; }
+          throw new Error('Un profil professionnel est déjà associé à ce compte. Connectez-vous à l’espace professionnel OVR.');
+        }
         // OAuth can create an Auth user at first sign-in. Collect legal consent
         // and customer details before completing the customer registration.
         showOAuthRegistration(user);
@@ -150,6 +156,7 @@
 
   document.querySelectorAll('[data-provider]').forEach((button) => button.addEventListener('click', async () => {
     const provider = button.dataset.provider;
+    if (provider === 'google' && isInstagramBrowser) return say(googleBrowserHelp, true);
     sessionStorage.setItem('ovr-auth-type', 'customer');
     sessionStorage.setItem('ovr-auth-source', 'login');
     say('Redirection vers ' + (provider === 'google' ? 'Google' : 'Apple') + '…');

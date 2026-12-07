@@ -11,6 +11,7 @@
     notice.classList.toggle('is-error', isError);
     notice.classList.toggle('is-success', !isError);
   };
+  const isInstagramBrowser = /Instagram/i.test(navigator.userAgent);
   if (!client) {
     say(window.ovrSupabaseSetupError || 'Supabase n’est pas configuré.', true);
     return;
@@ -53,6 +54,9 @@
 
   document.querySelectorAll('[data-provider]').forEach((button) => button.addEventListener('click', async () => {
     const provider = button.dataset.provider;
+    if (provider === 'google' && isInstagramBrowser) {
+      return say('Google ne peut pas finaliser la connexion depuis le navigateur intégré d’Instagram. Ouvrez onvousramene.com dans Safari ou votre navigateur habituel (menu ⋯ d’Instagram, puis « Ouvrir dans le navigateur ») et réessayez.', true);
+    }
     const details = Object.fromEntries(new FormData(form).entries());
     sessionStorage.setItem('ovr-auth-type', 'customer');
     sessionStorage.setItem('ovr-auth-source', 'signup');
