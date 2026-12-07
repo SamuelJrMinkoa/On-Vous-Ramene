@@ -25,4 +25,9 @@
 .enterprise-account-page .portal-text-button, .enterprise-account-page a:not(.button), .enterprise-account-page .portal-card h2, .enterprise-account-page .portal-card h3 { color: #efd071; }
 .enterprise-account-page .button-secondary { border-color: rgba(224, 185, 89, .5); color: #f5e8bd; background: rgba(224, 185, 89, .08); }
 .enterprise-account-page .site-footer { border-top-color: rgba(224, 185, 89, .3); background: #080808; }
-@media (max-width: 720px) { .enterprise-account-page .brand img, .enterprise-account-page .footer-brand img { width: 112px; height: 56px; } }
+@media (max-width: 720px) { .enterprise-account-page .brand img, .enterprise-account-page .footer-brand img { width: 112px; height: 56px; } }`r`n#account-auth .portal-form[hidden],#account-auth[hidden],#account-signup-success[hidden],#customer-signup-panel[hidden],#signup-confirmation[hidden]{display:none!important}
+.social-button:disabled{opacity:.55;cursor:not-allowed}
+.signup-confirmation{text-align:center}.signup-confirmation h2{margin:8px 0 12px;font-size:clamp(25px,4vw,36px)}.signup-confirmation>p:not(.eyebrow){max-width:570px;margin:0 auto 22px;color:var(--muted-white);font-size:16px;line-height:1.65}.signup-confirmation .button{margin:auto}
+.account-legal-links{max-width:650px;margin:18px auto 0;color:var(--muted-white);font-size:12px;line-height:1.6;text-align:center}.account-legal-links a{color:var(--cyan)}
+#account-reset-request h2,#account-password-update h2,#oauth-registration-consent h2{margin:0;font-size:clamp(22px,3vw,30px)}
+#account-reset-request p,#oauth-registration-consent p{margin:0;color:var(--muted-white);font-size:14px;line-height:1.6}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#210B4D">
+  <title>Créer un compte personnel — OVR</title>
+  <link rel="icon" href="assets/logo-ovr-transparent.png">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/supabase-config.runtime.js"></script>
+  <script src="assets/supabase-client.js" defer></script>
+  <script src="assets/account-signup.js" defer></script>
+</head>
+<body>
+  <main class="account-page portal-account-page" data-account-type="customer">
+    <a class="account-brand" href="index.html"><img src="assets/logo-ovr-transparent.png" alt="OVR — On Vous Ramène"></a>
+    <p class="eyebrow"><span></span> ESPACE PERSONNEL</p>
+    <h1>Créer mon compte <span>OVR.</span></h1>
+    <p class="account-intro">Créez votre compte personnel pour accéder à votre espace OVR.</p>
+    <p class="portal-notice" id="signup-notice" role="status" aria-live="polite">Chargement…</p>
+    <section class="account-panel" id="customer-signup-panel">
+      <div class="social-login">
+        <button type="button" class="social-button" data-provider="google"><svg class="brand-auth-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.31v2.77h3.57c2.08-1.92 3.27-4.75 3.27-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.15a11 11 0 0 0 0 9.88z"/><path fill="#EA4335" d="M12 5.37c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.1 14.97 1 12 1a11 11 0 0 0-9.85 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37z"/></svg> Continuer avec Google</button>
+        <button type="button" class="social-button apple-button" disabled aria-disabled="true" title="Apple désactivé"><svg class="brand-auth-mark apple-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.14c.02 2.2 1.93 2.93 1.95 2.94-.02.05-.3 1.02-1 2.02-.6.86-1.22 1.72-2.2 1.74-.96.02-1.27-.56-2.37-.56-1.1 0-1.45.54-2.36.58-.95.04-1.67-.93-2.27-1.78-1.23-1.78-2.17-5.03-.9-7.22.63-1.09 1.76-1.78 2.98-1.8.93-.02 1.8.63 2.37.63.57 0 1.64-.78 2.77-.67.47.02 1.8.19 2.65 1.43-.07.04-1.58.92-1.62 2.69ZM14.55 5.3c.5-.6.84-1.44.75-2.27-.72.03-1.6.48-2.12 1.08-.47.53-.88 1.38-.77 2.2.81.06 1.64-.41 2.14-1.01Z"/></svg> Apple — bientôt disponible</button>
+      </div>
+      <div class="account-divider">ou avec votre adresse e-mail</div>
+      <form class="portal-form account-form" id="customer-signup-form">
+        <div class="portal-two-fields"><label>Prénom<input name="first_name" autocomplete="given-name" required></label><label>Nom<input name="last_name" autocomplete="family-name" required></label></div>
+        <label>Adresse e-mail<input name="email" type="email" autocomplete="email" required></label>
+        <label>Téléphone<input name="phone" type="tel" autocomplete="tel" required></label>
+        <label>Mot de passe<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+        <label>Confirmer le mot de passe<input name="password_confirm" type="password" autocomplete="new-password" minlength="12" required></label>
+        <label class="consent-row"><input name="terms_accepted" type="checkbox" required><span>J’accepte les <a href="mentions-legales.html" target="_blank" rel="noopener">CGU</a>.</span></label>
+        <label class="consent-row"><input name="privacy_accepted" type="checkbox" required><span>J’accepte la <a href="mentions-legales.html#donnees-personnelles" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>
+        <button class="button button-primary" type="submit">Créer mon compte personnel</button>
+      </form>
+      <p class="account-switch">Déjà inscrit·e&nbsp;? <a href="espace-personnel.html">Se connecter</a></p>
+    </section>
+    <section class="account-panel signup-confirmation" id="signup-confirmation" hidden aria-live="polite">
+      <p class="eyebrow"><span></span> CONFIRMATION REQUISE</p>
+      <h2>Votre compte n’est pas encore activé&nbsp;!</h2>
+      <p>Consultez votre boîte e-mail et cliquez sur le lien de confirmation pour finaliser la création de votre compte.</p>
+      <a class="button button-primary" href="espace-personnel.html">Retour à la connexion</a>
+    </section>
+    <p class="account-legal-links">Consultez les <a href="mentions-legales.html">informations légales</a> et les informations relatives aux <a href="mentions-legales.html#donnees-personnelles">données personnelles</a>.</p>
+    <p class="account-back"><a href="espace-personnel.html">← Retour à la connexion</a></p>
+  </main>
+</body>
+</html>
