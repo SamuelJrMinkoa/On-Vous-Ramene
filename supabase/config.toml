@@ -1,0 +1,2 @@
+[functions.notify-account-registration]
+verify_jwt = false

@@ -19,7 +19,7 @@
   async function loadDashboard() {
     const [{ data: profile, error: profileError }, { data: business, error: businessError }] = await Promise.all([
       client.from("profiles").select("id,email,first_name,last_name,phone").eq("id", currentUser.id).single(),
-      client.from("businesses").select("id,owner_id,name,legal_name,phone,address,status,created_at").eq("owner_id", currentUser.id).maybeSingle(),
+      client.from("businesses").select("id,owner_id,name,legal_name,phone,address,siret,status,created_at").eq("owner_id", currentUser.id).maybeSingle(),
     ]);
     if (profileError) throw profileError;
     if (businessError) throw businessError;
@@ -52,6 +52,35 @@
     if (passwordRecoveryMode) return;
     currentUser = session && session.user;
     if (!currentUser) { workspace.hidden = true; authPanel.hidden = false; message(window.ovrSupabaseSetupError || "Connectez-vous ou créez votre compte entreprise.", !!window.ovrSupabaseSetupError); return; }
+    let { data: accountRole, error: roleError } = await client.from("user_roles").select("role").eq("user_id", currentUser.id).maybeSingle();
+    if (!roleError && !accountRole) {
+      const metadata = currentUser.user_metadata || {};
+      if (metadata.account_type === "professional" && metadata.terms_accepted === true && metadata.privacy_accepted === true) {
+        const { error: completionError } = await client.rpc("complete_ovr_registration", {
+          account_type: "professional",
+          account_data: {
+            business_name: metadata.business_name || "",
+            legal_name: metadata.legal_name || "",
+            first_name: metadata.first_name || "",
+            last_name: metadata.last_name || "",
+            phone: metadata.phone || "",
+            business_phone: metadata.business_phone || metadata.phone || "",
+            address: metadata.address || "",
+            siret: metadata.siret || "",
+            terms_accepted: true,
+            privacy_accepted: true,
+          },
+        });
+        if (completionError) { workspace.hidden = true; authPanel.hidden = true; message(completionError.message, true); return; }
+        ({ data: accountRole, error: roleError } = await client.from("user_roles").select("role").eq("user_id", currentUser.id).maybeSingle());
+      }
+    }
+    if (!roleError && accountRole?.role === "customer") { location.replace("espace-personnel.html"); return; }
+    if (!roleError && accountRole?.role === "admin") { location.replace("administration.html"); return; }
+    if (roleError || !accountRole || !["professional", "admin"].includes(accountRole.role)) { workspace.hidden = true; authPanel.hidden = true; message(roleError ? roleError.message : "Ce compte n’est pas encore finalisé pour l’espace professionnel.", true); return; }
+    const { data: profileStatus, error: statusError } = await client.from("profiles").select("account_status").eq("id", currentUser.id).single();
+    if (statusError) { workspace.hidden = true; authPanel.hidden = true; message(statusError.message, true); return; }
+    if (profileStatus.account_status === "suspended") { workspace.hidden = true; authPanel.hidden = true; message("Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.", true); return; }
     try { await loadDashboard(); }
     catch (error) { workspace.hidden = true; message(error.message || "Impossible de charger votre espace. Vérifiez le schéma Supabase.", true); }
   }
@@ -97,9 +126,7 @@
   });
   document.getElementById("business-form").addEventListener("submit", async (event) => {
     event.preventDefault(); const data = formObject(event.currentTarget); message("Enregistrement de l’entreprise…", false);
-    const result = currentBusiness
-      ? await client.rpc("update_ovr_business_profile", { target_business_id: currentBusiness.id, business_name: data.name, business_legal_name: data.legal_name || "", business_phone: data.phone || "", business_address: data.address || "" })
-      : await client.from("businesses").insert({ owner_id: currentUser.id, name: data.name, legal_name: data.legal_name || "", phone: data.phone || "", address: data.address || "" }).select("id").single();
+    const result = await client.rpc("upsert_ovr_business_profile", { business_name: data.name, business_legal_name: data.legal_name || "", business_phone: data.phone || "", business_address: data.address || "", business_siret: data.siret || "" });
     if (result.error) return message(result.error.message, true); message("Informations enregistrées. Le compte est en attente de validation OVR.", false); await loadDashboard();
   });
   document.getElementById("event-request-form").addEventListener("submit", async (event) => {

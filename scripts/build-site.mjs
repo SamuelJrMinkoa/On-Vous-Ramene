@@ -8,6 +8,7 @@ const files = (await readdir(fileURLToPath(root))).filter((name) => name.toLower
 for (const file of files) await copyFile(new URL('../' + file, import.meta.url), new URL('../dist/' + file, import.meta.url));
 for (const file of ['styles.css', 'script.js', 'route-simulator.js']) await copyFile(new URL('../' + file, import.meta.url), new URL('../dist/' + file, import.meta.url));
 for (const file of ['robots.txt', 'sitemap.xml', '_headers']) await copyFile(new URL('../' + file, import.meta.url), new URL('../dist/' + file, import.meta.url));
+await copyFile(new URL('../service-worker.js', import.meta.url), new URL('../dist/service-worker.js', import.meta.url));
 await cp(new URL('../assets/', import.meta.url), new URL('../dist/assets/', import.meta.url), { recursive: true, force: true });
 const geoapifyKey = (process.env.GEOAPIFY_API_KEY || '').trim();
 const mapConfig = `/* Configuration publique générée au build. Restreindre la clé aux domaines autorisés dans Geoapify. */\nwindow.OVR_MAP_CONFIG = Object.freeze(${JSON.stringify({ apiKey: geoapifyKey })});\n`;

@@ -1,0 +1,1 @@
+(function(){const links=document.querySelectorAll('.account-create-link');links.forEach(link=>link.addEventListener('click',()=>sessionStorage.setItem('ovr-signup-type',link.href.includes('personnel')?'customer':'professional')));})();
