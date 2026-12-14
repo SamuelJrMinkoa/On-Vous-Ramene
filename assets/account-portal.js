@@ -86,10 +86,13 @@
   let onboardingAnswers = {};
   let onboardingIndex = 0;
   const onboardingQuestions = [
-    { key: 'main_service', multiple: false, title: 'Quel service pensez-vous utiliser le plus souvent ?', options: [['vehicle_without_client','Un voiturier récupère et conduit mon véhicule sans moi.','🚘'],['return_with_client','Un voiturier me raccompagne avec mon propre véhicule.','🔑'],['both','Les deux, selon mes besoins.','↔'],['unknown','Je ne sais pas encore.','✦']] },
-    { key: 'situations', multiple: true, title: 'Dans quelles situations pourriez-vous avoir besoin d’OVR ?', options: [['friends','Sorties entre amis.','☼'],['work','Déplacements professionnels.','▤'],['events','Événements et soirées.','✦'],['appointments','Rendez-vous.','◷'],['daily','Besoins du quotidien.','⌂']] },
-    { key: 'priorities', multiple: true, title: 'Qu’est-ce qui est le plus important pour vous ?', options: [['safety','La sécurité.','♡'],['trust','La confiance envers votre voiturier.','✓'],['punctuality','La ponctualité.','◷'],['comfort','Le confort.','☁'],['price','Le prix.','€']] },
-    { key: 'folding_transport', multiple: false, title: 'Accepteriez-vous qu’un voiturier transporte une trottinette ou un vélo électrique pliable dans votre coffre ?', options: [['yes','Oui.','✓'],['no','Non.','×'],['depends','Cela dépend de mon véhicule.','?']] },
+    { key: 'main_service', multiple: false, title: 'Quel service pensez-vous utiliser le plus souvent ?', options: [['return_with_client','Un voiturier conduit mon véhicule et me raccompagne.','🚘'],['vehicle_only','Un voiturier récupère uniquement mon véhicule.','🔑'],['both','Les deux services.','↔'],['unknown','Je ne sais pas encore.','✦']] },
+    { key: 'valet_gender', multiple: false, title: 'Avec quel type de voiturier vous sentiriez-vous le plus à l’aise ?', options: [['man','Un homme.','◉'],['woman','Une femme.','◉'],['no_preference','Sans préférence.','↔']] },
+    { key: 'licence_experience', multiple: false, title: 'Nos voituriers doivent avoir au moins 3 ans de permis. Cette exigence vous convient-elle ?', options: [['standard_ok','Oui, cette exigence me convient.','✓'],['more_experience','Je préfère un profil encore plus expérimenté.','★'],['no_preference','Sans préférence.','↔']] },
+    { key: 'events', multiple: true, title: 'À quels types d’événements vous rendez-vous le plus souvent ?', options: [['friends','Sorties entre amis.','☼'],['work','Déplacements professionnels.','▤'],['events','Événements et soirées.','✦'],['appointments','Rendez-vous.','◷'],['daily','Besoins du quotidien.','⌂'],['other','Autres occasions.','＋']] },
+    { key: 'vehicle_info', fields: [['make','Marque'],['model','Modèle'],['year','Année'],['color','Couleur'],['transmission','Boîte (manuelle ou automatique)']], title: 'Parlez-nous de votre véhicule.' },
+    { key: 'home_address', field: 'Adresse de domicile (facultative)', title: 'Où habitez-vous ?' },
+    { key: 'preferences', multiple: true, title: 'Quelles sont vos préférences ?', options: [['foldable_yes','Autoriser un vélo ou une trottinette pliable dans le coffre.','✓'],['favorite_valet','Retrouver un voiturier déjà apprécié.','★'],['booking_notifications','Recevoir les notifications relatives aux réservations.','◷']] },
   ];
 
   async function savePreferences(patch) {
@@ -193,6 +196,41 @@
     renderRecords(container, data || [], type);
   }
 
+  async function loadCustomerBookings() {
+    const all = [get('#myovr-bookings-list'), get('#myovr-history-list'), get('#myovr-next-booking'), get('#myovr-active-booking')].filter(Boolean);
+    try {
+      const { data, error } = await client.from('customer_bookings').select('id,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at').eq('user_id', activeUser.id).order('pickup_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      const rows = data || [];
+      const labels = { requested: 'En attente de confirmation', needs_manual_quote: 'Tarif à confirmer par OVR', accepted: 'Confirmée par OVR', declined: 'Refusée', cancelled: 'Annulée', completed: 'Terminée' };
+      const makeCard = (row) => {
+        const card = document.createElement('article'); card.className = 'myovr-booking-record';
+        const heading = document.createElement('strong'); heading.textContent = `${row.origin_label} → ${row.destination_label}`;
+        const detail = document.createElement('small');
+        const date = new Date(row.pickup_at);
+        const duration = Math.ceil(row.duration_seconds / 60);
+        const distance = (row.distance_meters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+        const amount = row.estimated_price_cents === null ? 'Tarif à confirmer' : `${(row.estimated_price_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € estimés`;
+        detail.textContent = `${date.toLocaleString('fr-FR')} · ${distance} km · ${duration} min · ${amount}`;
+        const state = document.createElement('span'); state.className = `myovr-booking-status status-${row.status}`; state.textContent = labels[row.status] || 'Demande reçue';
+        card.append(heading, detail, state); return card;
+      };
+      all.forEach((container) => container.replaceChildren());
+      const empty = (container, text) => { if (!container) return; const p=document.createElement('p');p.className='myovr-empty-note';p.textContent=text;container.append(p); };
+      if (!rows.length) { empty(get('#myovr-bookings-list'),'Aucune demande de course enregistrée.'); empty(get('#myovr-history-list'),'Votre historique est vide.'); empty(get('#myovr-next-booking'),'Aucune réservation à venir.'); empty(get('#myovr-active-booking'),'Aucune course en cours sur votre compte.'); return; }
+      const upcoming = rows.filter((row) => new Date(row.pickup_at) >= new Date() && ['requested','needs_manual_quote','accepted'].includes(row.status)).sort((a,b) => new Date(a.pickup_at)-new Date(b.pickup_at));
+      const active = rows.find((row) => row.status === 'accepted' && new Date(row.pickup_at) <= new Date() && new Date(row.pickup_at).getTime() + row.duration_seconds*1000 >= Date.now());
+      if (upcoming[0]) get('#myovr-next-booking')?.append(makeCard(upcoming[0])); else empty(get('#myovr-next-booking'),'Aucune réservation à venir.');
+      if (active) get('#myovr-active-booking')?.append(makeCard(active)); else empty(get('#myovr-active-booking'),'Aucune course en cours sur votre compte.');
+      rows.slice(0,8).forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
+      rows.slice(0,50).forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
+    } catch (error) {
+      all.forEach((container) => { const p=document.createElement('p');p.className='myovr-empty-note';p.textContent='Les réservations ne sont pas disponibles pour le moment. Rechargez la page ou contactez OVR.';container.replaceChildren(p); });
+      console.error('My OVR bookings unavailable', error.code || error.message || 'unknown');
+    }
+  }
+  window.MyOVRRefreshBookings = loadCustomerBookings;
+
   function showOnboarding() {
     const modal = get('#customer-onboarding');
     if (!modal) return;
@@ -212,6 +250,19 @@
     get('#onboarding-error').textContent = '';
     const list = get('#onboarding-answers');
     list.replaceChildren();
+    if (item.fields || item.field) {
+      const current = item.key === 'home_address' ? (get('#customer-home-address')?.value || '') : (onboardingAnswers[item.key] || {});
+      const fields = item.fields || [[item.key, item.field]];
+      fields.forEach(([name, label]) => {
+        const wrapper = document.createElement('label'); wrapper.className = 'myovr-answer-field'; wrapper.textContent = label;
+        const input = document.createElement('input'); input.name = `onboarding-${name}`; input.value = typeof current === 'string' ? current : (current[name] || ''); input.autocomplete = name === 'home_address' ? 'street-address' : 'off'; input.maxLength = name === 'home_address' ? 300 : 80;
+        if (name === 'home_address') { input.id = 'onboarding-home-address'; input.placeholder = 'Commencez à saisir votre adresse…'; }
+        wrapper.append(input); list.append(wrapper);
+      });
+      window.dispatchEvent(new CustomEvent('myovr:onboarding-render', { detail: { question: item.key } }));
+      get('[data-onboarding-next]').textContent = onboardingIndex === onboardingQuestions.length - 1 ? 'Enregistrer mes réponses' : 'Continuer';
+      return;
+    }
     const selectedValues = Array.isArray(onboardingAnswers[item.key]) ? onboardingAnswers[item.key] : (onboardingAnswers[item.key] ? [onboardingAnswers[item.key]] : []);
     item.options.forEach(([value, label, art]) => {
       const choice = document.createElement('label');
@@ -231,6 +282,37 @@
 
   async function completeOnboardingStep() {
     const item = onboardingQuestions[onboardingIndex];
+    if (item.fields || item.field) {
+      if (item.key === 'home_address') {
+        const value = get('#onboarding-home-address').value.trim();
+        if (value) {
+          const { error } = await client.from('profiles').update({ home_address: value }).eq('id', activeUser.id);
+          if (error) { get('#onboarding-error').textContent = error.message || 'Adresse non enregistrée.'; return; }
+          const homeInput = get('#onboarding-home-address');
+          const { data: existingHome, error: existingHomeError } = await client.from('customer_favorite_addresses').select('id').eq('user_id', activeUser.id).eq('category', 'home').limit(1).maybeSingle();
+          if (existingHomeError) { get('#onboarding-error').textContent = existingHomeError.message; return; }
+          const homeRecord = { user_id: activeUser.id, label: 'Mon domicile', category: 'home', address: value, longitude: homeInput.dataset.lon ? Number(homeInput.dataset.lon) : null, latitude: homeInput.dataset.lat ? Number(homeInput.dataset.lat) : null };
+          const { error: homeError } = existingHome
+            ? await client.from('customer_favorite_addresses').update(homeRecord).eq('user_id', activeUser.id).eq('id', existingHome.id)
+            : await client.from('customer_favorite_addresses').insert(homeRecord);
+          if (homeError) { get('#onboarding-error').textContent = homeError.message; return; }
+          get('#customer-home-address').value = value;
+          window.dispatchEvent(new CustomEvent('myovr:profile-updated', { detail: { profile: { home_address: value } } }));
+          window.dispatchEvent(new CustomEvent('myovr:addresses-updated'));
+        }
+        onboardingAnswers.home_address = value;
+      } else {
+        onboardingAnswers[item.key] = Object.fromEntries(item.fields.map(([name]) => [name, get(`[name="onboarding-${name}"]`).value.trim()]));
+      }
+      const next = get('[data-onboarding-next]'); next.disabled = true;
+      try {
+        await savePreferences({ onboarding_answers: onboardingAnswers });
+        if (onboardingIndex < onboardingQuestions.length - 1) { onboardingIndex += 1; renderOnboardingQuestion(); }
+        else { await savePreferences({ onboarding_answers: onboardingAnswers, onboarding_completed_at: new Date().toISOString() }); get('#customer-onboarding').hidden = true; say('Merci, vos préférences ont été enregistrées.'); }
+      } catch (error) { get('#onboarding-error').textContent = error.message || 'Vos réponses n’ont pas pu être enregistrées.'; }
+      finally { next.disabled = false; }
+      return;
+    }
     const selected = getAll(`#onboarding-answers input:checked`).map((input) => input.value);
     if (!selected.length) {
       get('#onboarding-error').textContent = 'Choisissez une réponse ou passez cette question.';
@@ -283,11 +365,23 @@
     customerPreferences = preferences;
     applyTheme(preferences.appearance_theme);
     const notificationOptions = preferences.notification_preferences || {};
-    get('#customer-notifications-form').elements.account_updates.checked = notificationOptions.account_updates !== false;
-    get('#customer-notifications-form').elements.ovr_news.checked = notificationOptions.ovr_news === true;
+      getAll('#customer-notifications-form, #customer-notifications-settings-form').forEach((form) => {
+        form.elements.booking_email.checked = notificationOptions.booking_email !== false;
+        form.elements.booking_sms.checked = notificationOptions.booking_sms === true;
+        form.elements.ovr_news.checked = notificationOptions.ovr_news === true;
+        form.elements.ovr_updates.checked = notificationOptions.ovr_updates === true;
+      });
+      const profileSettings = preferences.profile_settings || {};
+      const preferenceForm = get('#myovr-preferences-form');
+      const savedService=preferences.onboarding_answers?.main_service;
+      const serviceValue={return_with_client:'personal_return',vehicle_only:'vehicle_only',both:'both',unknown:'unknown'}[savedService]||'personal_return';
+      if (preferenceForm) Object.entries({ language: 'fr', distance_unit: 'km', valet_gender: preferences.onboarding_answers?.valet_gender || 'no_preference', preferred_service: serviceValue, ...profileSettings }).forEach(([name,value]) => { if (preferenceForm.elements[name]) preferenceForm.elements[name].value = value; });
     await Promise.all([loadOwnedRecords('vehicle'), loadOwnedRecords('address')]);
     showPendingRoute();
-    navigateDashboard('overview');
+    await loadCustomerBookings();
+    window.dispatchEvent(new CustomEvent('myovr:ready', { detail: { user, profile, preferences } }));
+    const initialView = new URLSearchParams(location.hash.slice(1)).get('view');
+    navigateDashboard(get(`[data-myovr-panel="${initialView}"]`) ? initialView : 'overview');
     if (!preferences.onboarding_completed_at && !preferences.onboarding_prompted_at && !sessionStorage.getItem('my-ovr-onboarding-dismissed')) {
       await savePreferences({ onboarding_prompted_at: new Date().toISOString() });
       showOnboarding();
@@ -479,11 +573,65 @@
   getAll('[data-signout]').forEach((button) => button.addEventListener('click', async () => {
     button.disabled = true;
     try {
-      const { error } = await client.auth.signOut();
+      const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
       location.replace('espace-personnel.html');
     } catch (error) { say(error.message || 'La déconnexion a échoué.', true); button.disabled = false; }
   }));
+
+  get('[data-signout-everywhere]')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget; button.disabled = true;
+    try { const { error } = await client.auth.signOut({ scope: 'global' }); if (error) throw error; location.replace('espace-personnel.html'); }
+    catch (error) { say(error.message || 'Impossible de révoquer les autres sessions.', true); button.disabled = false; }
+  });
+
+  getAll('[data-settings-tab]').forEach((button) => button.addEventListener('click', () => {
+    const name = button.dataset.settingsTab;
+    getAll('[data-settings-section]').forEach((section) => { section.hidden = section.dataset.settingsSection !== name; });
+    getAll('[data-settings-tab]').forEach((tab) => tab.classList.toggle('is-active', tab === button));
+  }));
+
+  get('#myovr-preferences-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault(); const form = event.currentTarget; const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
+    const values = Object.fromEntries(new FormData(form).entries());
+    try {
+      const serviceAnswer={personal_return:'return_with_client',vehicle_only:'vehicle_only',both:'both',unknown:'unknown'}[values.preferred_service]||'return_with_client';
+      await savePreferences({ profile_settings: values, onboarding_answers: { ...(customerPreferences?.onboarding_answers || {}), valet_gender: values.valet_gender, main_service: serviceAnswer } });
+      say('Vos préférences ont été enregistrées.');
+    } catch (error) { say(error.message || 'Les préférences n’ont pas pu être enregistrées.', true); }
+    finally { submit.disabled = false; }
+  });
+  get('[data-clear-preferences]')?.addEventListener('click', async (event) => {
+    if (!window.confirm('Effacer les réponses et préférences de service enregistrées dans My OVR ?')) return;
+    const button=event.currentTarget;button.disabled=true;
+    try { await savePreferences({ onboarding_answers: {}, profile_settings: {}, onboarding_completed_at: null }); get('#myovr-preferences-form').reset(); get('#myovr-preferences-form').elements.language.value='fr'; get('#myovr-preferences-form').elements.distance_unit.value='km'; get('#myovr-preferences-form').elements.valet_gender.value='no_preference'; get('#myovr-preferences-form').elements.preferred_service.value='personal_return'; say('Vos préférences de service ont été effacées.'); }
+    catch(error){say(error.message||'Les préférences n’ont pas pu être effacées.',true);}
+    finally{button.disabled=false;}
+  });
+
+  get('[data-download-data]')?.addEventListener('click', async () => {
+    try {
+      const [profile, preferences, vehicles, addresses, bookings] = await Promise.all([
+        client.from('profiles').select('first_name,last_name,email,phone,home_address,work_address,additional_info,created_at').eq('id', activeUser.id).single(),
+        client.from('customer_preferences').select('*').eq('user_id', activeUser.id).single(),
+        client.from('customer_vehicles').select('*').eq('user_id', activeUser.id),
+        client.from('customer_favorite_addresses').select('*').eq('user_id', activeUser.id),
+        client.from('customer_bookings').select('service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at').eq('user_id', activeUser.id),
+      ]);
+      for (const result of [profile, preferences, vehicles, addresses, bookings]) if (result.error) throw result.error;
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), profile: profile.data, preferences: preferences.data, vehicles: vehicles.data, favorite_addresses: addresses.data, bookings: bookings.data }, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'my-ovr-mes-donnees.json'; link.click(); URL.revokeObjectURL(link.href); say('Votre export de données a été téléchargé.');
+    } catch (error) { say(error.message || 'L’export de vos données a échoué.', true); }
+  });
+
+  get('[data-manage-consents]')?.addEventListener('click', () => {
+    const controls = get('#myovr-consent-controls'); controls.hidden = !controls.hidden;
+    get('[data-consent-news]').checked = customerPreferences?.notification_preferences?.ovr_news === true;
+  });
+  get('[data-consent-save]')?.addEventListener('click', async () => {
+    try { await savePreferences({ notification_preferences: { ...(customerPreferences?.notification_preferences || {}), ovr_news: get('[data-consent-news]').checked } }); say('Votre choix de communication a été enregistré.'); }
+    catch (error) { say(error.message || 'Votre choix n’a pas pu être enregistré.', true); }
+  });
 
   getAll('[data-myovr-view]').forEach((button) => button.addEventListener('click', () => navigateDashboard(button.dataset.myovrView)));
   get('[data-menu-toggle]')?.addEventListener('click', () => {
@@ -514,12 +662,32 @@
     try {
       const { error } = await client.from('profiles').update(updatedProfile).eq('id', activeUser.id);
       if (error) throw error;
+      for (const [category, address] of [['home', updatedProfile.home_address], ['work', updatedProfile.work_address]]) {
+        const { data: existing, error: existingError } = await client.from('customer_favorite_addresses').select('id,address,longitude,latitude').eq('user_id', activeUser.id).eq('category', category).order('created_at', { ascending: true });
+        if (existingError) throw existingError;
+        let coordinates = { longitude: null, latitude: null };
+        const input = get(category === 'home' ? '#customer-home-address' : '#customer-work-address');
+        if (address && Number.isFinite(Number(input.dataset.lon)) && Number.isFinite(Number(input.dataset.lat))) coordinates = { longitude: Number(input.dataset.lon), latitude: Number(input.dataset.lat) };
+        else if (address && existing?.[0]?.address === address) coordinates = { longitude: existing[0].longitude, latitude: existing[0].latitude };
+        if (!address) {
+          if (existing?.length) { const { error: removeError } = await client.from('customer_favorite_addresses').delete().eq('user_id', activeUser.id).eq('category', category); if (removeError) throw removeError; }
+        } else if (existing?.length) {
+          const { error: updateError } = await client.from('customer_favorite_addresses').update({ label: category === 'home' ? 'Mon domicile' : 'Mon travail', address, ...coordinates }).eq('id', existing[0].id).eq('user_id', activeUser.id);
+          if (updateError) throw updateError;
+          if (existing.length > 1) { const { error: duplicateError } = await client.from('customer_favorite_addresses').delete().eq('user_id', activeUser.id).eq('category', category).neq('id', existing[0].id); if (duplicateError) throw duplicateError; }
+        } else {
+          const { error: insertError } = await client.from('customer_favorite_addresses').insert({ user_id: activeUser.id, label: category === 'home' ? 'Mon domicile' : 'Mon travail', category, address, ...coordinates });
+          if (insertError) throw insertError;
+        }
+      }
       const { error: metadataError } = await client.auth.updateUser({ data: { first_name: updatedProfile.first_name, last_name: updatedProfile.last_name, phone: updatedProfile.phone } });
       if (metadataError) throw metadataError;
       get('#account-welcome').textContent = `Bonjour, ${updatedProfile.first_name || 'cher client'} !`;
       get('[data-sidebar-first-name]').textContent = updatedProfile.first_name || 'Mon compte';
       markAvatar(activeAvatarPath);
       say('Votre profil a été enregistré.');
+      await loadOwnedRecords('address');
+      window.dispatchEvent(new CustomEvent('myovr:profile-updated', { detail: { profile: updatedProfile } }));
     } catch (error) { say(error.message || 'Le profil n’a pas pu être enregistré. Réessayez.', true); }
     finally { submit.disabled = false; }
   });
@@ -530,7 +698,7 @@
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
     const values = Object.fromEntries(new FormData(form).entries());
-    const record = { user_id: activeUser.id, label: values.label.trim(), make: values.make.trim(), model: values.model.trim(), registration: values.registration.trim(), color: values.color.trim() };
+    const record = { user_id: activeUser.id, label: values.label.trim(), make: values.make.trim(), model: values.model.trim(), year: values.year ? Number(values.year) : null, registration: values.registration.trim(), color: values.color.trim(), transmission: values.transmission || null };
     try {
       const { error } = await client.from('customer_vehicles').insert(record);
       if (error) throw error;
@@ -553,6 +721,7 @@
       if (error) throw error;
       form.reset();
       await loadOwnedRecords('address');
+      window.dispatchEvent(new CustomEvent('myovr:addresses-updated'));
       say('Votre adresse favorite a été enregistrée.');
     } catch (error) { say(error.message || 'L’adresse n’a pas pu être enregistrée.', true); }
     finally { submit.disabled = false; }
@@ -561,21 +730,21 @@
   getAll('[data-theme-choice]').forEach((button) => button.addEventListener('click', async () => {
     const theme = button.dataset.themeChoice;
     applyTheme(theme);
-    try { await savePreferences({ appearance_theme: theme }); say('Votre thème a été enregistré.'); }
+    try { await savePreferences({ appearance_theme: theme }); window.dispatchEvent(new CustomEvent('myovr:theme-changed', { detail: { theme } })); say('Votre thème a été enregistré.'); }
     catch (error) { applyTheme(customerPreferences?.appearance_theme || 'normal'); say(error.message || 'Le thème n’a pas pu être enregistré.', true); }
   }));
 
-  get('#customer-notifications-form')?.addEventListener('submit', async (event) => {
+  getAll('#customer-notifications-form, #customer-notifications-settings-form').forEach((formNode) => formNode.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
-      await savePreferences({ notification_preferences: { account_updates: form.elements.account_updates.checked, ovr_news: form.elements.ovr_news.checked } });
+      await savePreferences({ notification_preferences: { booking_email: form.elements.booking_email.checked, booking_sms: form.elements.booking_sms.checked, ovr_news: form.elements.ovr_news.checked, ovr_updates: form.elements.ovr_updates.checked } });
       say('Vos préférences de notification ont été enregistrées.');
     } catch (error) { say(error.message || 'Les préférences n’ont pas pu être enregistrées.', true); }
     finally { submit.disabled = false; }
-  });
+  }));
 
   get('#customer-password-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -635,7 +804,7 @@
   });
 
   get('[data-avatar-delete]')?.addEventListener('click', async () => {
-    const oldPath = customerPreferences?.avatar_path;
+    const oldPath = activeAvatarPath;
     if (!oldPath) return say('Aucune photo de profil à supprimer.', true);
     try {
       const { error } = await client.from('profiles').update({ avatar_path: null }).eq('id', activeUser.id);
@@ -662,25 +831,34 @@
   get('[data-onboarding-close]')?.addEventListener('click', dismissOnboarding);
 
   get('[data-delete-account-open]')?.addEventListener('click', () => {
-    get('#delete-account-confirmation').value = '';
+    get('#customer-delete-form').reset();
     get('#delete-account-error').textContent = '';
     get('#customer-delete-dialog').hidden = false;
-    get('#delete-account-confirmation').focus();
+    get('[data-request-delete-otp]').disabled = false;
+    get('[name="reason"]').focus();
   });
   get('[data-delete-account-cancel]')?.addEventListener('click', () => { get('#customer-delete-dialog').hidden = true; });
-  get('[data-delete-account-confirm]')?.addEventListener('click', async (event) => {
-    const button = event.currentTarget;
-    if (get('#delete-account-confirmation').value.trim() !== 'SUPPRIMER') {
+  get('[data-request-delete-otp]')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget; button.disabled = true;
+    try {
+      const { error } = await client.auth.reauthenticate();
+      if (error) throw error;
+      get('#delete-account-error').textContent = 'Un code de vérification vient d’être envoyé à votre adresse e-mail.';
+    } catch (error) { get('#delete-account-error').textContent = error.message || 'Le code n’a pas pu être envoyé. Réessayez.'; button.disabled = false; }
+  });
+  get('#customer-delete-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('[type="submit"]');
+    if (form.elements.confirmation.value.trim() !== 'SUPPRIMER') {
       get('#delete-account-error').textContent = 'Saisissez SUPPRIMER pour confirmer.';
       return;
     }
+    if (!/^\d{6}$/.test(form.elements.identity_code.value.trim())) { get('#delete-account-error').textContent = 'Saisissez le code à 6 chiffres reçu par e-mail.'; return; }
     button.disabled = true;
     get('#delete-account-error').textContent = 'Suppression sécurisée en cours…';
     try {
-      const { error } = await client.functions.invoke('delete-my-ovr-account', { body: { confirmation: 'SUPPRIMER' } });
+      const { data, error } = await client.functions.invoke('delete-my-ovr-account', { body: { confirmation: 'SUPPRIMER', identityCode: form.elements.identity_code.value.trim(), reason: form.elements.reason.value, comment: form.elements.comment.value.trim() } });
       if (error) throw error;
-      await client.auth.signOut();
-      location.replace('index.html?account-deleted=1');
+      location.replace(`index.html?account-deleted=1&email=${data?.confirmationEmailSent ? 'sent' : 'failed'}`);
     } catch (error) {
       get('#delete-account-error').textContent = error.message || 'La suppression a échoué. Contactez OVR pour obtenir de l’aide.';
       button.disabled = false;
