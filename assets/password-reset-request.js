@@ -4,7 +4,6 @@
   const client = window.ovrSupabase;
   if (!form || !notice) return;
   const space = document.body.dataset.recoverySpace;
-  const loginPage = space === "professional" ? "espace-professionnel.html" : "espace-personnel.html";
   const say = (text, error = false) => {
     notice.textContent = text;
     notice.classList.toggle("is-error", error);
@@ -18,10 +17,24 @@
     event.preventDefault();
     if (!form.reportValidity()) return;
     const email = form.elements.email.value.trim();
+    const submit = form.querySelector('[type="submit"]');
+    if (submit) submit.disabled = true;
     say("Envoi du lien sécurisé…");
-    const { error } = await client.auth.resetPasswordForEmail(email, {
-      redirectTo: new URL('/' + loginPage, location.origin).href,
-    });
-    say(error ? error.message : "Si cette adresse est associée à un compte, un lien de réinitialisation vient de lui être envoyé.", !!error);
+    try {
+      const targetSpace = space === "professional" ? "professional" : "customer";
+      const redirectTo = new URL("/reinitialiser-mot-de-passe.html?space=" + targetSpace, location.origin).href;
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) {
+        say(/rate limit|too many|429/i.test(error.message || "")
+          ? "Trop de demandes ont été effectuées. Attendez quelques minutes avant de réessayer."
+          : "L’envoi du lien a échoué. Vérifiez votre connexion puis réessayez.", true);
+      } else {
+        say("Si cette adresse est associée à un compte, un lien de réinitialisation vient de lui être envoyé.");
+      }
+    } catch (_) {
+      say("L’envoi du lien a échoué. Vérifiez votre connexion puis réessayez.", true);
+    } finally {
+      if (submit) submit.disabled = false;
+    }
   });
 })();
