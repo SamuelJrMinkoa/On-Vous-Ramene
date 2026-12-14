@@ -2,17 +2,102 @@
 <html lang="fr" class="no-js">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#210B4D">
-<meta name="description" content="Un chauffeur OVR conduit votre voiture personnelle et vous raccompagne chez vous à Clermont-Ferrand et alentours. Réservation selon trajet et disponibilités."><meta property="og:title" content="Raccompagnement à Clermont-Ferrand avec votre voiture | OVR"><meta property="og:description" content="Un chauffeur OVR conduit votre voiture personnelle et vous raccompagne chez vous à Clermont-Ferrand et alentours. Réservation selon trajet et disponibilités."><meta property="og:type" content="website"><title>Raccompagnement à Clermont-Ferrand avec votre voiture | OVR</title>
+<meta name="description" content="À Clermont-Ferrand, un chauffeur OVR vous raccompagne au volant de votre voiture personnelle. Estimez votre trajet et sa disponibilité avant réservation."><meta property="og:title" content="Chauffeur pour conduire votre voiture à Clermont-Ferrand | OVR"><meta property="og:description" content="À Clermont-Ferrand, un chauffeur OVR vous raccompagne au volant de votre voiture personnelle. Estimez votre trajet et sa disponibilité avant réservation."><meta property="og:type" content="website"><title>Chauffeur pour conduire votre voiture à Clermont-Ferrand | OVR</title>
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><script src="script.js" defer></script><script src="assets/ovr-map-config.js" defer></script><script src="route-simulator.js" defer></script>
 <link rel="canonical" href="https://onvousramene.com/"><meta property="og:site_name" content="OVR – On Vous Ramène">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": "On Vous Ramène (OVR)",
-  "alternateName": "OVR",
-  "url": "https://onvousramene.com/"
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://onvousramene.com/#website",
+      "name": "OVR – On Vous Ramène",
+      "alternateName": "OVR",
+      "url": "https://onvousramene.com/"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://onvousramene.com/#organization",
+      "name": "OVR – On Vous Ramène",
+      "url": "https://onvousramene.com/",
+      "logo": "https://onvousramene.com/assets/logo-ovr-transparent.png",
+      "telephone": "+33638021838",
+      "email": "contact@onvousramene.fr",
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "customer service",
+        "telephone": "+33638021838",
+        "email": "contact@onvousramene.fr",
+        "availableLanguage": "French"
+      }
+    },
+    {
+      "@type": "Service",
+      "@id": "https://onvousramene.com/#service-raccompagnement",
+      "name": "Service de raccompagnement avec votre voiture",
+      "serviceType": "Chauffeur indépendant qui conduit le véhicule personnel du client",
+      "description": "Un chauffeur OVR prend le volant de la voiture personnelle du client et le raccompagne à destination, sous réserve d’éligibilité du trajet et de disponibilité.",
+      "provider": {
+        "@id": "https://onvousramene.com/#organization"
+      },
+      "areaServed": [
+        {
+          "@type": "City",
+          "name": "Clermont-Ferrand"
+        },
+        {
+          "@type": "City",
+          "name": "Cournon-d’Auvergne"
+        },
+        {
+          "@type": "City",
+          "name": "Chamalières"
+        },
+        {
+          "@type": "City",
+          "name": "Aubière"
+        },
+        {
+          "@type": "City",
+          "name": "Riom"
+        },
+        {
+          "@type": "City",
+          "name": "Thiers"
+        },
+        {
+          "@type": "City",
+          "name": "Issoire"
+        },
+        {
+          "@type": "City",
+          "name": "Pont-du-Château"
+        },
+        {
+          "@type": "City",
+          "name": "Gerzat"
+        },
+        {
+          "@type": "City",
+          "name": "Beaumont"
+        },
+        {
+          "@type": "City",
+          "name": "Royat"
+        },
+        {
+          "@type": "City",
+          "name": "Cébazat"
+        },
+        {
+          "@type": "City",
+          "name": "Lempdes"
+        }
+      ]
+    }
+  ]
 }
 </script>
 </head>
@@ -26,7 +111,14 @@
 
 <ovr-route-simulator id="estimateur-course" class="page-wrap"></ovr-route-simulator>
 <section class="home-steps page-wrap" aria-labelledby="steps-title"><div class="section-heading"><p class="eyebrow"><span></span> SIMPLE, EN TROIS ÉTAPES</p><h2 id="steps-title">Comment se passe une course&nbsp;?</h2></div><div class="step-grid"><article class="step-card reveal" data-tilt><span class="step-number">01</span><h3>Vous organisez votre retour</h3><p>Renseignez vos adresses pour estimer le trajet et vérifier son éligibilité.</p></article><article class="step-card reveal" data-tilt><span class="step-number">02</span><h3>Un chauffeur vous rejoint</h3><p>Votre chauffeur OVR vient vous retrouver au départ convenu.</p></article><article class="step-card reveal" data-tilt><span class="step-number">03</span><h3>Vous rentrez chez vous</h3><p>Le chauffeur prend le volant de votre voiture et vous raccompagne.</p></article></div></section>
+<section class="page-section page-wrap faq-section" aria-labelledby="faq-title"><div class="section-heading"><p class="eyebrow"><span></span> VOS QUESTIONS</p><h2 id="faq-title">Un chauffeur pour conduire votre voiture : les réponses utiles.</h2></div><div class="faq-list">
+<details class="faq-item"><summary>OVR est-il un taxi ou un VTC ?</summary><div class="faq-answer"><p>Non. Un taxi ou un VTC vous transporte dans le véhicule du chauffeur. Avec OVR, le voiturier prend le volant de votre voiture personnelle et vous accompagne dans votre propre véhicule.</p><a href="concept.html">Comprendre le concept OVR</a></div></details>
+<details class="faq-item"><summary>Comment faire conduire ma voiture par un chauffeur OVR ?</summary><div class="faq-answer"><p>Estimez votre trajet, puis connectez-vous à My OVR pour envoyer votre demande. Pour le grand public, la réservation doit être effectuée au minimum deux heures à l’avance.</p><a href="fonctionnement.html">Voir les étapes de réservation</a></div></details>
+<details class="faq-item"><summary>OVR peut-il m’aider après un restaurant, un afterwork ou une soirée ?</summary><div class="faq-answer"><p>Vous pouvez demander un trajet après une sortie ou un événement. Ne prenez pas le volant si vous ne vous sentez pas en état de conduire. L’éligibilité du trajet et la disponibilité du chauffeur doivent être vérifiées.</p><a href="guide-retour-soiree.html">Lire les conseils pour organiser son retour</a></div></details>
+<details class="faq-item"><summary>Comment savoir si mon trajet est couvert dans le Puy-de-Dôme ?</summary><div class="faq-answer"><p>Utilisez le simulateur avec les adresses exactes : il calcule l’itinéraire et la durée estimée. La demande reste soumise à l’éligibilité et aux disponibilités OVR.</p><a href="zone.html">Consulter les communes desservies</a></div></details>
+<details class="faq-item"><summary>OVR est-il une solution de convoyage automobile ?</summary><div class="faq-answer"><p>OVR met un chauffeur au volant de votre véhicule pour vous raccompagner avec celui-ci. Le service répond donc au besoin de rentrer avec sa voiture, et pas seulement de déplacer un véhicule sans son conducteur.</p></div></details>
+</div></section>
 <section class="home-logo-section home-press page-wrap press-spotlight" aria-labelledby="press-title"><h2 id="press-title">Ils parlent de nous</h2><div class="brand-logo-grid media-logo-grid"><a class="brand-logo-card connecteur-card" href="https://leconnecteur.org/actualites/on-vous-ramene-la-solution-pour-rentrer-chez-soi-en-toute-securite-avec-sa-voiture/" target="_blank" rel="noopener noreferrer" aria-label="Lire l’article du Connecteur consacré à OVR"><img class="brand-logo connecteur-logo" src="https://leconnecteur.org/wp-content/uploads/2024/06/logo-le-connecteur-blc-200x56.png" alt="Le Connecteur — lire l’article sur OVR" width="200" height="56" loading="lazy"></a><span class="brand-logo-card"><img class="brand-logo montagne-logo" src="assets/LaMontagne_COul_RVB.webp" alt="La Montagne" width="220" height="76" loading="lazy"></span><span class="brand-logo-card"><img class="brand-logo pic-logo" src="assets/le_pic_life_logo.jpg" alt="Le Pic, Clermont-Ferrand" width="120" height="120" loading="lazy"></span></div></section>
 <section class="home-logo-section home-partners page-wrap" aria-labelledby="partners-title"><h2 id="partners-title">Nos partenaires</h2><div class="brand-logo-grid partner-logo-grid"><span class="brand-logo-card partner-halles-card"><img class="brand-logo halles-logo" src="assets/logo-halles-transparent.png" alt="Les Halles du Brézet" width="429" height="428" loading="lazy"></span><span class="brand-logo-card partner-boma-card"><img class="brand-logo boma-logo" src="assets/images%20BOMA.png" alt="BOMA, Clermont-Ferrand" width="220" height="120" loading="lazy"></span><span class="brand-logo-card partner-squarelab-card"><img class="brand-logo squarelab-logo" src="assets/squarelab-clermont-school-of-business-380x235-1.png" alt="Square Lab — Clermont School of Business" width="220" height="136" loading="lazy"></span></div></section></main>
-<footer class="site-footer"><a class="footer-brand" href="index.html" aria-label="OVR, retour à l’accueil"><img src="assets/logo-ovr-transparent.png" alt="OVR — On Vous Ramène" width="1665" height="945"></a><nav class="footer-nav" aria-label="Navigation de pied de page"><a href="devenir-voiturier.html">Devenir chauffeur</a><a href="devenir-partenaire.html">Devenir partenaire</a><a href="mentions-legales.html">Mentions légales</a></nav><small>© <span id="year">2026</span> OVR — On Vous Ramène</small></footer>
+<footer class="site-footer"><a class="footer-brand" href="index.html" aria-label="OVR, retour à l’accueil"><img src="assets/logo-ovr-transparent.png" alt="OVR — On Vous Ramène" width="1665" height="945"></a><nav class="footer-nav" aria-label="Navigation de pied de page"><a href="devenir-voiturier.html">Devenir chauffeur</a><a href="devenir-partenaire.html">Devenir partenaire</a><a href="mentions-legales.html">Mentions légales</a><a href="guide-retour-soiree.html">Conseils pour rentrer après une soirée</a></nav><small>© <span id="year">2026</span> OVR — On Vous Ramène</small></footer>
 </div></body></html>

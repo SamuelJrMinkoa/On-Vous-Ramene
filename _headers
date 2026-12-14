@@ -34,3 +34,45 @@
   X-Robots-Tag: noindex, follow
 /candidature-envoyee.html
   X-Robots-Tag: noindex, follow
+
+/choix-compte
+  X-Robots-Tag: noindex, nofollow
+
+/choix-compte.html
+  X-Robots-Tag: noindex, nofollow
+
+/creation-compte
+  X-Robots-Tag: noindex, nofollow
+
+/creation-compte.html
+  X-Robots-Tag: noindex, nofollow
+
+/creation-compte-professionnel
+  X-Robots-Tag: noindex, nofollow
+
+/creation-compte-professionnel.html
+  X-Robots-Tag: noindex, nofollow
+
+/mot-de-passe-oublie
+  X-Robots-Tag: noindex, nofollow
+
+/mot-de-passe-oublie.html
+  X-Robots-Tag: noindex, nofollow
+
+/mot-de-passe-oublie-professionnel
+  X-Robots-Tag: noindex, nofollow
+
+/mot-de-passe-oublie-professionnel.html
+  X-Robots-Tag: noindex, nofollow
+
+/reinitialiser-mot-de-passe
+  X-Robots-Tag: noindex, nofollow
+
+/reinitialiser-mot-de-passe.html
+  X-Robots-Tag: noindex, nofollow
+
+/candidature-voiturier
+  X-Robots-Tag: noindex, nofollow
+
+/candidature-voiturier.html
+  X-Robots-Tag: noindex, nofollow
