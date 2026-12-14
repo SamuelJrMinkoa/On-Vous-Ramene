@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#111111">
+  <title>Créer un compte professionnel — OVR Entreprise</title><link rel="stylesheet" href="styles.css"><link rel="icon" href="assets/logo-ovr-entreprise-official.png">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/supabase-config.runtime.js"></script><script src="assets/supabase-client.js" defer></script><script src="assets/professional-account-extensions.js" defer></script>
+</head>
+<body class="professional-theme" data-professional-signup="true"><div class="site-shell"><main class="page-wrap portal-page">
+  <a class="account-brand" href="espace-professionnel.html"><img src="assets/logo-ovr-entreprise-official.png" alt="OVR Entreprise"></a>
+  <section class="portal-heading"><p class="eyebrow"><span></span> OVR ENTREPRISE</p><h1>Créer un compte <span>professionnel</span></h1><p class="hero-lead">Renseignez les informations de votre entreprise et de son responsable.</p></section>
+  <p class="portal-notice" id="portal-notice" role="status" aria-live="polite">Vos informations seront transmises à OVR pour validation.</p>
+  <section class="portal-card business-choice" id="auth-panel"><div class="social-login"><button type="button" class="button button-secondary google-auth social-button" id="google-login">Continuer avec Google</button></div><div class="account-divider">ou créer un compte avec votre e-mail</div>
+    <form class="portal-form account-form" id="signup-form"><h3>Informations de l’entreprise</h3>
+      <label>Nom de l’entreprise<input name="business_name" autocomplete="organization" required minlength="2"></label>
+      <div class="portal-two-fields"><label>Prénom du responsable<input name="first_name" autocomplete="given-name" required></label><label>Nom du responsable<input name="last_name" autocomplete="family-name" required></label></div>
+      <label>SIRET (14 chiffres)<input name="siret" inputmode="numeric" pattern="[0-9 ]{14,17}" maxlength="17" required></label>
+      <label>Adresse de l’entreprise<input name="address" autocomplete="street-address" required></label>
+      <label>Téléphone professionnel<input name="phone" type="tel" autocomplete="tel" required></label>
+      <label>E-mail professionnel<input name="email" type="email" autocomplete="email" required></label>
+      <label>Mot de passe (12 caractères minimum)<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label>Confirmer le mot de passe<input name="password_confirm" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label class="consent-row"><input name="terms_accepted" type="checkbox" required><span>J’accepte les <a href="mentions-legales.html" target="_blank" rel="noopener">CGU</a>.</span></label>
+      <label class="consent-row"><input name="privacy_accepted" type="checkbox" required><span>J’accepte la <a href="mentions-legales.html#donnees-personnelles" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>
+      <button class="button button-primary" type="submit">Créer mon compte professionnel</button>
+    </form>
+    <section class="portal-card signup-confirmation" id="signup-confirmation" hidden><p class="eyebrow"><span></span> CONFIRMATION REQUISE</p><h2>Vérifiez votre boîte e-mail</h2><p>Ouvrez le lien reçu pour confirmer l’adresse et finaliser votre inscription professionnelle.</p><button class="button button-gold" id="professional-resend-confirmation" type="button" hidden>Renvoyer l’e-mail de confirmation</button></section>
+  </section><p class="account-back"><a href="espace-professionnel.html">Retour à la connexion</a></p>
+</main></div><script src="assets/password-visibility.js" defer></script></body></html>

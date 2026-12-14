@@ -2,6 +2,7 @@
   const client = window.ovrSupabase;
   const notice = document.getElementById("portal-notice");
   const authPanel = document.getElementById("auth-panel");
+  const signupInvite = document.getElementById("professional-signup-invite");
   const workspace = document.getElementById("professional-workspace");
   if (!notice) return;
   let currentUser = null;
@@ -11,6 +12,9 @@
   let passwordRecoveryMode = false;
   const txt = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   function message(text, error) { notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
+  function friendlyLoginError(error) {
+    return "Connexion impossible. Vérifiez vos identifiants et réessayez. Si vous n’avez pas encore de compte professionnel, vous pouvez en créer un.";
+  }
   function formObject(form) { return Object.fromEntries(new FormData(form).entries()); }
   function setFormValues(form, values) { Object.keys(values).forEach((key) => { const field = form.elements.namedItem(key); if (field) field.value = values[key] || ""; }); }
   function statusName(value) { return ({ pending: "En attente de validation", approved: "Compte validé", rejected: "Compte refusé", suspended: "Compte suspendu" })[value] || value; }
@@ -51,8 +55,22 @@
   async function renderSession(session) {
     if (passwordRecoveryMode) return;
     currentUser = session && session.user;
-    if (!currentUser) { workspace.hidden = true; authPanel.hidden = false; message(window.ovrSupabaseSetupError || "Connectez-vous ou créez votre compte entreprise.", !!window.ovrSupabaseSetupError); return; }
+    if (!currentUser) { workspace.hidden = true; authPanel.hidden = false; const updated = new URLSearchParams(location.search).get("password-updated") === "1"; message(updated ? "Votre mot de passe a été mis à jour. Vous pouvez vous connecter." : (window.ovrSupabaseSetupError || "Connectez-vous ou créez votre compte entreprise."), !!window.ovrSupabaseSetupError && !updated); return; }
     let { data: accountRole, error: roleError } = await client.from("user_roles").select("role").eq("user_id", currentUser.id).maybeSingle();
+    const pendingProfessionalOAuth = sessionStorage.getItem("ovr-auth-type") === "professional" && sessionStorage.getItem("ovr-oauth-flow") === "professional";
+    if (!roleError && !accountRole && currentUser.user_metadata?.account_type === "customer") { location.replace("espace-personnel.html"); return; }
+    if (!roleError && pendingProfessionalOAuth) {
+      if (accountRole?.role === "customer") { location.replace("espace-personnel.html"); return; }
+      if (accountRole?.role === "admin") { location.replace("administration.html"); return; }
+      if (!accountRole || accountRole.role === "professional") {
+        if (accountRole?.role === "professional") {
+          const { data: existingBusiness, error: existingBusinessError } = await client.from("businesses").select("id").eq("owner_id", currentUser.id).maybeSingle();
+          if (existingBusinessError) { message(existingBusinessError.message, true); return; }
+          if (existingBusiness) { sessionStorage.removeItem("ovr-oauth-flow"); }
+          else { location.replace("creation-compte-professionnel.html?oauth=1"); return; }
+        } else { location.replace("creation-compte-professionnel.html?oauth=1"); return; }
+      }
+    }
     if (!roleError && !accountRole) {
       const metadata = currentUser.user_metadata || {};
       if (metadata.account_type === "professional" && metadata.terms_accepted === true && metadata.privacy_accepted === true) {
@@ -88,37 +106,40 @@
   if (!client) { authPanel.hidden = false; document.getElementById("professional-workspace").hidden = true; message(window.ovrSupabaseSetupError, true); return; }
   client.auth.getSession().then(({ data, error }) => error ? message(error.message, true) : renderSession(data.session));
   client.auth.onAuthStateChange((event, session) => {
-    if (event === "PASSWORD_RECOVERY") { passwordRecoveryMode = true; workspace.hidden = true; authPanel.hidden = false; document.getElementById("password-update-form").hidden = false; document.getElementById("login-form").hidden = true; document.getElementById("signup-form").hidden = true; }
+    if (event === "PASSWORD_RECOVERY") { passwordRecoveryMode = true; sessionStorage.setItem("ovr-password-recovery-space", "professional"); location.replace("reinitialiser-mot-de-passe.html"); }
     else if (event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0);
   });
   document.getElementById("login-form").addEventListener("submit", async (event) => {
-    event.preventDefault(); const data = formObject(event.currentTarget); message("Connexion…", false);
-    const { error } = await client.auth.signInWithPassword({ email: data.email, password: data.password });
-    if (error) message(error.message, true);
+    event.preventDefault(); const form = event.currentTarget; const data = formObject(form); if (signupInvite) signupInvite.hidden = true; message("Connexion…", false);
+    sessionStorage.setItem("ovr-auth-type", "professional");
+    sessionStorage.setItem("ovr-oauth-flow", "professional");
+    const submit = form.querySelector('[type="submit"]'); if (submit) submit.disabled = true;
+    try {
+      const { error } = await client.auth.signInWithPassword({ email: data.email, password: data.password });
+      if (error) {
+        sessionStorage.removeItem("ovr-auth-type");
+        sessionStorage.removeItem("ovr-oauth-flow");
+        message(friendlyLoginError(error), true);
+        if (signupInvite) signupInvite.hidden = false;
+      }
+    } catch (_) {
+      sessionStorage.removeItem("ovr-auth-type");
+      sessionStorage.removeItem("ovr-oauth-flow");
+      message("La connexion n’a pas pu aboutir. Vérifiez votre connexion Internet et réessayez.", true);
+    } finally { if (submit) submit.disabled = false; }
   });
-  document.getElementById("signup-form").addEventListener("submit", async (event) => {
-    event.preventDefault(); const data = formObject(event.currentTarget); message("Création du compte et envoi de l’e-mail de confirmation…", false);
-    const { data: result, error } = await client.auth.signUp({ email: data.email, password: data.password, options: { emailRedirectTo: new URL("espace-professionnel.html", location.href).href, data: { business_name: data.business_name, first_name: data.first_name, last_name: data.last_name, phone: data.phone } } });
-    if (error) return message(error.message, true);
-    if (!result.session) message("Compte créé. Consultez votre boîte e-mail et confirmez votre adresse avant de vous connecter.", false);
-    else await renderSession(result.session);
-  });
-  document.getElementById("google-login").addEventListener("click", async () => {
-    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: new URL("espace-professionnel.html", location.href).href } });
-    if (error) message(error.message, true);
-  });
-  document.getElementById("reset-password").addEventListener("click", async () => {
-    const email = document.querySelector('#login-form input[name="email"]').value.trim();
-    if (!email) return message("Saisissez d’abord votre adresse e-mail dans le formulaire de connexion.", true);
-    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: new URL("espace-professionnel.html", location.href).href });
-    message(error ? error.message : "Si cette adresse est associée à un compte, un e-mail de réinitialisation vient d’être envoyé.", !!error);
-  });
-  document.getElementById("password-update-form").addEventListener("submit", async (event) => {
-    event.preventDefault(); const password = new FormData(event.currentTarget).get("password");
-    const { error } = await client.auth.updateUser({ password });
-    if (error) return message(error.message, true);
-    passwordRecoveryMode = false; event.currentTarget.reset(); event.currentTarget.hidden = true; document.getElementById("login-form").hidden = false; document.getElementById("signup-form").hidden = false;
-    message("Votre mot de passe a été mis à jour. Vous pouvez accéder à votre espace.", false); await renderSession((await client.auth.getSession()).data.session);
+  const resendConfirmation = document.getElementById("professional-login-resend-confirmation");
+  if (resendConfirmation) resendConfirmation.addEventListener("click", async () => {
+    const login = document.getElementById("login-form");
+    const email = String(login.elements.email.value || "").trim();
+    if (!email || !login.elements.email.checkValidity()) { login.elements.email.reportValidity(); message("Saisissez une adresse e-mail valide pour demander un nouveau lien.", true); return; }
+    resendConfirmation.disabled = true;
+    message("Vérification de la demande…", false);
+    try {
+      const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: new URL("/espace-professionnel.html", location.origin).href } });
+      message(error ? "La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR." : "Si cette adresse attend une confirmation, un nouveau lien va être envoyé. Vérifiez aussi vos courriers indésirables.", !!error);
+    } catch (_) { message("La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR.", true); }
+    finally { resendConfirmation.disabled = false; }
   });
   document.getElementById("profile-form").addEventListener("submit", async (event) => {
     event.preventDefault(); const data = formObject(event.currentTarget); const { error } = await client.from("profiles").update({ first_name: data.first_name, last_name: data.last_name, phone: data.phone }).eq("id", currentUser.id);

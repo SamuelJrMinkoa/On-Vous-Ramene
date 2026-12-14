@@ -1,8 +1,27 @@
 (() => {
   const MAPLIBRE_VERSION = "6.19.0";
-  const BOOKING_URL = "https://onvousramene.simplybook.it/v2/";
   const MAP_CENTER = [-3.087, 45.777];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const PENDING_TRIP_KEY = "ovr-pending-trip";
+
+  function getRouteQuote(durationSeconds) {
+    const seconds = Number(durationSeconds);
+    if (!Number.isFinite(seconds) || seconds < 0) throw new TypeError("Invalid route duration");
+    if (seconds < 15 * 60) return { amountCents: 1490, label: "14,90 €" };
+    if (seconds <= 20 * 60) return { amountCents: 2490, label: "24,90 €" };
+    if (seconds <= 29 * 60) return { amountCents: 3990, label: "39,90 €" };
+    return { amountCents: 6900, label: "69 €" };
+  }
+
+  function savePendingTrip(estimate) {
+    if (!estimate?.origin || !estimate?.destination) return false;
+    try {
+      localStorage.setItem(PENDING_TRIP_KEY, JSON.stringify({ ...estimate, savedAt: Date.now() }));
+      return true;
+    } catch (_) { return false; }
+  }
+
+  window.OVR_ROUTE_PRICING = Object.freeze({ getQuote: getRouteQuote, savePendingTrip });
 
   class OvrRouteSimulator extends HTMLElement {
     connectedCallback() {
@@ -15,7 +34,7 @@
             <h2 id="route-sim-title">Estimez votre trajet</h2>
             <p class="route-sim-intro">Indiquez votre départ et votre destination. Nous calculons un itinéraire routier réel pour votre propre voiture.</p>
             <form class="route-form" novalidate>
-              <div class="address-field"><label for="route-origin">Adresse de départ</label><input id="route-origin" name="origin" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-origin-suggestions" aria-expanded="false" placeholder="Ex. Halles du Brézet, Clermont-Ferrand" required><div class="address-suggestions" id="route-origin-suggestions" role="listbox" aria-label="Suggestions pour l’adresse de départ" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
+              <div class="address-field"><label for="route-origin">Adresse de départ</label><input id="route-origin" name="origin" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-origin-suggestions" aria-expanded="false" placeholder="Saisissez une adresse de départ" required><div class="address-suggestions" id="route-origin-suggestions" role="listbox" aria-label="Suggestions pour l’adresse de départ" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
               <div class="address-field"><label for="route-destination">Adresse d’arrivée</label><input id="route-destination" name="destination" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-destination-suggestions" aria-expanded="false" placeholder="Ex. 12 rue de la Paix, Riom" required><div class="address-suggestions" id="route-destination-suggestions" role="listbox" aria-label="Suggestions pour l’adresse d’arrivée" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
               <button class="button button-primary route-submit" type="submit">Calculer mon trajet <span aria-hidden="true">↗</span></button>
               <p class="route-status" role="status" aria-live="polite"></p>
@@ -36,6 +55,11 @@
       this.mapNode = this.querySelector(".route-map");
       this.selectedAddresses = {};
       this.suggestionState = {};
+      this.result.addEventListener("click", (event) => {
+        const bookingLink = event.target.closest("[data-route-booking]");
+        if (!bookingLink) return;
+        savePendingTrip(this.lastEstimate);
+      });
       this.addressInputs = [...this.form.querySelectorAll("[data-address]")];
       this.addressInputs.forEach((input) => this.bindAddressSuggestions(input));
       this.form.addEventListener("submit", (event) => this.calculate(event));
@@ -355,18 +379,15 @@
       const minutes = route.duration / 60;
       const roundedMinutes = Math.ceil(minutes);
       const distance = route.distance / 1000;
-      const price = minutes < 15 ? "14,90 €"
-        : minutes <= 20 ? "24,90 €"
-        : minutes <= 30 ? "39,90 €"
-        : minutes <= 50 ? "45 €"
-        : null;
+      const quote = getRouteQuote(route.duration);
       const eligible = minutes < 50;
-      const priceText = price ? `<div class="route-stat"><small>Prix estimatif</small><strong>${price}</strong></div>` : "";
+      this.lastEstimate = { origin: origin.label, destination: destination.label, durationSeconds: route.duration, distanceMeters: route.distance, amountCents: quote.amountCents };
+      const priceText = `<div class="route-stat"><small>Prix estimatif</small><strong>${quote.label}</strong></div>`;
       this.result.innerHTML = `
         <div class="route-addresses"><p><span>Départ</span>${escapeHtml(origin.label)}</p><p><span>Arrivée</span>${escapeHtml(destination.label)}</p></div>
         <div class="route-stats"><div class="route-stat"><small>Distance routière</small><strong>${distance.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km</strong></div><div class="route-stat"><small>Durée estimée</small><strong>${roundedMinutes} min</strong></div>${priceText}</div>
         <p class="route-eligibility ${eligible ? "is-eligible" : "is-ineligible"}">${eligible ? "Bonne nouvelle ! Votre course est éligible au service OVR." : "Notre service ne couvre malheureusement pas encore cette zone."}</p>
-        ${eligible ? `<a class="button button-primary route-booking" href="${BOOKING_URL}" target="_blank" rel="noopener noreferrer">RÉSERVER MA COURSE <span aria-hidden="true">↗</span></a>` : ""}`;
+        ${eligible ? `<a class="button button-primary route-booking" data-route-booking href="espace-personnel.html?intent=booking">Réserver mon trajet <span aria-hidden="true">↗</span></a>` : ""}`;
       this.result.hidden = false;
     }
 

@@ -4,3 +4,11 @@
 dist/
 *.zip
 backup-before-*/
+
+# Local Netlify folder
+.netlify
+
+# Local editor and Supabase CLI state
+.agents/
+.codex/
+supabase/.temp/

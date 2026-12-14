@@ -21,7 +21,7 @@ Dans le site Netlify, ouvrez **Site configuration → Environment variables** et
 
 Puis lancez un nouveau déploiement. `netlify.toml` construit le dossier `dist/` et y génère `assets/supabase-config.runtime.js` à partir de ces variables. Cette configuration est publique par conception ; aucune clé de serveur ne doit y être ajoutée.
 
-Pour travailler en local, définissez les mêmes variables dans votre terminal avant `node scripts/build-site.mjs`, puis servez `dist/` avec un serveur HTTP. Le fichier `.env.example` est un modèle sans valeur réelle ; le script ne charge pas automatiquement `.env`.
+Pour travailler en local, renseignez les valeurs publiques nécessaires dans `.env`, puis lancez `node scripts/build-site.mjs` et servez `dist/` avec un serveur HTTP. Le script charge seulement les variables publiques autorisées depuis `.env` ; les variables déjà fournies par l'environnement (comme Netlify) gardent la priorité. `.env` reste ignoré par Git.
 
 ## 4. Configurer les URL de connexion et l’e-mail
 
@@ -43,18 +43,36 @@ Les secrets OAuth restent dans le tableau de bord Supabase, jamais dans le dép�
 
 ## 6. Autoriser le compte administrateur initial
 
-1. Créez d’abord un compte normal depuis `/espace-professionnel.html` et confirmez son e-mail.
-2. Dans **SQL Editor**, exécutez la requête suivante en remplaçant l’adresse par celle de l’administrateur OVR :
+Exécutez les migrations dans l’ordre indiqué à la section 9. Créez ensuite un compte OVR contrôlé par l’équipe et confirmez son e-mail. Dans **SQL Editor**, remplacez l’adresse ci-dessous par celle de ce compte puis exécutez ce bloc une seule fois. Il refuse de continuer si l’adresse n’identifie pas un compte confirmé.
 
 ```sql
-insert into public.user_roles (user_id, role)
-select id, 'admin'
-from auth.users
-where lower(email) = lower('ADMIN@VOTRE-DOMAINE.FR')
-on conflict (user_id) do update set role = 'admin';
+do $$
+declare target_admin uuid;
+begin
+  select id into target_admin
+  from auth.users
+  where lower(email) = lower('ADMIN@VOTRE-DOMAINE.FR')
+    and email_confirmed_at is not null;
+
+  if target_admin is null then
+    raise exception 'Aucun compte confirmé trouvé pour cette adresse.';
+  end if;
+
+  insert into public.user_roles (user_id, role)
+  values (target_admin, 'admin')
+  on conflict (user_id) do update set role = excluded.role;
+
+  insert into public.admin_permissions (user_id, permission, granted_by)
+  values
+    (target_admin, 'manage_customers', target_admin),
+    (target_admin, 'manage_professionals', target_admin),
+    (target_admin, 'manage_admins', target_admin),
+    (target_admin, 'view_notifications', target_admin)
+  on conflict (user_id, permission) do nothing;
+end $$;
 ```
 
-La page privée `/administration.html` refusera les autres comptes. Les utilisateurs ne peuvent ni s’attribuer eux-mêmes un rôle administrateur, ni modifier le statut d’une entreprise. Conservez les comptes administrateurs sous contrôle de l’équipe OVR.
+Cette attribution initiale est faite dans SQL Editor, jamais depuis le navigateur. Les comptes non administrateurs ne peuvent ni s’attribuer le rôle `admin`, ni modifier les rôles ou les statuts administratifs. Conservez le compte initial sous le contrôle de l’équipe OVR.
 
 ## 7. Notifications de validation par e-mail
 
@@ -63,7 +81,7 @@ La modification de statut est immédiatement écrite en base. Pour envoyer aussi
 ```sh
 supabase login
 supabase link --project-ref VOTRE_PROJECT_REF
-supabase secrets set SUPABASE_PUBLISHABLE_KEY=VOTRE_CLE_PUBLISHABLE RESEND_API_KEY=VOTRE_CLE_RESEND RESEND_FROM_EMAIL="OVR <contact@onvousramene.fr>"
+supabase secrets set RESEND_API_KEY=VOTRE_CLE_RESEND RESEND_FROM_EMAIL="OVR <contact@onvousramene.fr>"
 supabase functions deploy notify-business-status
 ```
 
@@ -78,3 +96,55 @@ Vérifiez d’abord le domaine expéditeur dans Resend. La fonction utilise le j
 - L’administrateur peut valider les comptes et suivre les demandes depuis `/administration.html`. Les changements sont relus depuis Supabase dans les deux espaces.
 
 La fonctionnalité ne sera réellement activée qu’après application de la migration, configuration des variables Netlify et déploiement ; Google et les e-mails nécessitent également leurs identifiants externes. La vérification en ligne doit être faite sur le projet Supabase créé par OVR.
+
+## 9. Comptes particuliers, entreprises et administration (migration additive)
+
+Exécutez dans Supabase SQL Editor, dans cet ordre :
+
+1. `supabase/migrations/202611250001_ovr_professional_portal.sql`
+2. `supabase/migrations/202612050001_ovr_account_system.sql`
+3. `supabase/migrations/202612060001_ovr_signup_notifications.sql`
+
+Vérifiez le schéma existant et faites une sauvegarde dans `ovr-professionnels` avant l’exécution. La deuxième migration ajoute le rôle `customer`, le SIRET, les consentements, les notifications admin et les abonnements push. La troisième ajoute un déclencheur d’inscription immédiat et évite le doublon de notification lors de la finalisation du compte. Aucune ne modifie Stripe, Geoapify ou le système de réservation public.
+
+Le choix particulier/professionnel est obligatoire avant les formulaires (`/choix-compte.html`). Un rôle public est attribué au compte connecté par la fonction SQL `complete_ovr_registration`; un utilisateur ne peut pas s'attribuer le rôle `admin`. Les comptes professionnels commencent en attente de validation. Les rôles administrateur restent définis par les fonctions SQL et les outils de confiance.
+
+Le build local lit les variables publiques définies dans `.env`. Leur présence ne confirme ni l’application des migrations ni la configuration Auth du projet distant. Contrôlez le schéma et les politiques RLS dans Supabase avant d’ouvrir les inscriptions ou de publier.
+
+## 10. Fournisseurs Google et Apple
+
+Dans **Authentication → Sign In / Providers**, activez Google et Apple et renseignez les identifiants OAuth côté Supabase. Dans Apple Developer, créez le Service ID, vérifiez le domaine et l'URL de callback Supabase affichée dans le fournisseur Apple. Ajoutez les URLs de retour de chaque page d'espace dans **Authentication → URL Configuration**. Les clés des fournisseurs demeurent dans Supabase. Sans ces opérations, les boutons affichent l'erreur réelle renvoyée par Supabase et aucune connexion simulée n'est présentée.
+
+## 11. E-mail d'inscription et notifications push
+
+La fonction `supabase/functions/notify-account-registration` est appelée par un webhook serveur. Son réglage `verify_jwt = false` dans `supabase/config.toml` est nécessaire pour ce mode d'appel : elle doit alors vérifier l'en-tête secret `x-ovr-webhook-secret`. Utilisez un secret aléatoire long, différent de tous les autres secrets.
+
+Dans **Supabase → Edge Functions → Secrets**, définissez les secrets requis `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (expéditeur vérifié dans Resend) et `OVR_REGISTRATION_WEBHOOK_SECRET`. Pour les notifications push, ajoutez également `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` et `VAPID_SUBJECT`. Supabase fournit à l'Edge Function `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` automatiquement : ne les redéfinissez pas et ne les copiez jamais dans le frontend ou Git.
+
+Après avoir installé la CLI Supabase et vous être connecté avec un compte autorisé, déployez la fonction sur le projet existant :
+
+```sh
+supabase link --project-ref <PROJECT_REF>
+supabase functions deploy notify-account-registration --project-ref <PROJECT_REF>
+```
+
+Dans **Database → Webhooks**, créez un webhook `INSERT` sur `public.admin_notifications`, destination la fonction Edge `notify-account-registration`, et envoyez l'en-tête `x-ovr-webhook-secret` avec la même valeur que le secret Edge. Vérifiez que le webhook vise bien l'URL de la fonction de ce projet. Dans Netlify, configurez seulement la clé publique `OVR_VAPID_PUBLIC_KEY` pour que les administrateurs puissent s'abonner aux notifications de leur navigateur.
+
+Le navigateur demande la permission push uniquement après le clic volontaire « Activer les notifications ». Vérifiez l'envoi réel d'un e-mail et d'une notification push avec des comptes de test avant d'ouvrir l'inscription. L'enregistrement de la notification en base et le déclenchement de la fonction ne prouvent pas à eux seuls que les fournisseurs externes livrent les messages.
+
+## 12. Plan de tests réels et d'isolation
+
+À effectuer sur un environnement de test ou avec des comptes de test contrôlés, après configuration des fournisseurs et du webhook. Ne réalisez pas ces vérifications avec des données de vrais clients.
+
+1. Créez deux comptes particuliers et deux comptes professionnels avec des adresses de test distinctes. Vérifiez la confirmation d'adresse, puis la connexion, la redirection vers le bon espace, l'actualisation de session et la déconnexion.
+2. Avec chaque compte, relevez son propre identifiant Auth, puis tentez de lire ou modifier avec son jeton les lignes de l'autre compte dans `profiles`, `businesses`, `event_requests`, `account_consents` et `web_push_subscriptions`. Les requêtes d'écriture/read hors périmètre doivent être refusées ou ne retourner aucune ligne.
+3. Vérifiez qu'un professionnel en attente ne peut pas accéder aux fonctions d'administration ni soumettre les actions réservées à un compte approuvé. Vérifiez qu'un particulier et un professionnel ne peuvent pas lire les notifications ou permissions d'administration.
+4. Appelez directement `/administration.html` et chaque RPC d'administration depuis un compte non administrateur : accès et modifications doivent être refusés côté base. Avec l'administrateur autorisé, vérifiez seulement les permissions explicitement accordées.
+5. Vérifiez l'arrivée d'un courriel réel à `contact@onvousramene.fr` et la création d'une seule notification par inscription. Testez les notifications push uniquement après autorisation volontaire dans le navigateur.
+6. Vérifiez la réinitialisation du mot de passe et chaque fournisseur OAuth uniquement après leur activation dans Supabase. Un fournisseur désactivé doit afficher une erreur, sans session ni redirection de succès.
+
+Le script de diagnostic en lecture seule se trouve dans `supabase/diagnostics/account_security_audit.sql`. Il inspecte le schéma et les permissions, mais seul un test avec des jetons de comptes distincts valide l'isolation effective.
+
+## 13. État de la première phase
+
+Les interfaces et les migrations sont préparées localement. Les réservations, paiements, historique, factures, Premium et fidélité ne sont pas reliés aux tables métier dans le schéma actuel : l'interface indique leur état préparatoire au lieu d'inventer des données. Les providers OAuth, l'e-mail transactionnel, le webhook, les notifications push et les politiques SQL ne sont pas confirmés actifs tant qu'ils n'ont pas été configurés et validés sur le projet Supabase réel.

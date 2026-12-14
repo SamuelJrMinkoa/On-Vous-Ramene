@@ -167,13 +167,9 @@ if (finePointer && !reducedMotion) {
 const year = document.getElementById("year");
 if (year) year.textContent = new Date().getFullYear();
 
-// Prepare the hosted thank-you redirect and validate the optional CV before upload.
+// Validate the optional CV before Netlify receives the driver application.
 const driverApplication = document.getElementById("driver-application");
 if (driverApplication) {
-  const nextUrl = driverApplication.querySelector("input[name='_next']");
-  if (nextUrl) nextUrl.value = new URL("candidature-envoyee.html", window.location.href).href;
-  const formUrl = driverApplication.querySelector("input[name='_url']");
-  if (formUrl) formUrl.value = window.location.href;
   driverApplication.addEventListener("submit", function (event) {
     const status = document.getElementById("application-status");
     const fileInput = driverApplication.querySelector("input[type='file']");
@@ -184,9 +180,9 @@ if (driverApplication) {
       if (status) status.textContent = "Choisissez un CV au format PDF, DOC, DOCX ou ODT.";
       return;
     }
-    if (file && file.size > 10 * 1024 * 1024) {
+    if (file && file.size > 7 * 1024 * 1024) {
       event.preventDefault();
-      if (status) status.textContent = "Le CV dépasse la limite de 10 Mo. Réduisez sa taille puis réessayez.";
+      if (status) status.textContent = "Le CV dépasse la limite de 7 Mo. Réduisez sa taille puis réessayez.";
       return;
     }
     if (status) status.textContent = "Envoi de votre candidature en cours…";

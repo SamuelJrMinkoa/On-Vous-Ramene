@@ -1,10 +1,12 @@
 -- OVR business accounts, approvals and event/pre-booking requests.
--- Apply once in Supabase SQL Editor or with `supabase db push`.
+-- Apply once to a clean OVR schema in Supabase SQL Editor.
+-- This version avoids object-removal statements and automatic cascades. It intentionally
+-- fails rather than replacing an unexpected pre-existing OVR trigger.
 
 create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.profiles (
-  id uuid primary key references auth.users(id) on delete cascade,
+  id uuid primary key references auth.users(id) on delete restrict,
   email text not null,
   first_name text not null default '',
   last_name text not null default '',
@@ -14,14 +16,14 @@ create table if not exists public.profiles (
 );
 
 create table if not exists public.user_roles (
-  user_id uuid primary key references auth.users(id) on delete cascade,
+  user_id uuid primary key references auth.users(id) on delete restrict,
   role text not null default 'professional' check (role in ('professional', 'admin')),
   created_at timestamptz not null default now()
 );
 
 create table if not exists public.businesses (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null unique references public.profiles(id) on delete cascade,
+  owner_id uuid not null unique references public.profiles(id) on delete restrict,
   name text not null check (length(trim(name)) between 2 and 180),
   legal_name text not null default '',
   phone text not null default '',
@@ -33,7 +35,7 @@ create table if not exists public.businesses (
 
 create table if not exists public.event_requests (
   id uuid primary key default gen_random_uuid(),
-  business_id uuid not null references public.businesses(id) on delete cascade,
+  business_id uuid not null references public.businesses(id) on delete restrict,
   created_by uuid not null references public.profiles(id) on delete restrict,
   request_type text not null check (request_type in ('event', 'prebooking')),
   event_name text not null check (length(trim(event_name)) between 2 and 180),
@@ -56,7 +58,7 @@ create table if not exists public.event_requests (
 
 create table if not exists public.admin_request_notes (
   id uuid primary key default gen_random_uuid(),
-  request_id uuid not null unique references public.event_requests(id) on delete cascade,
+  request_id uuid not null unique references public.event_requests(id) on delete restrict,
   admin_id uuid not null references public.profiles(id) on delete restrict,
   note text not null default '',
   updated_at timestamptz not null default now()
@@ -101,9 +103,26 @@ begin
 end;
 $$;
 
-drop trigger if exists on_auth_user_created_ovr on auth.users;
-create trigger on_auth_user_created_ovr after insert on auth.users
-for each row execute function public.bootstrap_ovr_user();
+do $$
+begin
+  if exists (
+    select 1 from pg_trigger
+    where tgrelid = 'auth.users'::regclass
+      and tgname = 'on_auth_user_created_ovr'
+      and not tgisinternal
+      and tgfoid <> 'public.bootstrap_ovr_user()'::regprocedure
+  ) then
+    raise exception 'An OVR signup trigger with a different function already exists.';
+  elsif not exists (
+    select 1 from pg_trigger
+    where tgrelid = 'auth.users'::regclass
+      and tgname = 'on_auth_user_created_ovr'
+      and not tgisinternal
+  ) then
+    execute 'create trigger on_auth_user_created_ovr after insert on auth.users for each row execute function public.bootstrap_ovr_user()';
+  end if;
+end;
+$$;
 
 create or replace function public.sync_ovr_user_email()
 returns trigger language plpgsql security definer
@@ -116,9 +135,26 @@ begin
   return new;
 end;
 $$;
-drop trigger if exists on_auth_user_email_changed_ovr on auth.users;
-create trigger on_auth_user_email_changed_ovr after update of email on auth.users
-for each row execute function public.sync_ovr_user_email();
+do $$
+begin
+  if exists (
+    select 1 from pg_trigger
+    where tgrelid = 'auth.users'::regclass
+      and tgname = 'on_auth_user_email_changed_ovr'
+      and not tgisinternal
+      and tgfoid <> 'public.sync_ovr_user_email()'::regprocedure
+  ) then
+    raise exception 'An OVR email-sync trigger with a different function already exists.';
+  elsif not exists (
+    select 1 from pg_trigger
+    where tgrelid = 'auth.users'::regclass
+      and tgname = 'on_auth_user_email_changed_ovr'
+      and not tgisinternal
+  ) then
+    execute 'create trigger on_auth_user_email_changed_ovr after update of email on auth.users for each row execute function public.sync_ovr_user_email()';
+  end if;
+end;
+$$;
 
 create or replace function public.guard_ovr_profile()
 returns trigger language plpgsql
@@ -132,9 +168,26 @@ begin
   return new;
 end;
 $$;
-drop trigger if exists guard_ovr_profile_update on public.profiles;
-create trigger guard_ovr_profile_update before update on public.profiles
-for each row execute function public.guard_ovr_profile();
+do $$
+begin
+  if exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.profiles'::regclass
+      and tgname = 'guard_ovr_profile_update'
+      and not tgisinternal
+      and tgfoid <> 'public.guard_ovr_profile()'::regprocedure
+  ) then
+    raise exception 'An OVR profile trigger with a different function already exists.';
+  elsif not exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.profiles'::regclass
+      and tgname = 'guard_ovr_profile_update'
+      and not tgisinternal
+  ) then
+    execute 'create trigger guard_ovr_profile_update before update on public.profiles for each row execute function public.guard_ovr_profile()';
+  end if;
+end;
+$$;
 
 create or replace function public.update_ovr_business_profile(
   target_business_id uuid, business_name text, business_legal_name text, business_phone text, business_address text
@@ -193,30 +246,23 @@ alter table public.businesses enable row level security;
 alter table public.event_requests enable row level security;
 alter table public.admin_request_notes enable row level security;
 
-drop policy if exists "profile read self or admin" on public.profiles;
 create policy "profile read self or admin" on public.profiles for select to authenticated
 using (id = (select auth.uid()) or (select public.is_ovr_admin()));
-drop policy if exists "profile update self" on public.profiles;
 create policy "profile update self" on public.profiles for update to authenticated
 using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
-drop policy if exists "role read self or admin" on public.user_roles;
 create policy "role read self or admin" on public.user_roles for select to authenticated
 using (user_id = (select auth.uid()) or (select public.is_ovr_admin()));
 
-drop policy if exists "business read owner or admin" on public.businesses;
 create policy "business read owner or admin" on public.businesses for select to authenticated
 using (owner_id = (select auth.uid()) or (select public.is_ovr_admin()));
-drop policy if exists "professional creates pending business" on public.businesses;
 create policy "professional creates pending business" on public.businesses for insert to authenticated
 with check (owner_id = (select auth.uid()) and status = 'pending' and exists (
   select 1 from public.user_roles r where r.user_id = (select auth.uid()) and r.role = 'professional'
 ));
 
-drop policy if exists "requests read owner or admin" on public.event_requests;
 create policy "requests read owner or admin" on public.event_requests for select to authenticated
 using ((select public.is_ovr_admin()) or (select public.owns_business(business_id)));
-drop policy if exists "approved business submits request" on public.event_requests;
 create policy "approved business submits request" on public.event_requests for insert to authenticated
 with check (
   created_by = (select auth.uid()) and status = 'submitted' and
@@ -225,7 +271,6 @@ with check (
   )
 );
 
-drop policy if exists "admin reads private request notes" on public.admin_request_notes;
 create policy "admin reads private request notes" on public.admin_request_notes for select to authenticated
 using ((select public.is_ovr_admin()));
 

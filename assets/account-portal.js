@@ -8,23 +8,39 @@
 
   const loginView = document.getElementById('account-login-view');
   const loginForm = document.getElementById('account-login');
-  const resetForm = document.getElementById('account-reset-request');
-  const passwordForm = document.getElementById('account-password-update');
-  const oauthConsentForm = document.getElementById('oauth-registration-consent');
   const signupSuccess = document.getElementById('account-signup-success');
+  const signupInvite = document.getElementById('account-signup-invite');
+  const resendConfirmation = document.getElementById('account-login-resend-confirmation');
   const say = (message, isError = false) => {
     notice.textContent = message;
     notice.classList.toggle('is-error', isError);
     notice.classList.toggle('is-success', !isError);
   };
+  const friendlyLoginError = (error) => {
+    return 'Connexion impossible. Vérifiez vos identifiants et réessayez. Si vous n’avez pas encore de compte, vous pouvez en créer un.';
+  };
   const readForm = (form) => Object.fromEntries(new FormData(form).entries());
-  const isInstagramBrowser = /Instagram/i.test(navigator.userAgent);
-  const googleBrowserHelp = 'Google ne peut pas finaliser la connexion depuis le navigateur intégré d’Instagram. Ouvrez onvousramene.com dans Safari ou votre navigateur habituel (menu ⋯ d’Instagram, puis « Ouvrir dans le navigateur ») et réessayez.';
+  function showPendingRoute() {
+    const panel = document.getElementById('pending-route-card');
+    if (!panel) return;
+    let trip;
+    try { trip = JSON.parse(localStorage.getItem('ovr-pending-trip') || 'null'); } catch (_) { trip = null; }
+    if (!trip || !trip.origin || !trip.destination || !Number.isFinite(trip.savedAt) || Date.now() - trip.savedAt > 2 * 60 * 60 * 1000) {
+      localStorage.removeItem('ovr-pending-trip');
+      panel.hidden = true;
+      return;
+    }
+    const put = (selector, value) => { const node = panel.querySelector(selector); if (node) node.textContent = value; };
+    put('[data-pending-origin]', trip.origin);
+    put('[data-pending-destination]', trip.destination);
+    put('[data-pending-duration]', `${Math.ceil(trip.durationSeconds / 60)} min`);
+    put('[data-pending-distance]', `${(trip.distanceMeters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`);
+    put('[data-pending-price]', `${(trip.amountCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
+    panel.hidden = false;
+    localStorage.removeItem('ovr-pending-trip');
+  }
   const setView = (view) => {
     loginView.hidden = view !== 'login';
-    resetForm.hidden = view !== 'reset';
-    passwordForm.hidden = view !== 'password';
-    oauthConsentForm.hidden = view !== 'oauth-consent';
     auth.hidden = view === 'success';
     signupSuccess.hidden = view !== 'success';
     dashboard.hidden = true;
@@ -55,22 +71,9 @@
     return data?.role || null;
   }
 
-  function showOAuthRegistration(user) {
-    const saved = JSON.parse(sessionStorage.getItem('ovr-customer-oauth-details') || '{}');
-    const metadata = user.user_metadata || {};
-    oauthConsentForm.elements.first_name.value = saved.first_name || metadata.first_name || metadata.given_name || '';
-    oauthConsentForm.elements.last_name.value = saved.last_name || metadata.last_name || metadata.family_name || '';
-    oauthConsentForm.elements.phone.value = saved.phone || metadata.phone || '';
-    oauthConsentForm.reset();
-    oauthConsentForm.elements.first_name.value = saved.first_name || metadata.first_name || metadata.given_name || '';
-    oauthConsentForm.elements.last_name.value = saved.last_name || metadata.last_name || metadata.family_name || '';
-    oauthConsentForm.elements.phone.value = saved.phone || metadata.phone || '';
-    setView('oauth-consent');
-    say('Terminez la création de votre compte en renseignant vos informations et en acceptant les documents légaux.');
-  }
+
 
   let finishing = null;
-  let finalizingOAuth = false;
   async function finish(session) {
     if (!session?.user) return;
     if (finishing?.userId === session.user.id) return finishing.promise;
@@ -80,29 +83,59 @@
       const selectedType = sessionStorage.getItem('ovr-auth-type');
       let role = await getRole(user);
 
+      // The persisted role is authoritative. If Auth metadata identifies a
+      // professional but the role row is missing, continue in that portal.
+      if (!role && metadata.account_type === 'professional') {
+        location.replace('espace-professionnel.html');
+        return;
+      }
+
+      if (role === 'professional' && metadata.account_type === 'customer') {
+        const { data: ownedBusiness, error: businessError } = await client.from('businesses').select('id').eq('owner_id', user.id).maybeSingle();
+        if (businessError) throw businessError;
+        if (ownedBusiness) { location.replace('espace-professionnel.html'); return; }
+      }
+
       if (metadata.account_type === 'customer' && (role === 'professional' || !role)) {
-        if (metadata.terms_accepted !== true || metadata.privacy_accepted !== true) {
-          throw new Error('Les consentements requis pour ce compte sont absents. Contactez OVR pour terminer la création du compte.');
+        if (metadata.terms_accepted === true && metadata.privacy_accepted === true) {
+          await completeCustomer(user, metadata);
+          role = await getRole(user);
+        } else if (selectedType === 'customer') {
+          location.replace('creation-compte.html?complete=customer');
+          return;
+        } else {
+          throw new Error('Les consentements requis pour ce compte sont absents. Reconnectez-vous depuis My OVR pour terminer sa configuration.');
         }
-        await completeCustomer(user, metadata);
-        role = await getRole(user);
-      } else if ((selectedType === 'customer' || (metadata.account_type == null && user.app_metadata?.provider === 'google'))
-        && !metadata.account_type && (role === 'professional' || !role)) {
+      } else if (selectedType === 'customer' && !metadata.account_type && (role === 'professional' || !role)) {
         const { data: ownedBusiness, error: businessError } = await client.from('businesses').select('id').eq('owner_id', user.id).maybeSingle();
         if (businessError) throw businessError;
         if (ownedBusiness) {
-          if (role === 'professional') { location.replace('espace-professionnel.html'); return; }
-          throw new Error('Un profil professionnel est déjà associé à ce compte. Connectez-vous à l’espace professionnel OVR.');
+          sessionStorage.setItem('ovr-auth-type', 'professional');
+          sessionStorage.setItem('ovr-oauth-flow', 'professional');
+          location.replace('espace-professionnel.html');
+          return;
         }
-        // OAuth can create an Auth user at first sign-in. Collect legal consent
-        // and customer details before completing the customer registration.
-        showOAuthRegistration(user);
+        // Legacy customers can lack Auth metadata and a public role. Ask them
+        // to confirm the personal account and legal consents before the RPC.
+        location.replace('creation-compte.html?complete=customer');
         return;
+      } else if (selectedType === 'customer' && !metadata.account_type && role === 'customer') {
+        const createdAt = Date.parse(user.created_at || '');
+        if (Number.isFinite(createdAt) && Date.now() - createdAt < 5 * 60 * 1000) {
+          location.replace('creation-compte.html?oauth=google');
+          return;
+        }
       }
 
       sessionStorage.removeItem('ovr-auth-type');
       sessionStorage.removeItem('ovr-auth-source');
       sessionStorage.removeItem('ovr-customer-oauth-details');
+      const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
+      if (bookingIntent && role !== 'customer') {
+        if (role === 'professional' || role === 'admin') await client.auth.signOut();
+        say('Pour réserver une course après votre estimation, connectez-vous à un compte personnel My OVR ou créez-en un.', true);
+        return;
+      }
       if (role === 'professional') { location.replace('espace-professionnel.html'); return; }
       if (role === 'admin') { location.replace('administration.html'); return; }
       if (role !== 'customer') throw new Error('Le type de compte personnel n’a pas été finalisé. Reprenez la création du compte.');
@@ -114,6 +147,7 @@
       signupSuccess.hidden = true;
       dashboard.hidden = false;
       document.getElementById('account-welcome').textContent = 'Bienvenue' + (profile.first_name ? ' ' + profile.first_name : '');
+      showPendingRoute();
       document.getElementById('customer-first-name').value = profile.first_name || '';
       document.getElementById('customer-last-name').value = profile.last_name || '';
       document.getElementById('customer-phone').value = profile.phone || '';
@@ -130,6 +164,7 @@
   }
 
   setView('login');
+  if (new URLSearchParams(location.search).get('password-updated') === '1') say('Votre mot de passe a été mis à jour. Vous pouvez vous connecter.');
   client.auth.getSession().then(({ data, error }) => {
     if (error) say(error.message, true);
     else if (data.session) finish(data.session);
@@ -137,10 +172,9 @@
   }).catch((error) => say(error.message, true));
 
   client.auth.onAuthStateChange((event, session) => {
-    if (finalizingOAuth) return;
     if (event === 'PASSWORD_RECOVERY') {
-      setView('password');
-      say('Saisissez et confirmez votre nouveau mot de passe.');
+      sessionStorage.setItem('ovr-password-recovery-space', 'customer');
+      location.replace('reinitialiser-mot-de-passe.html');
     } else if (event !== 'INITIAL_SESSION' && session) {
       setTimeout(() => finish(session), 0);
     }
@@ -149,97 +183,74 @@
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const values = readForm(loginForm);
+    if (signupInvite) signupInvite.hidden = true;
+    sessionStorage.setItem('ovr-auth-type', 'customer');
     say('Connexion…');
-    const { error } = await client.auth.signInWithPassword({ email: values.email, password: values.password });
-    if (error) say(error.message, true);
+    const submit = loginForm.querySelector('[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      const { error } = await client.auth.signInWithPassword({ email: values.email, password: values.password });
+      if (error) {
+        sessionStorage.removeItem('ovr-auth-type');
+        say(friendlyLoginError(error), true);
+        if (signupInvite) signupInvite.hidden = false;
+      }
+    } catch (_) {
+      sessionStorage.removeItem('ovr-auth-type');
+      say('La connexion n’a pas pu aboutir. Vérifiez votre connexion Internet et réessayez.', true);
+    } finally {
+      if (submit) submit.disabled = false;
+    }
   });
 
   document.querySelectorAll('[data-provider]').forEach((button) => button.addEventListener('click', async () => {
+    if (button.disabled) return;
     const provider = button.dataset.provider;
-    if (provider === 'google' && isInstagramBrowser) return say(googleBrowserHelp, true);
+    if (provider === 'google' && /Instagram/i.test(navigator.userAgent)) {
+      say('Pour terminer la connexion Google, ouvrez onvousramene.com dans Safari ou votre navigateur habituel.', true);
+      return;
+    }
     sessionStorage.setItem('ovr-auth-type', 'customer');
     sessionStorage.setItem('ovr-auth-source', 'login');
-    say('Redirection vers ' + (provider === 'google' ? 'Google' : 'Apple') + '…');
-    const { error } = await client.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: new URL('espace-personnel.html', location.href).href },
-    });
-    if (error) {
+    say('Redirection vers Google…');
+    try {
+      const { error } = await client.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: new URL('/espace-personnel.html', location.origin).href },
+      });
+      if (error) {
+        sessionStorage.removeItem('ovr-auth-type');
+        sessionStorage.removeItem('ovr-auth-source');
+        say(error.message || 'La connexion Google n’a pas pu démarrer.', true);
+      }
+    } catch (_) {
       sessionStorage.removeItem('ovr-auth-type');
       sessionStorage.removeItem('ovr-auth-source');
-      say(error.message, true);
+      say('La connexion Google n’a pas pu démarrer. Réessayez.', true);
     }
   }));
 
-  document.querySelector('[data-show-reset]').addEventListener('click', () => {
-    resetForm.reset();
-    resetForm.elements.email.value = loginForm.elements.email.value;
-    setView('reset');
-    say('Indiquez l’adresse e-mail de votre compte pour recevoir un lien sécurisé.');
+  if (resendConfirmation) resendConfirmation.addEventListener('click', async () => {
+    const email = String(loginForm.elements.email.value || '').trim();
+    if (!email || !loginForm.elements.email.checkValidity()) {
+      loginForm.elements.email.reportValidity();
+      say('Saisissez une adresse e-mail valide pour demander un nouveau lien.', true);
+      return;
+    }
+    resendConfirmation.disabled = true;
+    say('Vérification de la demande…');
+    try {
+      const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: new URL('/espace-personnel.html', location.origin).href } });
+      say(error ? 'La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR.' : 'Si cette adresse attend une confirmation, un nouveau lien va être envoyé. Vérifiez aussi vos courriers indésirables.', !!error);
+    } catch (_) { say('La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR.', true); }
+    finally { resendConfirmation.disabled = false; }
   });
-  document.querySelector('[data-back-login]').addEventListener('click', () => { setView('login'); say('Connectez-vous à votre espace personnel.'); });
+
+
+
   document.querySelector('[data-confirmation-back]').addEventListener('click', () => { setView('login'); say('Vous pouvez vous connecter après avoir confirmé votre adresse e-mail.'); });
 
-  resetForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const email = resetForm.elements.email.value.trim();
-    say('Envoi du lien…');
-    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: new URL('espace-personnel.html', location.href).href });
-    say(error ? error.message : 'Si cette adresse correspond à un compte, un lien de réinitialisation vient de lui être envoyé.', !!error);
-  });
 
-  passwordForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const values = readForm(passwordForm);
-    if (values.password !== values.password_confirm) return say('Les deux mots de passe ne correspondent pas.', true);
-    say('Mise à jour du mot de passe…');
-    const { error } = await client.auth.updateUser({ password: values.password });
-    if (error) return say(error.message, true);
-    await client.auth.signOut();
-    passwordForm.reset();
-    setView('login');
-    say('Mot de passe mis à jour. Vous pouvez maintenant vous connecter.');
-  });
-
-  oauthConsentForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!oauthConsentForm.reportValidity()) return;
-    finalizingOAuth = true;
-    const values = readForm(oauthConsentForm);
-    say('Finalisation sécurisée du compte…');
-    let updatedUserMetadata = false;
-    let originalMetadata = {};
-    try {
-      const { data: currentUserData, error: currentUserError } = await client.auth.getUser();
-      if (currentUserError || !currentUserData.user) throw currentUserError || new Error('Session expirée. Recommencez la connexion.');
-      originalMetadata = currentUserData.user.user_metadata || {};
-      const currentRole = await getRole(currentUserData.user);
-      if (currentRole === 'professional') {
-        const { data: ownedBusiness, error: businessError } = await client.from('businesses').select('id').eq('owner_id', currentUserData.user.id).maybeSingle();
-        if (businessError) throw businessError;
-        if (ownedBusiness) throw new Error('Ce compte est déjà rattaché à une entreprise. Utilisez l’espace professionnel OVR.');
-      }
-      const { data: userData, error: userError } = await client.auth.updateUser({ data: {
-        account_type: 'customer', first_name: values.first_name.trim(), last_name: values.last_name.trim(), phone: (values.phone || '').trim(),
-        terms_accepted: true, privacy_accepted: true,
-      } });
-      if (userError) throw userError;
-      updatedUserMetadata = true;
-      await completeCustomer(userData.user, values);
-      sessionStorage.removeItem('ovr-auth-type');
-      sessionStorage.removeItem('ovr-auth-source');
-      sessionStorage.removeItem('ovr-customer-oauth-details');
-      const { data } = await client.auth.getSession();
-      await finish(data.session);
-    } catch (error) {
-      if (updatedUserMetadata && originalMetadata.account_type !== 'customer') {
-        await client.auth.updateUser({ data: { account_type: null, terms_accepted: false, privacy_accepted: false } });
-      }
-      say(error.message || 'Impossible de finaliser votre inscription.', true);
-    } finally {
-      finalizingOAuth = false;
-    }
-  });
 
   document.querySelector('[data-signout]').addEventListener('click', async () => {
     const { error } = await client.auth.signOut();

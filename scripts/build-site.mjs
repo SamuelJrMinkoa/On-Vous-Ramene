@@ -1,6 +1,8 @@
 import { cp, copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+await import('./load-local-env.mjs');
+
 const root = new URL('../', import.meta.url);
 const dist = new URL('../dist/', import.meta.url);
 await mkdir(dist, { recursive: true });
