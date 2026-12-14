@@ -657,3 +657,11 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 @media(prefers-reduced-motion:reduce){.route-map.is-calculating:after{animation:none;border-top-color:rgba(112,40,232,.18)}}
 .route-form-floating{background:rgba(255,255,255,.87);box-shadow:0 14px 36px rgba(16,23,40,.18);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .route-result-floating{background:rgba(255,255,255,.88);box-shadow:0 16px 40px rgba(16,23,40,.2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+
+/* Glass panels keep the route visible beneath the public estimator controls. */
+.route-form-floating,.route-result-floating{background:rgba(255,255,255,.65);border-color:rgba(112,40,232,.22);backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%)}
+.route-form-floating{box-shadow:0 14px 36px rgba(16,23,40,.14)}
+.route-result-floating{box-shadow:0 16px 40px rgba(16,23,40,.16)}
+.route-form-floating input{background:rgba(255,255,255,.78)}
+.route-form-floating .address-suggestions{background:rgba(255,255,255,.96)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.route-form-floating,.route-result-floating{background:rgba(255,255,255,.82)}}
