@@ -20,6 +20,13 @@
     sessionStorage.removeItem('ovr-auth-source');
     sessionStorage.removeItem('ovr-customer-oauth-details');
   };
+  const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
+  const customerPortalUrl = () => new URL(`/espace-personnel.html${bookingIntent ? '?intent=booking' : ''}`, location.origin).href;
+  if (bookingIntent) document.querySelectorAll('.account-switch a, .account-back a, #signup-confirmation a').forEach((link) => {
+    const target = new URL(link.href, location.href);
+    if (target.pathname.endsWith('/espace-personnel.html')) target.searchParams.set('intent', 'booking');
+    link.href = target.href;
+  });
   const friendlyError = (error) => {
     const message = String(error?.message || '').toLowerCase();
     if (message.includes('already registered') || message.includes('already been registered')) return 'Cette adresse ne peut pas être inscrite. Essayez de vous connecter ou demandez un lien de réinitialisation.';
@@ -48,7 +55,7 @@
         email: data.email.trim(),
         password: data.password,
         options: {
-          emailRedirectTo: new URL('/espace-personnel.html', location.origin).href,
+          emailRedirectTo: customerPortalUrl(),
           data: {
             account_type: 'customer', first_name: data.first_name.trim(), last_name: data.last_name.trim(), phone: data.phone.trim(),
             terms_accepted: true, privacy_accepted: true,
@@ -84,7 +91,7 @@
     resendConfirmation.disabled = true;
     say('Demande de renvoi en cours...');
     try {
-      const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: new URL('/espace-personnel.html', location.origin).href } });
+      const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: customerPortalUrl() } });
       say(error ? 'Le renvoi a \u00e9chou\u00e9. R\u00e9essayez plus tard ou contactez OVR.' : 'Si le compte attend une confirmation, un nouvel e-mail va \u00eatre envoy\u00e9. V\u00e9rifiez aussi vos courriers ind\u00e9sirables.', !!error);
     } catch (_) { say('Le renvoi a \u00e9chou\u00e9. R\u00e9essayez plus tard ou contactez OVR.', true); }
     finally { resendConfirmation.disabled = false; }
@@ -115,11 +122,11 @@
       }
       if (role === 'admin') { clearOAuthState(); location.replace('administration.html'); return; }
       if (role === 'customer' && metadata.account_type === 'customer' && metadata.terms_accepted === true && metadata.privacy_accepted === true) {
-        clearOAuthState(); location.replace('espace-personnel.html'); return;
+        clearOAuthState(); location.replace(`espace-personnel.html${bookingIntent ? '?intent=booking' : ''}`); return;
       }
       const age = Date.now() - Date.parse(user.created_at || '');
       if (role === 'customer' && Number.isFinite(age) && age > 5 * 60 * 1000) {
-        clearOAuthState(); location.replace('espace-personnel.html'); return;
+        clearOAuthState(); location.replace(`espace-personnel.html${bookingIntent ? '?intent=booking' : ''}`); return;
       }
       if (metadata.account_type === 'professional') {
         clearOAuthState(); location.replace('espace-professionnel.html'); return;
@@ -169,7 +176,7 @@
       return say(error.message, true);
     }
     clearOAuthState();
-    location.replace('espace-personnel.html');
+    location.replace(`espace-personnel.html${bookingIntent ? '?intent=booking' : ''}`);
   });
 
   document.querySelectorAll('[data-provider]').forEach((button) => button.addEventListener('click', async () => {
@@ -183,7 +190,7 @@
     say('Redirection vers ' + (provider === 'google' ? 'Google' : 'Apple') + '\u2026');
     const { error } = await client.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: new URL('/espace-personnel.html', location.origin).href },
+      options: { redirectTo: customerPortalUrl() },
     });
     if (error) { clearOAuthState(); say(error.message, true); }
   }));

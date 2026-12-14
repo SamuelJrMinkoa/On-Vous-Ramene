@@ -8,12 +8,15 @@
   const mapStyle = 'osm-carto'; // Keep the map clear and readable in all My OVR themes.
   const inputs = { origin: form.elements.origin, destination: form.elements.destination };
   const chosen = {};
-  const TERMS_VERSION = 'OVR-CGV-2026-12-14';
-  const PRIVACY_VERSION = 'OVR-PRIVACY-2026-12-14';
+  // These values are enforced by the already deployed consent RPC.
+  const TERMS_VERSION = 'cgv-ovr-experimentation-2026-11-v1';
+  const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
+  const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
+  const pendingTripKey = 'ovr-pending-trip';
   let user, profile, favorites = [], vehicles = [], map, maplibre, points = null;
   let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null;
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
-  let currentBooking = null;
+  let currentBooking = null, isSubmitting = false, confirmedQuoteCents = null;
 
   const note = (text, error = false) => {
     const node = document.getElementById('myovr-booking-notice');
@@ -71,12 +74,32 @@
     return parisInstant(form.elements.pickup_date.value, form.elements.pickup_time.value);
   }
   function updateSubmitState() {
-    const routeReady = !!points && !!points.quoteReady;
+    form.querySelector('[data-booking-submit]').disabled = isSubmitting;
+  }
+  function bookingIssue() {
+    const items = [
+      [!chosen.origin, inputs.origin, 'Choisissez une adresse de départ dans les suggestions.'],
+      [!chosen.destination, inputs.destination, 'Choisissez une adresse d’arrivée dans les suggestions.'],
+      [!points, inputs.origin, 'L’itinéraire est en cours de calcul ou indisponible. Vérifiez les adresses.'],
+      [!vehicles.length, form.querySelector('[data-myovr-view="vehicles"]'), 'Ajoutez d’abord un véhicule dans « Mes véhicules ».'],
+      [!form.elements.vehicle_id.value, form.elements.vehicle_id, 'Sélectionnez le véhicule qui sera pris en charge.'],
+      [!form.elements.pickup_date.value, form.elements.pickup_date, 'Choisissez une date de récupération.'],
+      [!form.elements.pickup_time.value, form.elements.pickup_time, 'Choisissez une heure de récupération.'],
+      [!form.elements.terms_accepted.checked, form.elements.terms_accepted, 'Acceptez les Conditions générales de vente pour continuer.'],
+      [!form.elements.privacy_accepted.checked, form.elements.privacy_accepted, 'Acceptez la Politique de confidentialité pour continuer.'],
+    ];
+    const missing = items.find(([condition]) => condition);
+    if (missing) return { field: missing[1], message: missing[2] };
     const pickup = selectedPickupInstant();
-    const pickupReady = !!pickup && pickup.getTime() >= Date.now() + 2 * 60 * 60 * 1000;
-    const consentReady = form.elements.terms_accepted.checked && form.elements.privacy_accepted.checked;
-    const vehicleReady = !!form.elements.vehicle_id.value;
-    form.querySelector('[data-booking-submit]').disabled = !(routeReady && pickupReady && consentReady && vehicleReady);
+    if (!pickup || pickup.getTime() < Date.now() + 2 * 60 * 60 * 1000) return { field: form.elements.pickup_date, message: 'Choisissez un créneau au moins deux heures à l’avance.' };
+    return null;
+  }
+  function reportBookingIssue(issue) {
+    note(issue.message, true);
+    const field = issue.field;
+    field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    if (field && typeof field.focus === 'function') field.focus({ preventScroll: true });
+    if (field?.type === 'checkbox') message(issue.message);
   }
   function marker(coordinates, title, kind = 'favorite') {
     if (!map || !maplibre) return null;
@@ -127,7 +150,7 @@
   }
   function scheduleCalculate() {
     clearTimeout(routeTimer); routeController?.abort(); routeSequence += 1;
-    points = null; updateSubmitState();
+    points = null; confirmedQuoteCents = null; updateSubmitState();
     const result = document.getElementById('myovr-route-result');
     result?.classList.remove('is-calculating', 'is-ready');
     const estimate = document.getElementById('myovr-booking-estimate');
@@ -296,15 +319,50 @@
     profile = profileData || {}; favorites = addresses || []; vehicles = ownedVehicles || [];
     const vehicleSelect = form.elements.vehicle_id;
     vehicles.forEach((vehicle) => vehicleSelect.add(new Option([vehicle.label, [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ')].filter(Boolean).join(' — '), vehicle.id)));
+    if (vehicles.length === 1) vehicleSelect.value = vehicles[0].id;
     renderFavoriteButtons();
     if (profile.home_address) {
       inputs.destination.value = profile.home_address;
       try { chosen.destination = await resolve(profile.home_address); } catch { /* The customer can still select another saved address. */ }
     }
     await loadMap();
-    await loadPendingBooking();
+    const restoredEstimate = await restorePublicEstimate();
+    if (!restoredEstimate) await loadPendingBooking();
     subscribeBookings();
     updateSubmitState();
+  }
+  async function restorePublicEstimate() {
+    if (!bookingIntent) return false;
+    let trip;
+    try { trip = JSON.parse(localStorage.getItem(pendingTripKey) || 'null'); } catch { trip = null; }
+    if (!trip?.origin || !trip?.destination || !Number.isFinite(trip.savedAt) || Date.now() - trip.savedAt > 7 * 24 * 60 * 60 * 1000) return false;
+    try {
+      const originCoordinates = trip.originCoordinates;
+      const destinationCoordinates = trip.destinationCoordinates;
+      if (!Array.isArray(originCoordinates) || originCoordinates.length !== 2 || !originCoordinates.every(Number.isFinite)
+        || !Array.isArray(destinationCoordinates) || destinationCoordinates.length !== 2 || !destinationCoordinates.every(Number.isFinite)
+        || !trip.routeGeometry?.coordinates?.length || !Number.isFinite(trip.durationSeconds) || !Number.isFinite(trip.distanceMeters)) {
+        throw new Error('Les informations complètes du trajet ne sont pas disponibles. Recalculez votre itinéraire.');
+      }
+      chosen.origin = { label: trip.origin, coordinates: originCoordinates };
+      chosen.destination = { label: trip.destination, coordinates: destinationCoordinates };
+      inputs.origin.value = trip.origin;
+      inputs.destination.value = trip.destination;
+      const amountCents = Number.isFinite(trip.amountCents) ? trip.amountCents : null;
+      const quote = amountCents === null ? null : { amountCents, label: `${(amountCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` };
+      points = { origin: chosen.origin, destination: chosen.destination, geometry: trip.routeGeometry, duration: trip.durationSeconds, distance: trip.distanceMeters, quote, quoteReady: true };
+      await loadMap();
+      drawRoute(points);
+      document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
+      document.getElementById('myovr-booking-estimate').textContent = `${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km · ${Math.ceil(points.duration / 60)} min`;
+      document.getElementById('myovr-route-result')?.classList.add('is-ready');
+      note('Votre estimation a été reprise. Choisissez le service, le véhicule et l’horaire pour finaliser la demande.');
+      return true;
+    } catch (error) {
+      note(error.message || 'L’estimation a été conservée, mais son itinéraire doit être recalculé.', true);
+      if (chosen.origin && chosen.destination) scheduleCalculate();
+      return !!chosen.origin && !!chosen.destination;
+    }
   }
   function setServiceSelection() {
     form.querySelectorAll('.myovr-service-option').forEach((card) => card.classList.toggle('is-selected', card.querySelector('input').checked));
@@ -314,21 +372,24 @@
     form.hidden = true;
     const pending = document.getElementById('myovr-booking-pending'); pending.hidden = false;
     const status = record.status;
-    const labels = { requested: 'En attente de validation', needs_manual_quote: 'En cours d’étude', accepted: 'Acceptée', declined: 'Refusée', cancelled: 'Annulée', completed: 'Terminée' };
-    const pendingMessage = { requested: 'Notre équipe étudie actuellement votre demande', needs_manual_quote: 'Notre équipe étudie actuellement votre demande', accepted: 'Bonne nouvelle ! Votre réservation est confirmée.', declined: 'Nous ne pouvons malheureusement pas donner suite à votre demande.', cancelled: 'Votre demande a été annulée.', completed: 'Merci d’avoir voyagé avec OVR !' };
-    const dots = ['requested', 'needs_manual_quote'].includes(status) ? '<span class="myovr-pending-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : '';
+    const labels = { pending_validation: 'En attente de validation', under_review: 'En cours d’étude', accepted: 'Acceptée', refused: 'Refusée', in_progress: 'En cours', cancelled: 'Annulée', completed: 'Terminée', requested: 'En attente de validation', needs_manual_quote: 'En cours d’étude', declined: 'Refusée' };
+    const pendingStatus = ['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(status);
+    const pendingMessage = { pending_validation: 'Votre demande est en attente de validation', under_review: 'Notre équipe étudie actuellement votre demande', accepted: 'Bonne nouvelle ! Votre réservation est confirmée.', refused: 'Nous ne pouvons malheureusement pas donner suite à votre demande.', in_progress: 'Votre course est en cours.', cancelled: 'Votre demande a été annulée.', completed: 'Merci d’avoir voyagé avec OVR !', requested: 'Votre demande est en attente de validation', needs_manual_quote: 'Notre équipe étudie actuellement votre demande' };
+    const dots = pendingStatus ? '<span class="myovr-pending-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : '';
     document.getElementById('myovr-pending-message').innerHTML = `${escapeText(pendingMessage[status] || 'Votre demande a bien été reçue.')}${dots}`;
-    const id = `OVR-${String(record.id).replaceAll('-', '').slice(0, 8).toUpperCase()}`;
+    const pendingHeading = document.getElementById('myovr-pending-heading');
+    if (pendingHeading) pendingHeading.textContent = pendingMessage[status] || 'Votre demande a bien \u00e9t\u00e9 re\u00e7ue.';
+    const id = record.reservation_number || `OVR-${String(record.id).replaceAll('-', '').slice(0, 8).toUpperCase()}`;
     const vehicle = vehicles.find((entry) => entry.id === record.vehicle_id);
     const vehicleName = vehicle ? [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') || vehicle.label : 'Véhicule sélectionné';
     const price = Number.isFinite(record.estimated_price_cents) ? `${(record.estimated_price_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €` : 'Tarif à confirmer';
     const pickup = new Date(record.pickup_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' });
     const summary = document.getElementById('myovr-pending-summary');
     summary.innerHTML = `<span><small>Numéro de réservation</small><strong>${id}</strong></span><span><small>Date et heure</small><strong>${escapeText(pickup)}</strong></span><span><small>Départ</small><strong>${escapeText(record.origin_label)}</strong></span><span><small>Destination</small><strong>${escapeText(record.destination_label)}</strong></span><span><small>Véhicule</small><strong>${escapeText(vehicleName)}</strong></span><span><small>Service</small><strong>${record.service_type === 'personal_return' ? 'Voiturier pour ma voiture et moi-même' : 'Uniquement pour voiturier'}</strong></span><span><small>Montant estimé</small><strong>${escapeText(price)}</strong></span><span><small>Statut</small><strong class="myovr-booking-status status-${escapeText(status)}">${escapeText(labels[status] || status)}</strong></span>`;
-    document.querySelector('[data-cancel-booking]').hidden = !['requested', 'needs_manual_quote'].includes(status);
+    document.querySelector('[data-cancel-booking]').hidden = !['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(status);
   }
   async function loadPendingBooking() {
-    const { data, error } = await client.from('customer_bookings').select('id,user_id,vehicle_id,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at').eq('user_id', user.id).in('status', ['requested', 'needs_manual_quote', 'accepted']).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await client.from('customer_bookings').select('*').eq('user_id', user.id).in('status', ['pending_validation', 'under_review', 'accepted', 'in_progress', 'requested', 'needs_manual_quote']).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
     if (data) showPending(data);
   }
@@ -343,7 +404,7 @@
 
   for (const name of Object.keys(inputs)) bindAutocomplete(name);
   form.querySelector('[data-myovr-geolocate]')?.addEventListener('click', useCurrentLocation);
-  form.querySelectorAll('[name="service_type"]').forEach((input) => input.addEventListener('change', () => { setServiceSelection(); if (points) { points.quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(points.duration) : null; document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif à confirmer'; } updateSubmitState(); }));
+  form.querySelectorAll('[name="service_type"]').forEach((input) => input.addEventListener('change', () => { confirmedQuoteCents = null; setServiceSelection(); if (points) { points.quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(points.duration) : null; document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif à confirmer'; } updateSubmitState(); }));
   form.elements.pickup_date.min = parisDateValue();
   form.elements.pickup_date.addEventListener('change', () => { refreshPickupTimes(); updateSubmitState(); });
   form.elements.pickup_time.addEventListener('change', updateSubmitState);
@@ -353,32 +414,89 @@
   form.querySelectorAll('[name="allow_foldable_transport"]').forEach((input) => input.addEventListener('change', (event) => event.target.closest('.myovr-consent-toggle').classList.toggle('is-on', event.target.checked)));
 
   form.addEventListener('submit', async (event) => {
-    event.preventDefault(); message('');
-    if (!form.reportValidity()) { updateSubmitState(); return; }
-    if (!chosen.origin || !chosen.destination || !points) { note('Choisissez une suggestion pour chaque adresse et attendez le calcul du trajet.', true); return; }
+    event.preventDefault();
+    if (isSubmitting) return;
+    message('');
+    const issue = bookingIssue();
+    if (issue) { reportBookingIssue(issue); return; }
+    if (!form.reportValidity()) {
+      const invalid = form.querySelector(':invalid');
+      invalid?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      invalid?.focus?.({ preventScroll: true });
+      note('V\u00e9rifiez les champs obligatoires signal\u00e9s dans le formulaire.', true);
+      return;
+    }
     const pickupAt = selectedPickupInstant();
-    if (!pickupAt || pickupAt.getTime() < Date.now() + 2 * 60 * 60 * 1000) { note('La récupération doit être réservée au moins deux heures à l’avance (heure de Paris).', true); return; }
-    if (!form.elements.terms_accepted.checked || !form.elements.privacy_accepted.checked) { message('Veuillez accepter les CGV et la politique de confidentialité pour continuer.'); return; }
-    if (!form.elements.vehicle_id.value) { note('Sélectionnez un véhicule enregistré avant de continuer.', true); return; }
-    const button = form.querySelector('[data-booking-submit]'); button.disabled = true; button.classList.add('is-loading');
+    const button = form.querySelector('[data-booking-submit]');
+    isSubmitting = true;
+    updateSubmitState();
+    button.classList.add('is-loading');
     try {
+      const selectedService = serviceType();
+      const { data: serverQuote, error: quoteError } = await client.rpc('quote_my_ovr_booking', {
+        p_service_type: selectedService, p_duration_seconds: points.duration,
+      });
+      if (quoteError) throw quoteError;
+      if (!serverQuote?.eligible) throw new Error('Cette course n\u2019est pas \u00e9ligible au service OVR. Modifiez votre trajet.');
+      const serverPriceCents = Number.isFinite(serverQuote.estimated_price_cents) ? serverQuote.estimated_price_cents : null;
+      const shownPriceCents = Number.isFinite(points.quote?.amountCents) ? points.quote.amountCents : null;
+      if (selectedService === 'personal_return' && serverPriceCents !== shownPriceCents && confirmedQuoteCents !== serverPriceCents) {
+        confirmedQuoteCents = serverPriceCents;
+        points.quote = serverPriceCents === null ? null : {
+          amountCents: serverPriceCents,
+          label: (serverPriceCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac',
+        };
+        document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif \u00e0 confirmer';
+        note('Le tarif affich\u00e9 a \u00e9t\u00e9 actualis\u00e9 par OVR. V\u00e9rifiez-le puis cliquez de nouveau sur \u00ab Envoyer ma demande \u00bb.', true);
+        return;
+      }
+      if (selectedService === 'personal_return') points.quote = serverPriceCents === null ? null : { amountCents: serverPriceCents, label: (serverPriceCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac' };
       const { data, error } = await client.rpc('create_my_ovr_booking_with_consents', {
-        p_service_type: serviceType(), p_origin_label: points.origin.label, p_destination_label: points.destination.label,
-        p_origin_point: { type: 'Point', coordinates: points.origin.coordinates }, p_destination_point: { type: 'Point', coordinates: points.destination.coordinates },
-        p_route_geometry: points.geometry, p_distance_meters: points.distance, p_duration_seconds: points.duration, p_pickup_at: pickupAt.toISOString(),
-        p_vehicle_id: form.elements.vehicle_id.value, p_allow_foldable_transport: form.elements.allow_foldable_transport.checked,
-        p_terms_accepted: true, p_terms_version: TERMS_VERSION, p_privacy_accepted: true, p_privacy_version: PRIVACY_VERSION
+        p_service_type: selectedService,
+        p_origin_label: points.origin.label,
+        p_destination_label: points.destination.label,
+        p_origin_point: { type: 'Point', coordinates: points.origin.coordinates },
+        p_destination_point: { type: 'Point', coordinates: points.destination.coordinates },
+        p_route_geometry: points.geometry,
+        p_distance_meters: Math.round(points.distance),
+        p_duration_seconds: Math.ceil(points.duration),
+        p_pickup_at: pickupAt.toISOString(),
+        p_vehicle_id: form.elements.vehicle_id.value,
+        p_allow_foldable_transport: form.elements.allow_foldable_transport.checked,
+        p_additional_info: form.elements.additional_info?.value?.trim() || '',
+        p_terms_accepted: form.elements.terms_accepted.checked,
+        p_terms_version: TERMS_VERSION,
+        p_privacy_accepted: form.elements.privacy_accepted.checked,
+        p_privacy_version: PRIVACY_VERSION,
       });
       if (error) throw error;
       const record = Array.isArray(data) ? data[0] : data;
-      if (!record?.id) throw new Error('La demande a été enregistrée, mais son numéro n’a pas été renvoyé. Consultez Mes réservations avant de réessayer.');
-      showPending(record); note('Votre demande a bien été enregistrée dans votre compte.');
-      await window.MyOVRRefreshBookings?.(); window.dispatchEvent(new CustomEvent('myovr:booking-created', { detail: { booking: record } }));
+      if (!record?.id) throw new Error('Supabase n\u2019a pas renvoy\u00e9 le num\u00e9ro de r\u00e9servation. Consultez \u00ab Mes r\u00e9servations \u00bb avant de r\u00e9essayer.');
+      localStorage.removeItem(pendingTripKey);
+      showPending(record);
+      await window.MyOVRRefreshBookings?.();
+      window.dispatchEvent(new CustomEvent('myovr:booking-created', { detail: { booking: record } }));
+      try {
+        const { error: mailError } = await client.functions.invoke('process-customer-booking-email', { body: { bookingId: record.id } });
+        if (mailError) throw mailError;
+        note('Votre demande a bien \u00e9t\u00e9 enregistr\u00e9e sous le num\u00e9ro ' + (record.reservation_number || record.id) + '.');
+      } catch (mailError) {
+        console.error('OVR booking notification dispatch failed', mailError?.name || 'request_error');
+        note('Votre demande est enregistr\u00e9e sous le num\u00e9ro ' + (record.reservation_number || record.id) + ', mais l\u2019e-mail \u00e0 l\u2019\u00e9quipe n\u2019a pas pu \u00eatre confirm\u00e9. Contactez OVR avant de renvoyer une demande.', true);
+      }
     } catch (error) {
-      const lower = String(error.message || '').toLowerCase();
-      const readable = lower.includes('function') && lower.includes('does not exist') ? 'La fonction de réservation avec consentements doit être installée dans Supabase avant de recevoir les demandes.' : lower.includes('2 hours') || lower.includes('two hours') ? 'La récupération doit être réservée au minimum deux heures à l’avance.' : error.message || 'La demande n’a pas pu être enregistrée.';
-      note(readable, true); button.disabled = false;
-    } finally { button.classList.remove('is-loading'); updateSubmitState(); }
+      const lower = String(error?.message || '').toLowerCase();
+      const readable = lower.includes('function') && lower.includes('does not exist')
+        ? 'La fonction de r\u00e9servation n\u2019est pas disponible. Contactez OVR.'
+        : lower.includes('2 hours') || lower.includes('two hours')
+          ? 'La r\u00e9cup\u00e9ration doit \u00eatre r\u00e9serv\u00e9e au minimum deux heures \u00e0 l\u2019avance.'
+          : error?.message || 'La demande n\u2019a pas pu \u00eatre enregistr\u00e9e. R\u00e9essayez ou contactez OVR.';
+      note(readable, true);
+    } finally {
+      isSubmitting = false;
+      button.classList.remove('is-loading');
+      updateSubmitState();
+    }
   });
   document.querySelector('[data-cancel-booking]')?.addEventListener('click', async () => {
     if (!currentBooking || !window.confirm('Confirmez-vous l’annulation de cette demande de réservation ?')) return;
@@ -398,6 +516,7 @@
     if (map) requestAnimationFrame(() => map.resize());
   });
   window.addEventListener('myovr:ready', async (event) => { try { user = event.detail.user; profile = event.detail.profile; await loadOwned(); } catch (error) { note(error.message || 'Le parcours de réservation est indisponible.', true); } });
+  window.addEventListener('myovr:vehicles-updated', async () => { if (!user) return; try { const { data, error } = await client.from('customer_vehicles').select('id,label,make,model,year,color,transmission').eq('user_id', user.id).order('created_at', { ascending: false }); if (error) throw error; vehicles = data || []; const select = form.elements.vehicle_id; const previous = select.value; select.replaceChildren(new Option('S\u00e9lectionner un v\u00e9hicule', '')); vehicles.forEach((vehicle) => select.add(new Option([vehicle.label, [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ')].filter(Boolean).join(' \u2014 '), vehicle.id))); select.value = vehicles.some((vehicle) => vehicle.id === previous) ? previous : vehicles.length === 1 ? vehicles[0].id : ''; updateSubmitState(); } catch { note('Les v\u00e9hicules enregistr\u00e9s n\u2019ont pas pu \u00eatre actualis\u00e9s.', true); } });
   window.addEventListener('myovr:addresses-updated', async () => { if (!user) return; try { const { data, error } = await client.from('customer_favorite_addresses').select('id,label,address,category,latitude,longitude').eq('user_id', user.id).order('created_at', { ascending: false }); if (error) throw error; favorites = data || []; renderFavoriteButtons(); } catch { note('Les adresses favorites n’ont pas pu être actualisées.', true); } });
   window.addEventListener('myovr:profile-updated', async (event) => { const oldHome = profile?.home_address; profile = { ...profile, ...event.detail.profile }; if (profile.home_address && (!inputs.destination.value || inputs.destination.value === oldHome)) { inputs.destination.value = profile.home_address; try { chosen.destination = await resolve(profile.home_address); scheduleCalculate(); } catch { delete chosen.destination; } } renderFavoriteButtons(); });
   window.addEventListener('myovr:booking-created', () => window.MyOVRRefreshBookings?.());

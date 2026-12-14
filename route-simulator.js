@@ -60,7 +60,28 @@
       this.result.addEventListener("click", (event) => {
         const bookingLink = event.target.closest("[data-route-booking]");
         if (!bookingLink) return;
-        savePendingTrip(this.lastEstimate);
+        event.preventDefault();
+        if (!savePendingTrip(this.lastEstimate)) {
+          this.showStatus("Impossible de conserver cette estimation sur cet appareil. Réessayez ou contactez OVR.", "error");
+          return;
+        }
+        const open = async () => {
+          try {
+            const session = await window.ovrSupabase?.auth?.getSession();
+            if (session?.data?.session?.user) {
+              const user = session.data.session.user;
+              const { data: role, error } = await window.ovrSupabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle();
+              if ((!error && role?.role === "customer") || user.user_metadata?.account_type === "customer") {
+                location.assign("/espace-personnel.html?intent=booking");
+                return;
+              }
+              location.assign("/espace-personnel.html?intent=booking");
+              return;
+            }
+          } catch (_) { /* Continue to the customer account portal. */ }
+          location.assign("/creation-compte.html?intent=booking");
+        };
+        void open();
       });
       this.addressInputs = [...this.form.querySelectorAll("[data-address]")];
       this.addressInputs.forEach((input) => this.bindAddressSuggestions(input));
@@ -502,7 +523,16 @@
       const distance = route.distance / 1000;
       const quote = getRouteQuote(route.duration);
       const eligible = minutes < 50;
-      this.lastEstimate = { origin: origin.label, destination: destination.label, durationSeconds: route.duration, distanceMeters: route.distance, amountCents: quote.amountCents };
+      this.lastEstimate = {
+        origin: origin.label,
+        destination: destination.label,
+        originCoordinates: origin.coordinates,
+        destinationCoordinates: destination.coordinates,
+        routeGeometry: route.geometry,
+        durationSeconds: route.duration,
+        distanceMeters: route.distance,
+        amountCents: quote.amountCents,
+      };
       const priceText = `<div class="route-stat"><small>Prix estimatif</small><strong>${quote.label}</strong></div>`;
       this.result.innerHTML = `
         <div class="route-addresses"><p><span>Départ</span>${escapeHtml(origin.label)}</p><p><span>Arrivée</span>${escapeHtml(destination.label)}</p></div>

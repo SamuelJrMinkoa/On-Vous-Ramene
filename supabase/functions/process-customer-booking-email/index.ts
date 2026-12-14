@@ -1,0 +1,131 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const originAllowlist = new Set(['https://onvousramene.com', 'https://www.onvousramene.com', 'http://localhost:8888', 'http://127.0.0.1:8888']);
+const cors = (request: Request) => {
+  const origin = request.headers.get('Origin') || '';
+  return {
+    'Access-Control-Allow-Origin': originAllowlist.has(origin) ? origin : 'https://onvousramene.com',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+};
+const json = (request: Request, body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors(request), 'Content-Type': 'application/json' } });
+const esc = (value: unknown) => String(value ?? 'Non renseigné').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const formatDate = (value: string) => new Date(value).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
+const amount = (cents: number | null) => cents == null ? 'Tarif à confirmer par OVR' : `${(cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €`;
+const baseUrl = 'https://onvousramene.com';
+const logoUrl = `${baseUrl}/assets/logo-ovr-transparent.png`;
+const serviceLabel = (service: string) => service === 'personal_return' ? 'Retour avec le véhicule du client' : 'Conduite du véhicule sans passager';
+const genderLabel = (value: string) => ({ man: 'Homme', woman: 'Femme', no_preference: 'Sans préférence' }[value] || value || 'Sans préférence');
+
+function shell(title: string, body: string) {
+  return `<!doctype html><html lang="fr"><body style="margin:0;background:#f2eff8;font-family:Arial,sans-serif;color:#21143b"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2eff8;padding:24px 10px"><tr><td align="center"><table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fff;border-radius:18px;overflow:hidden"><tr><td style="padding:24px;text-align:center;background:#351078"><img src="${logoUrl}" width="150" alt="OVR — On Vous Ramène" style="display:block;width:150px;max-width:100%;height:auto;margin:auto"></td></tr><tr><td style="padding:28px 30px"><h1 style="margin:0 0 18px;font-size:24px;color:#351078">${esc(title)}</h1>${body}<p style="margin:28px 0 0;color:#6b6376">À très bientôt,<br><strong>L’équipe OVR</strong></p></td></tr><tr><td style="height:6px;background:linear-gradient(90deg,#7028e8,#35e7f2)"></td></tr></table></td></tr></table></body></html>`;
+}
+function detailRows(booking: Record<string, any>) {
+  const vehicle = booking.vehicle_snapshot || {};
+  const statusLabels: Record<string, string> = { pending_validation: 'En attente de validation', under_review: 'En cours d’étude', accepted: 'Acceptée', refused: 'Refusée', in_progress: 'En cours', completed: 'Terminée', cancelled: 'Annulée' };
+  const details: [string, unknown][] = [
+    ['Numéro de réservation', booking.reservation_number],
+    ['Client', [booking.customer_first_name, booking.customer_last_name].filter(Boolean).join(' ') || 'Non renseigné'],
+    ['Téléphone', booking.customer_phone], ['E-mail', booking.customer_email],
+    ['Date et heure souhaitées', formatDate(booking.pickup_at)], ['Départ', booking.origin_label], ['Destination', booking.destination_label],
+    ['Distance', `${(booking.distance_meters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`],
+    ['Durée estimée', `${Math.ceil(booking.duration_seconds / 60)} min`], ['Tarif estimé', amount(booking.estimated_price_cents)],
+    ['Service', serviceLabel(booking.service_type)],
+    ['Véhicule', [vehicle.make, vehicle.model, vehicle.year, vehicle.color].filter(Boolean).join(' · ') || vehicle.label || 'Non renseigné'],
+    ['Immatriculation', vehicle.registration || 'Non renseignée'],
+    ['Boîte de vitesses', vehicle.transmission === 'manual' ? 'Manuelle' : vehicle.transmission === 'automatic' ? 'Automatique' : 'Non renseignée'],
+    ['Préférence de voiturier', genderLabel(booking.preferred_valet)],
+    ['Transport vélo/trottinette pliable autorisé', booking.allow_foldable_transport ? 'Oui' : 'Non'],
+    ['Informations complémentaires', booking.additional_info || 'Aucune'],
+    ['Statut', statusLabels[booking.status] || booking.status],
+  ];
+  return details.map(([label, value]) => `<tr><td style="padding:9px 10px;border-bottom:1px solid #eee8f5;color:#685d78;font-size:13px;width:42%">${esc(label)}</td><td style="padding:9px 10px;border-bottom:1px solid #eee8f5;font-size:13px;font-weight:600">${esc(value)}</td></tr>`).join('');
+}
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request) });
+  if (request.method !== 'POST') return json(request, { error: 'Méthode non autorisée.' }, 405);
+  const url = Deno.env.get('SUPABASE_URL');
+  const publishable = Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY');
+  const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const resendKey = Deno.env.get('RESEND_API_KEY');
+  const from = Deno.env.get('RESEND_FROM_EMAIL');
+  if (!url || !publishable || !serviceRole || !resendKey || !from) return json(request, { error: 'Le service de notification des réservations n’est pas complètement configuré.' }, 503);
+  const authorization = request.headers.get('Authorization');
+  if (!authorization) return json(request, { error: 'Connexion requise.' }, 401);
+  const userClient = createClient(url, publishable, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
+  const adminClient = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authData, error: authError } = await userClient.auth.getUser();
+  if (authError || !authData.user) return json(request, { error: 'Votre session a expiré. Reconnectez-vous.' }, 401);
+  let bookingId = '';
+  let requestedOutboxId = '';
+  try { const body = await request.json(); bookingId = String(body.bookingId || ''); requestedOutboxId = String(body.outboxId || ''); }
+  catch { return json(request, { error: 'Requête invalide.' }, 400); }
+  if (!bookingId) return json(request, { error: 'Numéro de réservation manquant.' }, 400);
+
+  const [{ data: booking, error: bookingError }, { data: role }] = await Promise.all([
+    userClient.from('customer_bookings').select('*').eq('id', bookingId).maybeSingle(),
+    userClient.from('user_roles').select('role').eq('user_id', authData.user.id).maybeSingle(),
+  ]);
+  if (bookingError || !booking) return json(request, { error: 'Réservation introuvable ou accès refusé.' }, 404);
+  const { data: outboxRows, error: outboxError } = await adminClient.from('customer_booking_email_outbox').select('*').eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(10);
+  if (outboxError) return json(request, { error: 'La notification n’a pas pu être préparée.' }, 500);
+  const outbox = requestedOutboxId ? outboxRows.find((row) => row.id === requestedOutboxId) : outboxRows.find((row) => row.event_type === 'booking_created');
+  if (!outbox) return json(request, { error: 'Notification introuvable.' }, 404);
+  const isOwner = booking.user_id === authData.user.id;
+  const isAdmin = role?.role === 'admin';
+  if ((outbox.event_type === 'booking_created' && !isOwner && !isAdmin) || (outbox.event_type === 'status_changed' && !isAdmin)) return json(request, { error: 'Accès refusé.' }, 403);
+  if (outbox.delivery_status === 'sent') return json(request, { sent: true, duplicate: true });
+
+  if (booking.vehicle_id && !booking.vehicle_snapshot?.registration) {
+    const { data: vehicle, error: vehicleError } = await adminClient.from('customer_vehicles')
+      .select('registration').eq('id', booking.vehicle_id).eq('user_id', booking.user_id).maybeSingle();
+    if (vehicleError) return json(request, { error: 'Les informations du véhicule n’ont pas pu être lues.' }, 500);
+    booking.vehicle_snapshot = { ...(booking.vehicle_snapshot || {}), registration: vehicle?.registration || '' };
+  }
+
+  const { data: historyEvent } = await adminClient.from('customer_booking_status_history').select('status,reason,created_at').eq('id', outbox.event_id).maybeSingle();
+  const bodyRows = detailRows({ ...booking, status: historyEvent?.status || booking.status });
+  let to: string[]; let subject: string; let html: string; let text: string;
+  if (outbox.event_type === 'booking_created') {
+    to = ['contact@onvousramene.fr'];
+    subject = `Nouvelle demande de réservation OVR – ${booking.reservation_number}`;
+    const actions = [
+      ['accepted', 'ACCEPTER', '#16834b'], ['under_review', 'ÉTUDIER LA DEMANDE', '#d98212'], ['refused', 'REFUSER', '#bf3445'],
+    ].map(([action, label, color]) => `<a href="${baseUrl}/administration.html?booking_id=${encodeURIComponent(booking.id)}&booking_action=${action}" style="display:inline-block;margin:6px 5px;padding:12px 15px;border-radius:9px;background:${color};color:#fff;text-decoration:none;font-size:12px;font-weight:bold">${label}</a>`).join('');
+    const intro = `<p>Une nouvelle demande a été transmise depuis My OVR. Connectez-vous à l’administration pour confirmer toute action.</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${bodyRows}</table><div style="margin:24px 0;text-align:center">${actions}</div><p style="font-size:12px;color:#786e84">Les liens ouvrent l’interface d’administration. Aucune action n’est appliquée avant connexion et confirmation explicite.</p>`;
+    html = shell('Nouvelle demande de réservation', intro);
+    text = `Nouvelle demande ${booking.reservation_number}\n${booking.customer_first_name} ${booking.customer_last_name}\n${booking.customer_email} · ${booking.customer_phone}\nDépart : ${booking.origin_label}\nDestination : ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\n\nTraiter dans l’interface sécurisée : ${baseUrl}/administration.html?booking_id=${booking.id}`;
+  } else {
+    if (!booking.customer_email) return json(request, { error: 'Adresse e-mail du client absente.' }, 422);
+    to = [booking.customer_email];
+    const status = historyEvent?.status || booking.status;
+    const greeting = booking.customer_first_name ? `Bonjour ${esc(booking.customer_first_name)},` : 'Bonjour,';
+    const message = status === 'accepted'
+      ? 'Bonne nouvelle ! Votre demande de réservation OVR a été acceptée. Votre voiturier vous retrouvera à l’adresse et à l’heure convenues.'
+      : status === 'under_review'
+        ? 'Notre équipe étudie actuellement votre demande. Nous vous tiendrons informé de la suite.'
+        : status === 'refused'
+          ? `Nous ne pouvons malheureusement pas donner suite à votre demande.${historyEvent?.reason ? `<br><strong>Motif :</strong> ${esc(historyEvent.reason)}` : ''}`
+          : `Le statut de votre demande est désormais : ${esc(status)}.`;
+    subject = status === 'accepted' ? 'Votre réservation OVR est confirmée !' : status === 'refused' ? 'Mise à jour de votre demande OVR' : 'Votre demande OVR est en cours d’étude';
+    const customerBody = `<p>${greeting}</p><p>${message}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${bodyRows}</table><p style="margin:24px 0;text-align:center"><a href="${baseUrl}/espace-personnel.html#view=bookings" style="display:inline-block;padding:14px 20px;border-radius:10px;background:linear-gradient(100deg,#7028e8,#35cfe1);color:#fff;text-decoration:none;font-weight:bold">Consulter ma réservation</a></p>`;
+    html = shell(subject, customerBody);
+    text = `${booking.customer_first_name ? `Bonjour ${booking.customer_first_name},\n\n` : 'Bonjour,\n\n'}${status === 'accepted' ? 'Bonne nouvelle ! Votre demande de réservation OVR a été acceptée. Votre voiturier vous retrouvera à l’adresse et à l’heure convenues.' : status === 'refused' ? `Nous ne pouvons malheureusement pas donner suite à votre demande. Motif : ${historyEvent?.reason || booking.decline_reason}` : 'Notre équipe étudie actuellement votre demande.'}\n\nRéservation ${booking.reservation_number}\n${booking.origin_label} → ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\n\nConsulter ma réservation : ${baseUrl}/espace-personnel.html#view=bookings\n\nL’équipe OVR`;
+  }
+
+  const delivery = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `ovr-booking-${outbox.id}` },
+    body: JSON.stringify({ from, to, subject, html, text }), signal: AbortSignal.timeout(15000),
+  });
+  const providerResult = await delivery.json().catch(() => ({}));
+  if (!delivery.ok) {
+    await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'failed', attempt_count: outbox.attempt_count + 1, last_error: `Resend ${delivery.status}` }).eq('id', outbox.id);
+    console.error('OVR reservation email failed', delivery.status);
+    return json(request, { error: 'La réservation est conservée, mais l’e-mail n’a pas été accepté par le fournisseur. OVR doit relancer la notification depuis l’administration.' }, 502);
+  }
+  await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'sent', resend_email_id: providerResult.id || null, attempt_count: outbox.attempt_count + 1, last_error: '', sent_at: new Date().toISOString() }).eq('id', outbox.id);
+  return json(request, { sent: true, recipientType: outbox.event_type === 'booking_created' ? 'ovr' : 'customer' });
+});

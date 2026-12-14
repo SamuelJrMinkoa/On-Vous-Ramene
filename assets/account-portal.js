@@ -34,12 +34,13 @@
     return 'Connexion impossible. Vérifiez vos identifiants et réessayez. Si vous n’avez pas encore de compte, vous pouvez en créer un.';
   };
   const readForm = (form) => Object.fromEntries(new FormData(form).entries());
+  const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
   function showPendingRoute() {
     const panel = document.getElementById('pending-route-card');
     if (!panel) return;
     let trip;
     try { trip = JSON.parse(localStorage.getItem('ovr-pending-trip') || 'null'); } catch (_) { trip = null; }
-    if (!trip || !trip.origin || !trip.destination || !Number.isFinite(trip.savedAt) || Date.now() - trip.savedAt > 2 * 60 * 60 * 1000) {
+    if (!trip || !trip.origin || !trip.destination || !Number.isFinite(trip.savedAt) || Date.now() - trip.savedAt > 7 * 24 * 60 * 60 * 1000) {
       localStorage.removeItem('ovr-pending-trip');
       panel.hidden = true;
       return;
@@ -51,7 +52,6 @@
     put('[data-pending-distance]', `${(trip.distanceMeters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`);
     put('[data-pending-price]', `${(trip.amountCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
     panel.hidden = false;
-    localStorage.removeItem('ovr-pending-trip');
   }
   const setView = (view) => {
     loginView.hidden = view !== 'login';
@@ -206,36 +206,135 @@
   }
 
   async function loadCustomerBookings() {
-    const all = [get('#myovr-bookings-list'), get('#myovr-history-list'), get('#myovr-overview-history'), get('#myovr-next-booking'), get('#myovr-active-booking')].filter(Boolean);
+    const containers = [get('#myovr-bookings-list'), get('#myovr-history-list'), get('#myovr-overview-history'), get('#myovr-next-booking'), get('#myovr-active-booking')].filter(Boolean);
     try {
-      const { data, error } = await client.from('customer_bookings').select('id,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at').eq('user_id', activeUser.id).order('pickup_at', { ascending: false }).limit(50);
+      const { data, error } = await client.from('customer_bookings')
+        .select('id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,preferred_valet,additional_info')
+        .eq('user_id', activeUser.id).order('pickup_at', { ascending: false }).limit(50);
       if (error) throw error;
       const rows = data || [];
-      const labels = { requested: 'En attente de confirmation', needs_manual_quote: 'Tarif à confirmer par OVR', accepted: 'Confirmée par OVR', declined: 'Refusée', cancelled: 'Annulée', completed: 'Terminée' };
-      const makeCard = (row) => {
-        const card = document.createElement('article'); card.className = 'myovr-booking-record';
-        const heading = document.createElement('strong'); heading.textContent = `${row.origin_label} → ${row.destination_label}`;
-        const detail = document.createElement('small');
-        const date = new Date(row.pickup_at);
-        const duration = Math.ceil(row.duration_seconds / 60);
-        const distance = (row.distance_meters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-        const amount = row.estimated_price_cents === null ? 'Tarif à confirmer' : `${(row.estimated_price_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € estimés`;
-        detail.textContent = `${date.toLocaleString('fr-FR')} · ${distance} km · ${duration} min · ${amount}`;
-        const state = document.createElement('span'); state.className = `myovr-booking-status status-${row.status}`; state.textContent = labels[row.status] || 'Demande reçue';
-        card.append(heading, detail, state); return card;
+      const historyResult = rows.length
+        ? await client.from('customer_booking_status_history').select('booking_id,status,reason,created_at').in('booking_id', rows.map((row) => row.id)).order('created_at', { ascending: true })
+        : { data: [], error: null };
+      if (historyResult.error) throw historyResult.error;
+      const history = new Map();
+      (historyResult.data || []).forEach((item) => {
+        if (!history.has(item.booking_id)) history.set(item.booking_id, []);
+        history.get(item.booking_id).push(item);
+      });
+      const labels = { pending_validation: 'En attente de validation', under_review: 'En cours d\u2019\u00e9tude', accepted: 'Accept\u00e9e', refused: 'Refus\u00e9e', in_progress: 'En cours', completed: 'Termin\u00e9e', cancelled: 'Annul\u00e9e' };
+      const messages = {
+        pending_validation: 'Votre demande a bien \u00e9t\u00e9 re\u00e7ue. Notre \u00e9quipe va prochainement la traiter.',
+        under_review: 'Notre \u00e9quipe \u00e9tudie actuellement votre demande.',
+        accepted: 'Bonne nouvelle ! Votre r\u00e9servation est confirm\u00e9e.',
+        refused: 'Nous ne pouvons malheureusement pas donner suite \u00e0 votre demande.',
+        in_progress: 'Votre course est en cours.', completed: 'Merci d\u2019avoir voyag\u00e9 avec OVR !', cancelled: 'Votre r\u00e9servation a \u00e9t\u00e9 annul\u00e9e.',
       };
-      all.forEach((container) => container.replaceChildren());
-      const empty = (container, text) => { if (!container) return; const p=document.createElement('p');p.className='myovr-empty-note';p.textContent=text;container.append(p); };
-      if (!rows.length) { empty(get('#myovr-bookings-list'),'Aucune demande de course enregistrée.'); empty(get('#myovr-history-list'),'Votre historique est vide.'); empty(get('#myovr-overview-history'),'Aucune course récente.'); empty(get('#myovr-next-booking'),'Aucune réservation à venir.'); empty(get('#myovr-active-booking'),'Aucune course en cours sur votre compte.'); return; }
-      const upcoming = rows.filter((row) => new Date(row.pickup_at) >= new Date() && ['requested','needs_manual_quote','accepted'].includes(row.status)).sort((a,b) => new Date(a.pickup_at)-new Date(b.pickup_at));
-      const active = rows.find((row) => row.status === 'accepted' && new Date(row.pickup_at) <= new Date() && new Date(row.pickup_at).getTime() + row.duration_seconds*1000 >= Date.now());
-      if (upcoming[0]) get('#myovr-next-booking')?.append(makeCard(upcoming[0])); else empty(get('#myovr-next-booking'),'Aucune réservation à venir.');
-      if (active) get('#myovr-active-booking')?.append(makeCard(active)); else empty(get('#myovr-active-booking'),'Aucune course en cours sur votre compte.');
-      rows.slice(0,4).forEach((row) => get('#myovr-overview-history')?.append(makeCard(row)));
-      rows.slice(0,8).forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
-      rows.slice(0,50).forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
+      const classes = { pending_validation: 'pending', under_review: 'review', accepted: 'accepted', refused: 'refused', in_progress: 'progress', completed: 'completed', cancelled: 'cancelled' };
+      const addLine = (parent, label, value) => {
+        if (value === null || value === undefined || value === '') return;
+        const line = document.createElement('p');
+        const title = document.createElement('strong');
+        title.textContent = label + ' : ';
+        line.append(title, document.createTextNode(String(value)));
+        parent.append(line);
+      };
+      const makeCard = (row) => {
+        const card = document.createElement('article');
+        card.className = 'myovr-booking-record';
+        const id = document.createElement('strong');
+        id.textContent = row.reservation_number || 'Demande de r\u00e9servation';
+        const route = document.createElement('p');
+        route.className = 'myovr-booking-route';
+        route.textContent = (row.origin_label || 'D\u00e9part') + ' \u2192 ' + (row.destination_label || 'Destination');
+        const date = new Date(row.pickup_at);
+        const details = document.createElement('small');
+        const distance = (row.distance_meters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+        const duration = Math.ceil(row.duration_seconds / 60);
+        const amount = row.estimated_price_cents === null ? 'Tarif \u00e0 confirmer' : (row.estimated_price_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' \u20ac';
+        details.textContent = date.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) + ' \u00b7 ' + distance + ' km \u00b7 ' + duration + ' min \u00b7 ' + amount;
+        const status = document.createElement('span');
+        status.className = 'myovr-booking-status status-' + (classes[row.status] || 'pending');
+        status.textContent = labels[row.status] || row.status;
+        const message = document.createElement('p');
+        message.className = 'myovr-booking-client-message';
+        message.textContent = messages[row.status] || '';
+        const updated = document.createElement('small');
+        updated.className = 'myovr-booking-updated';
+        updated.textContent = 'Derni\u00e8re mise \u00e0 jour : ' + new Date(row.updated_at || row.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
+        card.append(id, route, details, status, message, updated);
+        if (row.status === 'refused' && row.decline_reason) addLine(card, 'Motif du refus', row.decline_reason);
+        const disclosure = document.createElement('details');
+        disclosure.className = 'myovr-booking-details';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Voir les d\u00e9tails';
+        disclosure.append(summary);
+        addLine(disclosure, 'Date et heure', date.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }));
+        addLine(disclosure, 'D\u00e9part', row.origin_label);
+        addLine(disclosure, 'Destination', row.destination_label);
+        addLine(disclosure, 'Service', row.service_type === 'personal_return' ? 'Prise en charge de moi et de ma voiture' : 'Prise en charge de ma voiture uniquement');
+        addLine(disclosure, 'Montant estim\u00e9', amount);
+        addLine(disclosure, 'Distance et dur\u00e9e', distance + ' km \u00b7 ' + duration + ' min');
+        const vehicle = row.vehicle_snapshot || {};
+        addLine(disclosure, 'V\u00e9hicule', [vehicle.make, vehicle.model, vehicle.year, vehicle.color].filter(Boolean).join(' \u00b7 ') || vehicle.label);
+        addLine(disclosure, 'Bo\u00eete de vitesses', vehicle.transmission === 'manual' ? 'Manuelle' : vehicle.transmission === 'automatic' ? 'Automatique' : 'Non renseign\u00e9e');
+        addLine(disclosure, 'Pr\u00e9f\u00e9rence de voiturier', ({ man: 'Homme', woman: 'Femme', no_preference: 'Sans pr\u00e9f\u00e9rence' })[row.preferred_valet] || row.preferred_valet);
+        addLine(disclosure, 'Transport pliable autoris\u00e9', row.allow_foldable_transport ? 'Oui' : 'Non');
+        addLine(disclosure, 'Informations compl\u00e9mentaires', row.additional_info);
+        const timelineHeading = document.createElement('h4');
+        timelineHeading.textContent = 'Suivi de votre demande';
+        disclosure.append(timelineHeading);
+        const timeline = document.createElement('ol');
+        timeline.className = 'myovr-booking-timeline';
+        (history.get(row.id) || []).forEach((entry) => {
+          const item = document.createElement('li');
+          const label = document.createElement('strong');
+          label.textContent = labels[entry.status] || entry.status;
+          const timestamp = document.createElement('small');
+          timestamp.textContent = new Date(entry.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
+          item.append(label, timestamp);
+          if (entry.reason) addLine(item, 'Information', entry.reason);
+          timeline.append(item);
+        });
+        if (!timeline.childElementCount) {
+          const item = document.createElement('li');
+          item.textContent = labels[row.status] || row.status;
+          timeline.append(item);
+        }
+        disclosure.append(timeline);
+        card.append(disclosure);
+        return card;
+      };
+      containers.forEach((container) => container.replaceChildren());
+      const empty = (container, text) => {
+        if (!container) return;
+        const node = document.createElement('p');
+        node.className = 'myovr-empty-note';
+        node.textContent = text;
+        container.append(node);
+      };
+      if (!rows.length) {
+        empty(get('#myovr-bookings-list'), 'Aucune demande de course enregistr\u00e9e.');
+        empty(get('#myovr-history-list'), 'Votre historique est vide.');
+        empty(get('#myovr-overview-history'), 'Aucune course r\u00e9cente.');
+        empty(get('#myovr-next-booking'), 'Aucune r\u00e9servation \u00e0 venir.');
+        empty(get('#myovr-active-booking'), 'Aucune course en cours sur votre compte.');
+        return;
+      }
+      const upcoming = rows.filter((row) => new Date(row.pickup_at) >= new Date() && ['pending_validation', 'under_review', 'accepted'].includes(row.status)).sort((a, b) => new Date(a.pickup_at) - new Date(b.pickup_at));
+      const active = rows.find((row) => ['accepted', 'in_progress'].includes(row.status) && new Date(row.pickup_at) <= new Date() && new Date(row.pickup_at).getTime() + row.duration_seconds * 1000 >= Date.now());
+      if (upcoming[0]) get('#myovr-next-booking')?.append(makeCard(upcoming[0])); else empty(get('#myovr-next-booking'), 'Aucune r\u00e9servation \u00e0 venir.');
+      if (active) get('#myovr-active-booking')?.append(makeCard(active)); else empty(get('#myovr-active-booking'), 'Aucune course en cours sur votre compte.');
+      rows.slice(0, 4).forEach((row) => get('#myovr-overview-history')?.append(makeCard(row)));
+      rows.slice(0, 8).forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
+      rows.slice(0, 50).forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
     } catch (error) {
-      all.forEach((container) => { const p=document.createElement('p');p.className='myovr-empty-note';p.textContent='Les réservations ne sont pas disponibles pour le moment. Rechargez la page ou contactez OVR.';container.replaceChildren(p); });
+      containers.forEach((container) => {
+        const node = document.createElement('p');
+        node.className = 'myovr-empty-note';
+        node.textContent = 'Les r\u00e9servations ne sont pas disponibles. Rechargez la page ou contactez OVR.';
+        container.replaceChildren(node);
+      });
       console.error('My OVR bookings unavailable', error.code || error.message || 'unknown');
     }
   }
@@ -391,7 +490,11 @@
     await loadCustomerBookings();
     window.dispatchEvent(new CustomEvent('myovr:ready', { detail: { user, profile, preferences } }));
     const initialView = new URLSearchParams(location.hash.slice(1)).get('view');
-    navigateDashboard(get(`[data-myovr-panel="${initialView}"]`) ? initialView : 'overview');
+    if (bookingIntent) {
+      const pendingCard = document.getElementById('pending-route-card');
+      if (pendingCard) pendingCard.hidden = true;
+    }
+    navigateDashboard(bookingIntent ? 'booking' : (get(`[data-myovr-panel="${initialView}"]`) ? initialView : 'overview'));
     if (!preferences.onboarding_completed_at && !preferences.onboarding_prompted_at && !sessionStorage.getItem('my-ovr-onboarding-dismissed')) {
       await savePreferences({ onboarding_prompted_at: new Date().toISOString() });
       showOnboarding();
@@ -745,6 +848,7 @@
       if (error) throw error;
       form.reset();
       await loadOwnedRecords('vehicle');
+      window.dispatchEvent(new CustomEvent('myovr:vehicles-updated'));
       say('Votre véhicule a été enregistré.');
     } catch (error) { say(error.message || 'Le véhicule n’a pas pu être enregistré.', true); }
     finally { submit.disabled = false; }

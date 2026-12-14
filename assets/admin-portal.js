@@ -10,6 +10,78 @@
   const businessStatuses = { pending: "En attente", approved: "Validé", rejected: "Refusé", suspended: "Suspendu" };
   const requestStatuses = { submitted: "Transmise", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" };
   function statusSelect(current, values, attr, id) { return `<select class="admin-status-select" aria-label="Modifier le statut" data-${attr}="${txt(id)}">${Object.entries(values).map(([key, name]) => `<option value="${key}" ${key === current ? "selected" : ""}>${name}</option>`).join("")}</select>`; }
+  const bookingLabels = { pending_validation: "En attente de validation", under_review: "En cours d’étude", accepted: "Acceptée", refused: "Refusée", in_progress: "En cours", completed: "Terminée", cancelled: "Annulée" };
+
+  async function openBookingFromLink() {
+    const params = new URLSearchParams(location.search);
+    const id = params.get("booking_id");
+    if (!id) return;
+    let panel = document.getElementById("admin-customer-booking-action");
+    if (!panel) {
+      panel = document.createElement("section"); panel.id = "admin-customer-booking-action"; panel.className = "portal-card admin-booking-action";
+      panel.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATION MY OVR</p><h2>Traitement sécurisé d’une demande</h2></div></div><p class="portal-copy" data-booking-action-notice>Chargement de la demande…</p><dl class="admin-booking-details" data-booking-action-details></dl><label class="admin-booking-reason-wrap" data-booking-reason-wrap hidden>Motif obligatoire du refus<textarea data-booking-reason rows="3" maxlength="2000"></textarea></label><div class="myovr-booking-actions admin-booking-actions"><button class="button button-secondary" type="button" data-booking-admin-action="under_review">Étudier la demande</button><button class="button button-primary" type="button" data-booking-admin-action="accepted">Accepter</button><button class="button button-danger" type="button" data-booking-admin-action="refused">Refuser</button></div><div class="admin-booking-retries"><button class="button button-secondary" type="button" data-booking-created-email-retry>Relancer la notification à OVR</button><button class="button button-secondary" type="button" data-booking-email-retry hidden>Relancer l’e-mail au client</button></div>';
+      workspace.prepend(panel);
+    }
+    panel = panel.cloneNode(true);
+    document.getElementById("admin-customer-booking-action").replaceWith(panel);
+    const noticeNode = panel.querySelector("[data-booking-action-notice]");
+    const detailsNode = panel.querySelector("[data-booking-action-details]");
+    try {
+      const { data: row, error } = await client.from("customer_bookings").select("id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,customer_first_name,customer_last_name,customer_email,customer_phone,preferred_valet,additional_info").eq("id", id).maybeSingle();
+      if (error) throw error;
+      if (!row) throw new Error("Réservation introuvable ou accès refusé.");
+      noticeNode.textContent = `${row.reservation_number} · statut actuel : ${bookingLabels[row.status] || row.status}. Choisissez une action, puis confirmez-la.`;
+      const vehicle = row.vehicle_snapshot || {};
+      const values = [
+        ["Client", [row.customer_first_name, row.customer_last_name].filter(Boolean).join(" ") || "Non renseigné"], ["Téléphone", row.customer_phone], ["E-mail", row.customer_email],
+        ["Date et heure", new Date(row.pickup_at).toLocaleString("fr-FR")], ["Départ", row.origin_label], ["Destination", row.destination_label],
+        ["Distance / durée", `${(row.distance_meters / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km · ${Math.ceil(row.duration_seconds / 60)} min`],
+        ["Tarif estimé", row.estimated_price_cents == null ? "À confirmer" : `${(row.estimated_price_cents / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`],
+        ["Service", row.service_type === "personal_return" ? "Retour avec le véhicule du client" : "Conduite du véhicule sans passager"],
+        ["Véhicule", [vehicle.make, vehicle.model, vehicle.year, vehicle.color].filter(Boolean).join(" · ") || vehicle.label || "Non renseigné"],
+        ["Boîte", vehicle.transmission === "manual" ? "Manuelle" : vehicle.transmission === "automatic" ? "Automatique" : "Non renseignée"],
+        ["Préférence voiturier", ({ man: "Homme", woman: "Femme", no_preference: "Sans préférence" })[row.preferred_valet] || row.preferred_valet],
+        ["Transport pliable autorisé", row.allow_foldable_transport ? "Oui" : "Non"], ["Informations complémentaires", row.additional_info || "Aucune"],
+        ["Statut", bookingLabels[row.status] || row.status], ["Motif de refus", row.decline_reason || "—"],
+      ];
+      detailsNode.replaceChildren();
+      values.forEach(([label, value]) => { const dt = document.createElement("dt"); dt.textContent = label; const dd = document.createElement("dd"); dd.textContent = value; detailsNode.append(dt, dd); });
+      const reasonWrap = panel.querySelector("[data-booking-reason-wrap]");
+      panel.querySelectorAll("[data-booking-admin-action]").forEach((button) => button.addEventListener("click", async () => {
+        const status = button.dataset.bookingAdminAction;
+        reasonWrap.hidden = status !== "refused";
+        const reason = panel.querySelector("[data-booking-reason]").value.trim();
+        if (status === "refused" && reason.length < 3) { noticeNode.textContent = "Saisissez le motif du refus avant de continuer."; panel.querySelector("[data-booking-reason]").focus(); return; }
+        const confirmation = status === "accepted" ? "Confirmer l’acceptation et envoyer l’e-mail au client ?" : status === "refused" ? "Confirmer le refus et envoyer son motif au client ?" : "Passer la demande en cours d’étude et prévenir le client ?";
+        if (!window.confirm(confirmation)) return;
+        panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.disabled = true; });
+        try {
+          const { data: result, error: actionError } = await client.functions.invoke("admin-update-myovr-booking", { body: { bookingId: row.id, status, reason } });
+          if (actionError) throw actionError;
+          noticeNode.textContent = result.emailSent ? `${row.reservation_number} : ${bookingLabels[result.status]}. E-mail envoyé au client.` : `${row.reservation_number} : statut enregistré. L’e-mail n’a pas été envoyé : ${result.emailError || "relance nécessaire"}`;
+          panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.hidden = true; });
+          const retry = panel.querySelector("[data-booking-email-retry]"); retry.hidden = !!result.emailSent; retry.dataset.bookingId = row.id; retry.dataset.outboxId = result.outboxId || "";
+          const clean = new URL(location.href); clean.searchParams.delete("booking_action"); clean.searchParams.delete("booking_id"); history.replaceState({}, "", clean);
+          await loadData();
+        } catch (actionError) { noticeNode.textContent = actionError.message || "La demande n’a pas pu être traitée."; panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.disabled = false; }); }
+      }));
+      const intent = params.get("booking_action");
+      if (intent && ["accepted", "under_review", "refused"].includes(intent)) {
+        panel.querySelector(`[data-booking-admin-action="${intent}"]`)?.classList.add("is-email-action");
+        if (intent === "refused") reasonWrap.hidden = false;
+      }
+      panel.querySelector("[data-booking-email-retry]").addEventListener("click", async (event) => {
+        const button = event.currentTarget; button.disabled = true;
+        try { const { error: retryError } = await client.functions.invoke("process-customer-booking-email", { body: { bookingId: button.dataset.bookingId, outboxId: button.dataset.outboxId } }); if (retryError) throw retryError; noticeNode.textContent = "L’e-mail a été transmis au fournisseur."; button.hidden = true; }
+        catch (retryError) { noticeNode.textContent = retryError.message || "La relance de l’e-mail a échoué."; button.disabled = false; }
+      });
+      panel.querySelector("[data-booking-created-email-retry]").addEventListener("click", async (event) => {
+        const button = event.currentTarget; button.disabled = true;
+        try { const { data: result, error: retryError } = await client.functions.invoke("process-customer-booking-email", { body: { bookingId: row.id } }); if (retryError) throw retryError; noticeNode.textContent = result.duplicate ? "La notification à OVR avait déjà été envoyée." : "La notification à OVR a été transmise au fournisseur."; }
+        catch (retryError) { noticeNode.textContent = retryError.message || "La relance de la notification OVR a échoué."; button.disabled = false; }
+      });
+    } catch (error) { noticeNode.textContent = error.message || "Impossible de charger cette réservation."; }
+  }
 
   async function loadData() {
     const currentAdminId = (await client.auth.getUser()).data.user?.id;
@@ -32,7 +104,7 @@
     if (customerList) customerList.innerHTML = customers.length ? customers.map((customer) => `<tr><td><strong>${txt([customer.first_name, customer.last_name].filter(Boolean).join(" ") || "Particulier")}</strong></td><td><a href="mailto:${txt(customer.email)}">${txt(customer.email)}</a><small>${txt(customer.phone)}</small></td><td>${new Date(customer.created_at).toLocaleDateString("fr-FR")}</td><td><span class="status-badge ${customer.account_status === "suspended" ? "status-suspended" : "status-approved"}">${customer.account_status === "suspended" ? "Suspendu" : "Actif"}</span></td><td><select class="admin-status-select" data-customer-id="${txt(customer.id)}"><option value="active" ${customer.account_status !== "suspended" ? "selected" : ""}>Réactiver</option><option value="suspended" ${customer.account_status === "suspended" ? "selected" : ""}>Suspendre</option></select></td></tr>`).join("") : '<tr><td colspan="5">Aucun compte particulier.</td></tr>';
     if (customerList) document.querySelectorAll("[data-customer-id]").forEach((select) => select.addEventListener("change", async (event) => { const { error } = await client.rpc("admin_set_customer_status", { target_user_id: event.currentTarget.dataset.customerId, new_status: event.currentTarget.value }); if (error) { message(error.message, true); return; } message("Statut du compte particulier mis à jour.", false); await loadData(); }));
     const notificationList = document.getElementById("admin-notification-list");
-    if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
+    if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => item.notification_type === "customer_booking" ? `<li><strong>Nouvelle réservation · ${txt(item.payload.reservation_number)}</strong><span>${txt(item.payload.origin)} → ${txt(item.payload.destination)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(item.payload.pickup_at ? new Date(item.payload.pickup_at).toLocaleString("fr-FR") : "")}</small><a class="button button-secondary" href="administration.html?booking_id=${encodeURIComponent(item.payload.booking_id || "")}&booking_action=under_review">Ouvrir et traiter</a></li>` : `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
     const roleList = document.getElementById("admin-role-list");
     if (roleList) roleList.innerHTML = profiles.filter((item) => roleById.has(item.id)).map((item) => { const current = roleById.get(item.id); const name = [item.first_name,item.last_name].filter(Boolean).join(" ") || item.email; return `<tr><td>${txt(name)}</td><td>${txt(item.email)}</td><td>${txt(current)}</td><td><select class="admin-status-select" data-role-user="${txt(item.id)}" ${item.id === currentAdminId ? "disabled" : ""}><option value="customer" ${current === "customer" ? "selected" : ""}>Particulier</option><option value="professional" ${current === "professional" ? "selected" : ""}>Professionnel</option><option value="admin" ${current === "admin" ? "selected" : ""}>Administrateur</option></select></td></tr>`; }).join("");
     if (roleList) document.querySelectorAll("[data-role-user]").forEach((select) => select.addEventListener("change", async (event) => { const { error } = await client.rpc("admin_set_user_role", { target_user_id: event.currentTarget.dataset.roleUser, new_role: event.currentTarget.value }); if (error) { message(error.message, true); return; } message("Rôle du compte mis à jour.", false); await loadData(); }));
@@ -89,7 +161,7 @@
       const rolesSection = document.createElement("section"); rolesSection.className = "portal-card"; rolesSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> SÉCURITÉ</p><h2>Rôles administrateur</h2></div></div><p class="portal-copy">La modification est validée côté serveur. Un compte ne peut pas se promouvoir lui-même.</p><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Compte</th><th>E-mail</th><th>Rôle actuel</th><th>Gestion</th></tr></thead><tbody id="admin-role-list"></tbody></table></div>';
       workspace.prepend(rolesSection);
     }
-    try { await loadData(); } catch (loadError) { message(loadError.message || "Impossible de lire les données administrateur.", true); }
+    try { await loadData(); await openBookingFromLink(); } catch (loadError) { message(loadError.message || "Impossible de lire les données administrateur.", true); }
   }
   if (!client) { authPanel.hidden = false; message(window.ovrSupabaseSetupError, true); return; }
   client.auth.getSession().then(({ data, error }) => error ? message(error.message, true) : renderSession(data.session));
