@@ -302,7 +302,7 @@ ovr-route-simulator { display: block; margin-bottom: 54px; }
 .address-field { position: relative; z-index: 1; display: grid; gap: 7px; }
 .address-field:focus-within { z-index: 4; }
 .route-form label { display: grid; gap: 7px; color: var(--soft-white); font-size: 13px; font-weight: 700; }
-.route-form input { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; color: var(--white); background: rgba(14,6,36,.55); font: 500 15px var(--font-body); transition: border-color .2s ease,box-shadow .2s ease; }
+.route-form input { width: 100%; min-height: 48px; padding: 0 48px 0 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; color: var(--white); background: rgba(14,6,36,.55); font: 500 15px var(--font-body); transition: border-color .2s ease,box-shadow .2s ease; }
 .route-form input::placeholder { color: rgba(255,255,255,.45); }
 .route-form input:focus { border-color: var(--cyan); outline: 0; box-shadow: 0 0 0 3px rgba(53,231,242,.1); }
 .address-hint { min-height: 14px; margin-top: -2px; color: var(--muted-white); font-size: 11px; line-height: 1.4; }
@@ -337,7 +337,8 @@ ovr-route-simulator { display: block; margin-bottom: 54px; }
 .route-map-placeholder > span { color: var(--cyan); font-size: 38px; text-shadow: 0 0 20px rgba(53,231,242,.5); }
 .route-map-placeholder strong { font-family: var(--font-display); font-size: 15px; }
 .route-map-placeholder small { color: var(--muted-white); font-size: 12px; }
-.route-map:has(.maplibregl-canvas) + .route-map-placeholder { display: none; }
+.route-map.is-loaded + .route-map-placeholder { display: none; }
+.route-map-placeholder.is-error { display: flex; padding: 18px; background: rgba(23,9,54,.96); pointer-events: auto; }
 .route-attribution-note { position: absolute; z-index: 1; right: 12px; bottom: 8px; left: 12px; margin: 0; padding: 5px 8px; border-radius: 6px; color: rgba(255,255,255,.72); background: rgba(20,8,49,.78); font-size: 10px; text-align: center; pointer-events: none; }
 .route-map-marker { display: grid; width: 30px; height: 30px; place-items: center; border: 2px solid #fff; border-radius: 50% 50% 50% 4px; color: var(--violet-deep); background: var(--cyan); box-shadow: 0 4px 15px rgba(0,0,0,.42); font: 900 12px var(--font-display); transform: rotate(-45deg); }
 .route-map-marker > span { transform: rotate(45deg); }
@@ -553,3 +554,12 @@ ovr-route-simulator { display: block; margin-bottom: 54px; }
 .professional-theme .password-visibility-toggle:hover,.professional-theme .password-visibility-toggle:focus-visible{color:#e2bf63}
 .password-visibility-toggle:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 @media(max-width:700px){.home-mascot{min-height:370px;padding-top:52px}.home-mascot .mascot-figure{height:270px;max-width:74%}}
+
+
+.address-field:has(#route-origin) .route-geolocate { position:absolute; top:29px; right:8px; z-index:2; display:grid; width:34px; height:34px; place-items:center; padding:0; border:0; border-radius:8px; color:var(--cyan); background:transparent; cursor:pointer; }
+.route-geolocate svg,.myovr-geolocate svg,.route-map-recenter svg,.myovr-map-recenter svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.route-geolocate:hover,.myovr-geolocate:hover { color:#fff; background:rgba(53,231,242,.12); }
+.address-suggestion-location { border-bottom:1px solid rgba(53,231,242,.25)!important; color:var(--cyan)!important; }
+.route-map-recenter,.myovr-map-recenter { position:absolute; z-index:5; top:84px; right:10px; display:grid; width:30px; height:30px; place-items:center; padding:0; border:1px solid rgba(53,231,242,.25); border-radius:8px; color:#351078; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.2); cursor:pointer; }
+.route-current-position,.myovr-map-marker.current-position { display:block; width:18px; height:18px; border:3px solid #fff; border-radius:50%; background:#1685ff; box-shadow:0 0 0 7px rgba(22,133,255,.2),0 2px 10px rgba(0,0,0,.35); }
+@media(max-width:700px){.address-field:has(#route-origin) .route-geolocate{right:7px}.route-map-recenter{top:82px}}

@@ -1,6 +1,6 @@
 (() => {
   const MAPLIBRE_VERSION = "6.19.0";
-  const MAP_CENTER = [-3.087, 45.777];
+  const MAP_CENTER = [3.087, 45.777];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const PENDING_TRIP_KEY = "ovr-pending-trip";
 
@@ -34,7 +34,7 @@
             <h2 id="route-sim-title">Estimez votre trajet</h2>
             <p class="route-sim-intro">Indiquez votre départ et votre destination. Nous calculons un itinéraire routier réel pour votre propre voiture.</p>
             <form class="route-form" novalidate>
-              <div class="address-field"><label for="route-origin">Adresse de départ</label><input id="route-origin" name="origin" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-origin-suggestions" aria-expanded="false" placeholder="Saisissez une adresse de départ" required><div class="address-suggestions" id="route-origin-suggestions" role="listbox" aria-label="Suggestions pour l’adresse de départ" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
+              <div class="address-field"><label for="route-origin">Adresse de départ</label><input id="route-origin" name="origin" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-origin-suggestions" aria-expanded="false" placeholder="Saisissez une adresse de départ" required><button type="button" class="route-geolocate" data-geolocate aria-label="Utiliser ma position actuelle" title="Utiliser ma position actuelle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button><div class="address-suggestions" id="route-origin-suggestions" role="listbox" aria-label="Suggestions pour l’adresse de départ" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
               <div class="address-field"><label for="route-destination">Adresse d’arrivée</label><input id="route-destination" name="destination" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-destination-suggestions" aria-expanded="false" placeholder="Ex. 12 rue de la Paix, Riom" required><div class="address-suggestions" id="route-destination-suggestions" role="listbox" aria-label="Suggestions pour l’adresse d’arrivée" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
               <button class="button button-primary route-submit" type="submit">Calculer mon trajet <span aria-hidden="true">↗</span></button>
               <p class="route-status" role="status" aria-live="polite"></p>
@@ -54,6 +54,7 @@
       this.button = this.querySelector(".route-submit");
       this.mapNode = this.querySelector(".route-map");
       this.selectedAddresses = {};
+      this.currentLocation = null;
       this.suggestionState = {};
       this.result.addEventListener("click", (event) => {
         const bookingLink = event.target.closest("[data-route-booking]");
@@ -62,6 +63,7 @@
       });
       this.addressInputs = [...this.form.querySelectorAll("[data-address]")];
       this.addressInputs.forEach((input) => this.bindAddressSuggestions(input));
+      this.querySelector("[data-geolocate]")?.addEventListener("click", () => this.useCurrentLocation(this.suggestionState.origin));
       this.form.addEventListener("submit", (event) => this.calculate(event));
       this.mapObserver = new IntersectionObserver((entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -87,6 +89,7 @@
         const query = input.value.trim();
         if (query.length < 4) {
           state.hint.textContent = "Saisissez au moins 4 caractères, puis choisissez une suggestion.";
+          if (name === "origin") { this.renderSuggestions(state); this.showSuggestions(state); }
           return;
         }
         state.hint.textContent = "Recherche de suggestions…";
@@ -95,7 +98,7 @@
       });
       input.addEventListener("focus", () => {
         const state = this.suggestionState[name];
-        if (input.value.trim().length >= 4 && state.lastQuery === input.value.trim() && state.items.length) this.showSuggestions(state);
+        if (input.value.trim().length >= 4 && state.lastQuery === input.value.trim() && state.items.length) { this.renderSuggestions(state); this.showSuggestions(state); } else if (name === "origin") { this.renderSuggestions(state); this.showSuggestions(state); }
       });
       input.addEventListener("keydown", (event) => {
         const state = this.suggestionState[name];
@@ -115,6 +118,10 @@
         }
       });
       list.addEventListener("click", (event) => {
+        if (event.target.closest("[data-use-current-location]")) {
+          this.useCurrentLocation(state);
+          return;
+        }
         const option = event.target.closest("[role=option]");
         if (option) this.selectSuggestion(state, Number(option.dataset.index));
       });
@@ -161,6 +168,14 @@
 
     renderSuggestions(state) {
       state.list.replaceChildren();
+      if (state.input.name === "origin") {
+        const locate = document.createElement("button");
+        locate.type = "button";
+        locate.className = "address-suggestion address-suggestion-location";
+        locate.dataset.useCurrentLocation = "true";
+        locate.innerHTML = "<strong>◎ Utiliser ma position actuelle</strong><small>Autoriser la géolocalisation de cet appareil</small>";
+        state.list.append(locate);
+      }
       state.items.forEach((item, index) => {
         const option = document.createElement("button");
         option.type = "button";
@@ -180,7 +195,7 @@
     }
 
     showSuggestions(state) {
-      if (!state.items.length) return;
+      if (!state.items.length && state.input.name !== "origin") return;
       state.list.hidden = false;
       state.input.setAttribute("aria-expanded", "true");
     }
@@ -215,6 +230,81 @@
       this.closeSuggestions(state);
     }
 
+    async useCurrentLocation(state) {
+      if (!navigator.geolocation) {
+        state.hint.textContent = "La géolocalisation n’est pas disponible sur cet appareil. Vous pouvez saisir l’adresse manuellement.";
+        this.showStatus(state.hint.textContent, "info");
+        return;
+      }
+      state.hint.textContent = "Autorisez la localisation pour détecter votre adresse…";
+      this.showStatus("Demande d’autorisation de votre position…", "info");
+      navigator.geolocation.getCurrentPosition(async (position) => {
+        try {
+          const apiKey = window.OVR_MAP_CONFIG?.apiKey?.trim();
+          if (!apiKey) throw new Error("Le service d’adresse est temporairement indisponible. Saisissez votre départ manuellement.");
+          const { latitude, longitude } = position.coords;
+          const params = new URLSearchParams({ lat: String(latitude), lon: String(longitude), apiKey, lang: "fr", limit: "1", format: "json" });
+          const response = await fetch(`https://api.geoapify.com/v1/geocode/reverse?${params}`);
+          if (!response.ok) throw new Error("L’adresse détectée n’a pas pu être convertie. Saisissez votre départ manuellement.");
+          const result = (await response.json()).results?.[0];
+          if (!result?.formatted) throw new Error("Aucune adresse n’a été trouvée près de votre position. Saisissez-la manuellement.");
+          const label = result.formatted;
+          state.input.value = label;
+          this.selectedAddresses.origin = { label, coordinates: [longitude, latitude] };
+          this.currentLocation = [longitude, latitude];
+          state.hint.textContent = "Position détectée. Vérifiez ou corrigez l’adresse avant de calculer.";
+          this.closeSuggestions(state);
+          if (!this.map) await this.loadMap();
+          if (this.map) {
+            this.map.easeTo({ center: this.currentLocation, zoom: 15, duration: reducedMotion.matches ? 0 : 650 });
+            this.setCurrentPosition(this.currentLocation);
+          }
+          this.showStatus("Adresse de départ renseignée depuis votre position. Vous pouvez la corriger manuellement.", "success");
+        } catch (error) {
+          state.hint.textContent = error.message || "La position n’a pas pu être convertie en adresse. Vous pouvez saisir l’adresse manuellement.";
+          this.showStatus(state.hint.textContent, "error");
+        }
+      }, (error) => {
+        const message = error.code === 1 ? "Autorisation de localisation refusée. Vous pouvez saisir l’adresse manuellement." : error.code === 3 ? "La localisation a pris trop de temps. Vous pouvez saisir l’adresse manuellement." : "Position indisponible. Vérifiez les réglages de localisation ou saisissez l’adresse manuellement.";
+        state.hint.textContent = message;
+        this.showStatus(message, "info");
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    }
+
+    setCurrentPosition(coordinates) {
+      this.currentPositionMarker?.remove();
+      const node = document.createElement("span");
+      node.className = "route-current-position";
+      node.setAttribute("role", "img");
+      node.setAttribute("aria-label", "Votre position actuelle");
+      this.currentPositionMarker = new this.maplibre.Marker({ element: node, anchor: "center" }).setLngLat(coordinates).addTo(this.map);
+    }
+
+    recenterCurrentPosition() {
+      if (!this.currentLocation) return this.useCurrentLocation(this.suggestionState.origin);
+      this.map?.easeTo({ center: this.currentLocation, zoom: Math.max(this.map.getZoom(), 14), duration: reducedMotion.matches ? 0 : 500 });
+    }
+
+    showMapError(message) {
+      const placeholder = this.querySelector(".route-map-placeholder");
+      if (placeholder) {
+        placeholder.innerHTML = `<span aria-hidden="true">⌖</span><strong>Carte momentanément indisponible</strong><small>${message}</small>`;
+        placeholder.classList.add("is-error");
+      }
+      this.showStatus(message, "error");
+    }
+
+    addRecenterControl() {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.className = "route-map-recenter";
+      control.setAttribute("aria-label", "Recentrer la carte sur ma position actuelle");
+      control.title = "Recentrer sur ma position";
+      control.innerHTML = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"7\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3\"/></svg>";
+      control.addEventListener("click", () => this.recenterCurrentPosition());
+      this.mapNode.append(control);
+    }
+
     async loadMap() {
       const apiKey = window.OVR_MAP_CONFIG?.apiKey?.trim();
       if (!apiKey) {
@@ -232,12 +322,13 @@
           cooperativeGestures: true
         });
         this.map.addControl(new this.maplibre.NavigationControl({ showCompass: false }), "top-right");
-        this.map.on("load", () => { this.mapReady = true; });
+        this.addRecenterControl();
+        this.map.on("load", () => { this.mapReady = true; this.mapNode.classList.add("is-loaded"); if (this.currentLocation) this.setCurrentPosition(this.currentLocation); });
         this.map.on("error", (event) => {
           if (event.error?.status === 401 || event.error?.status === 403) this.showStatus("La clé cartographique est refusée. Vérifiez-la et autorisez le domaine du site dans Geoapify.", "error");
         });
       } catch (error) {
-        this.showStatus("La carte n’a pas pu être chargée. Vérifiez votre connexion puis réessayez.", "error");
+        this.showMapError("Le fond de carte n’a pas pu être initialisé. Vérifiez la connexion et le chargement de MapLibre.");
       }
     }
 

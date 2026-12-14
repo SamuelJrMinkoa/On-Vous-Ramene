@@ -23,21 +23,45 @@
     if (!document.querySelector('link[data-myovr-maplibre]')) { const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.css'; css.dataset.myovrMaplibre = 'true'; document.head.append(css); }
     const activeTheme=document.querySelector('.myovr-app')?.dataset.theme;
     const mapStyle=styleForTheme(activeTheme);
-    map = new maplibre.Map({ container: 'myovr-booking-map', style: `https://maps.geoapify.com/v1/styles/${mapStyle}/style.json?apiKey=${encodeURIComponent(key())}`, center: [-3.087,45.777], zoom: 10, cooperativeGestures: true });
+    map = new maplibre.Map({ container: 'myovr-booking-map', style: `https://maps.geoapify.com/v1/styles/${mapStyle}/style.json?apiKey=${encodeURIComponent(key())}`, center: [3.087,45.777], zoom: 10, cooperativeGestures: true });
     map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
+    const recenter=document.createElement('button');recenter.type='button';recenter.className='myovr-map-recenter';recenter.title='Recentrer sur ma position';recenter.setAttribute('aria-label','Recentrer la carte sur ma position actuelle');recenter.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>';recenter.addEventListener('click',()=>currentLocation?map.easeTo({center:currentLocation,zoom:Math.max(map.getZoom(),14),duration:450}):useCurrentLocation());document.getElementById('myovr-booking-map').append(recenter);
     map.on('load', () => { const saved=[...favorites];if(profile?.home_address&&!saved.some(f=>f.category==='home'))saved.push({label:'Mon domicile',address:profile.home_address,category:'home'});if(profile?.work_address&&!saved.some(f=>f.category==='work'))saved.push({label:'Mon travail',address:profile.work_address,category:'work'});saved.forEach((f) => { if (Number.isFinite(f.longitude) && Number.isFinite(f.latitude)) marker([f.longitude,f.latitude], f.label, f.category); else if(f.address)resolve(f.address).then(p=>marker(p.coordinates,f.label,f.category)).catch(()=>{}); }); });
     map.on('error', (event) => { if ([401,403].includes(event.error?.status)) note('Geoapify refuse la clé pour la carte. Vérifiez le domaine autorisé.', true); });
   }
+  let currentLocation = null, currentPositionMarker = null;
+  function useCurrentLocation() {
+    if(!key()){note('Le service de géolocalisation est indisponible. Vous pouvez saisir votre départ manuellement.',true);return;}
+    if(!navigator.geolocation){note('La géolocalisation n’est pas disponible. Saisissez votre départ manuellement.',true);return;}
+    note('Autorisez la localisation pour détecter votre adresse.');
+    navigator.geolocation.getCurrentPosition(async(position)=>{
+      try {
+        const {latitude,longitude}=position.coords;
+        const params=new URLSearchParams({lat:String(latitude),lon:String(longitude),apiKey:key(),lang:'fr',limit:'1',format:'json'});
+        const response=await fetch('https://api.geoapify.com/v1/geocode/reverse?'+params);
+        if(!response.ok)throw new Error('Geoapify ne peut pas convertir votre position en adresse.');
+        const result=(await response.json()).results?.[0];if(!result?.formatted)throw new Error('Aucune adresse trouvée près de votre position.');
+        inputs.origin.value=result.formatted;chosen.origin={label:result.formatted,coordinates:[longitude,latitude]};currentLocation=[longitude,latitude];setAddressToSave(result.formatted);
+        const box=form.querySelector('[data-suggestions="origin"]');box.hidden=true;form.querySelector('[data-booking-submit]').disabled=true;
+        if(!map)await loadMap();if(map){map.easeTo({center:currentLocation,zoom:15,duration:450});setCurrentPosition(currentLocation);}
+        note('Adresse détectée. Vérifiez-la ou corrigez-la avant de calculer.');
+      } catch(error){note(error.message||'La position n’a pas pu être convertie. Saisissez votre départ manuellement.',true);}
+    },(error)=>{const message=error.code===1?'Autorisation refusée. Vous pouvez saisir votre départ manuellement.':error.code===3?'La localisation a expiré. Vous pouvez saisir votre départ manuellement.':'Position indisponible. Vous pouvez saisir votre départ manuellement.';note(message,true);},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+  }
+  function setCurrentPosition(coordinates){currentPositionMarker?.remove();const node=document.createElement('span');node.className='myovr-map-marker current-position';node.setAttribute('aria-label','Votre position actuelle');currentPositionMarker=new maplibre.Marker({element:node,anchor:'center'}).setLngLat(coordinates).addTo(map);}
   async function resolve(text) {
     const url = new URL('https://api.geoapify.com/v1/geocode/search'); url.search = new URLSearchParams({ text, apiKey: key(), filter: 'countrycode:fr', lang: 'fr', limit: '1', format: 'json' });
     const response = await fetch(url); if (!response.ok) throw new Error('Cette adresse ne peut pas être localisée.');
     const data = await response.json(); const p = data.results?.[0]; if (!p) throw new Error('Adresse introuvable.');
     return { label: p.formatted, coordinates: [Number(p.lon),Number(p.lat)] };
   }
+  function addLocationOption(box){const b=document.createElement('button');b.type='button';b.className='myovr-suggestion-location';b.textContent='◎ Utiliser ma position actuelle';b.addEventListener('click',useCurrentLocation);box.append(b);}
+  document.querySelector('[data-myovr-geolocate]')?.addEventListener('click',useCurrentLocation);
   function bindAutocomplete(name) {
     const input = inputs[name], box = form.querySelector(`[data-suggestions="${name}"]`); let timer, controller;
-    input.addEventListener('input', () => { delete chosen[name]; form.querySelector('[data-booking-submit]').disabled=true; clearTimeout(timer); controller?.abort(); box.replaceChildren(); box.hidden = true; if (input.value.trim().length < 4) return;
-      timer = setTimeout(async () => { if (!key()) return; controller = new AbortController(); try { const params = new URLSearchParams({ text: input.value.trim(), apiKey: key(), filter: 'countrycode:fr', lang: 'fr', limit: '5' }); const res = await fetch(`https://api.geoapify.com/v1/geocode/autocomplete?${params}`, { signal: controller.signal }); if (!res.ok) throw new Error(); const data = await res.json(); box.replaceChildren(); (data.features || []).forEach((feature) => { const p = feature.properties; const b = document.createElement('button'); b.type='button'; b.role='option'; b.textContent=p.formatted; b.addEventListener('click',()=>{ input.value=p.formatted; chosen[name]={label:p.formatted,coordinates:[+p.lon,+p.lat]}; setAddressToSave(p.formatted); box.hidden=true; }); box.append(b); }); box.hidden = !box.childElementCount; } catch (e) { if (e.name !== 'AbortError') note('Les suggestions d’adresses sont momentanément indisponibles.', true); } }, 250);
+    if(name==='origin'){input.addEventListener('focus',()=>{if(!input.value.trim()||input.value.trim().length<4){box.replaceChildren();addLocationOption(box);box.hidden=false;}});}
+    input.addEventListener('input', () => { delete chosen[name]; form.querySelector('[data-booking-submit]').disabled=true; clearTimeout(timer); controller?.abort(); box.replaceChildren(); box.hidden = true; if (input.value.trim().length < 4) { if(name==='origin'){addLocationOption(box);box.hidden=false;} return; }
+      timer = setTimeout(async () => { if (!key()) return; controller = new AbortController(); try { const params = new URLSearchParams({ text: input.value.trim(), apiKey: key(), filter: 'countrycode:fr', lang: 'fr', limit: '5' }); const res = await fetch(`https://api.geoapify.com/v1/geocode/autocomplete?${params}`, { signal: controller.signal }); if (!res.ok) throw new Error(); const data = await res.json(); box.replaceChildren(); if(name==='origin')addLocationOption(box); (data.features || []).forEach((feature) => { const p = feature.properties; const b = document.createElement('button'); b.type='button'; b.role='option'; b.textContent=p.formatted; b.addEventListener('click',()=>{ input.value=p.formatted; chosen[name]={label:p.formatted,coordinates:[+p.lon,+p.lat]}; setAddressToSave(p.formatted); box.hidden=true; }); box.append(b); }); box.hidden = !box.childElementCount; } catch (e) { if (e.name !== 'AbortError') note('Les suggestions d’adresses sont momentanément indisponibles.', true); } }, 250);
     });
   }
   async function loadOwned() {
@@ -104,6 +128,7 @@
     }catch(err){note(err.message||'La demande n’a pas pu être enregistrée.',true);button.disabled=false;}
   });
   document.getElementById('myovr-save-address-form').addEventListener('submit',async(e)=>{e.preventDefault();const f=e.currentTarget;try{const selected=Object.values(chosen).find(x=>x.label===f.elements.address.value);const p=selected||await resolve(f.elements.address.value);const {error}=await client.from('customer_favorite_addresses').insert({user_id:user.id,label:f.elements.label.value.trim(),address:p.label,category:f.elements.category.value,longitude:p.coordinates[0],latitude:p.coordinates[1]});if(error)throw error;const {data}=await client.from('customer_favorite_addresses').select('id,label,address,category,latitude,longitude').eq('user_id',user.id).order('created_at',{ascending:false});favorites=data||[];renderFavoriteButtons();f.reset();note('Adresse favorite enregistrée.');}catch(err){note(err.message||'Adresse non enregistrée.',true);}});
+  const bookingPanel=document.querySelector('[data-myovr-panel="booking"]');if(bookingPanel){new MutationObserver(()=>{if(!bookingPanel.hidden&&map)requestAnimationFrame(()=>map.resize());}).observe(bookingPanel,{attributes:true,attributeFilter:['hidden']});}
   window.addEventListener('myovr:ready',async(e)=>{try{user=e.detail.user;profile=e.detail.profile;await loadOwned();}catch(err){note(err.message||'Le parcours de réservation est indisponible.',true);}});
   window.addEventListener('myovr:booking-created',()=>{const p=document.querySelector('[data-myovr-panel="bookings"]');if(p)window.MyOVRRefreshBookings?.();});
   window.addEventListener('myovr:theme-changed',(event)=>{if(!map)return;const style=`https://maps.geoapify.com/v1/styles/${styleForTheme(event.detail?.theme||document.querySelector('.myovr-app')?.dataset.theme)}/style.json?apiKey=${encodeURIComponent(key())}`;map.setStyle(style);map.once('styledata',()=>{if(points?.geometry)setRoute(points.origin,points.destination,points.geometry);});});
