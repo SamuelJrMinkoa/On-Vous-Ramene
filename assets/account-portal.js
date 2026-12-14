@@ -138,7 +138,18 @@
       }
       if (role === 'professional') { location.replace('espace-professionnel.html'); return; }
       if (role === 'admin') { location.replace('administration.html'); return; }
-      if (role !== 'customer') throw new Error('Le type de compte personnel n’a pas été finalisé. Reprenez la création du compte.');
+      if (role !== 'customer') {
+        // The original OVR trigger assigned `professional` by default to every
+        // Auth user. For a profile with no linked company, require explicit
+        // confirmation in My OVR, then the server RPC can safely repair that
+        // legacy role based on the user's own metadata and consent.
+        if (selectedType === 'customer' && role === 'professional') {
+          const { data: company, error: companyError } = await client.from('businesses').select('id').eq('owner_id', user.id).maybeSingle();
+          if (companyError) throw companyError;
+          if (!company) { location.replace('creation-compte.html?complete=customer'); return; }
+        }
+        throw new Error('Ce compte n’est pas encore finalisé pour My OVR. Votre compte existe : complétez son rattachement personnel ou contactez OVR.');
+      }
 
       const { data: profile, error } = await client.from('profiles').select('first_name,last_name,phone,account_status').eq('id', user.id).single();
       if (error) throw error;
@@ -146,11 +157,15 @@
       auth.hidden = true;
       signupSuccess.hidden = true;
       dashboard.hidden = false;
-      document.getElementById('account-welcome').textContent = 'Bienvenue' + (profile.first_name ? ' ' + profile.first_name : '');
+      const firstName = profile.first_name || user.user_metadata?.first_name || '';
+      document.getElementById('account-welcome').textContent = `Bonjour, ${firstName || 'client'} \u{1F44B}`;
+      const welcomeCopy = document.getElementById('account-welcome-copy');
+      if (welcomeCopy) welcomeCopy.textContent = 'Bienvenue dans votre espace My OVR. Votre voiturier personnel qui conduit votre véhicule à votre place !';
       showPendingRoute();
-      document.getElementById('customer-first-name').value = profile.first_name || '';
+      document.getElementById('customer-first-name').value = firstName;
       document.getElementById('customer-last-name').value = profile.last_name || '';
       document.getElementById('customer-phone').value = profile.phone || '';
+      document.getElementById('customer-email').value = user.email || '';
       say('Vous êtes connecté à votre espace personnel.');
     })();
     finishing = { userId: session.user.id, promise };
@@ -257,15 +272,27 @@
     if (error) say(error.message, true);
     else location.reload();
   });
-  document.querySelectorAll('[data-coming]').forEach((button) => button.addEventListener('click', () => say('Cette rubrique sera activée lorsque les données métier correspondantes seront connectées.')));
+  document.querySelectorAll('[data-customer-nav]').forEach((link) => link.addEventListener('click', (event) => {
+    const target = document.getElementById(`customer-${link.dataset.customerNav}`);
+    if (!target) return;
+    event.preventDefault();
+    document.querySelectorAll('.customer-dashboard-view').forEach((view) => { view.hidden = view !== target; });
+    document.querySelectorAll('[data-customer-nav]').forEach((item) => item.classList.toggle('is-active', item === link));
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   document.querySelector('[data-save-profile]').addEventListener('click', async () => {
     const { data: userData, error: userError } = await client.auth.getUser();
     if (userError || !userData.user) return say(userError?.message || 'Session expirée. Reconnectez-vous.', true);
-    const { error } = await client.from('profiles').update({
+    const updatedProfile = {
       first_name: document.getElementById('customer-first-name').value.trim(),
       last_name: document.getElementById('customer-last-name').value.trim(),
       phone: document.getElementById('customer-phone').value.trim(),
-    }).eq('id', userData.user.id);
-    say(error ? error.message : 'Profil enregistré.', !!error);
+    };
+    const { error } = await client.from('profiles').update(updatedProfile).eq('id', userData.user.id);
+    if (error) return say('Le profil n\u2019a pas pu \u00eatre enregistr\u00e9. R\u00e9essayez.', true);
+    const { error: metadataError } = await client.auth.updateUser({ data: updatedProfile });
+    if (metadataError) return say('Le profil a \u00e9t\u00e9 enregistr\u00e9, mais la personnalisation n\u2019a pas \u00e9t\u00e9 synchronis\u00e9e. R\u00e9essayez.', true);
+    document.getElementById('account-welcome').textContent = `Bonjour, ${updatedProfile.first_name || 'client'} \u{1F44B}`;
+    say('Votre profil a \u00e9t\u00e9 enregistr\u00e9.');
   });
 })();

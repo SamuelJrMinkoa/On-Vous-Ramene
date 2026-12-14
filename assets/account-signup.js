@@ -7,7 +7,8 @@
   const oauthPanel = document.getElementById('customer-oauth-panel');
   const oauthForm = document.getElementById('customer-oauth-completion');
   const resendConfirmation = document.getElementById('customer-resend-confirmation');
-  if (!form || !panel || !confirmation || !notice || !oauthPanel || !oauthForm) return;
+  // OAuth completion is optional; missing OAuth markup must not disable email signup.
+  if (!form || !panel || !confirmation || !notice) return;
 
   const say = (message, isError = false) => {
     notice.textContent = message;
@@ -18,6 +19,14 @@
     sessionStorage.removeItem('ovr-auth-type');
     sessionStorage.removeItem('ovr-auth-source');
     sessionStorage.removeItem('ovr-customer-oauth-details');
+  };
+  const friendlyError = (error) => {
+    const message = String(error?.message || '').toLowerCase();
+    if (message.includes('already registered') || message.includes('already been registered')) return 'Cette adresse ne peut pas être inscrite. Essayez de vous connecter ou demandez un lien de réinitialisation.';
+    if (message.includes('password') && (message.includes('weak') || message.includes('least'))) return 'Choisissez un mot de passe plus robuste (12 caractères minimum).';
+    if (message.includes('rate limit') || message.includes('too many')) return 'Trop de tentatives. Patientez quelques minutes avant de réessayer.';
+    if (message.includes('email') && message.includes('invalid')) return 'Saisissez une adresse e-mail valide.';
+    return 'L’opération n’a pas abouti. Vérifiez les informations saisies puis réessayez. Si le problème persiste, contactez OVR.';
   };
   if (!client) {
     say(window.ovrSupabaseSetupError || 'Supabase n\u2019est pas configur\u00e9.', true);
@@ -32,6 +41,8 @@
     say('Cr\u00e9ation de votre compte\u2026');
     let result;
     let error;
+    const submit = form.querySelector('[type="submit"]');
+    if (submit) submit.disabled = true;
     try {
       ({ data: result, error } = await client.auth.signUp({
         email: data.email.trim(),
@@ -45,9 +56,12 @@
         },
       }));
     } catch (_) {
+      if (submit) submit.disabled = false;
       return say('La création n’a pas pu être confirmée par le service. Réessayez dans quelques instants.', true);
     }
-    if (error) return say(error.message, true);
+    if (submit) submit.disabled = false;
+    if (error) return say(friendlyError(error), true);
+    if (!result?.user) return say('Supabase n’a pas confirmé la création du compte. Réessayez dans quelques instants.', true);
     sessionStorage.setItem('ovr-pending-confirmation-email', data.email.trim());
     if (result.session) {
       await client.auth.signOut();

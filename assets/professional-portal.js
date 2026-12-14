@@ -109,6 +109,33 @@
     if (event === "PASSWORD_RECOVERY") { passwordRecoveryMode = true; sessionStorage.setItem("ovr-password-recovery-space", "professional"); location.replace("reinitialiser-mot-de-passe.html"); }
     else if (event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0);
   });
+  document.getElementById("professional-google-login")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    sessionStorage.setItem("ovr-auth-type", "professional");
+    sessionStorage.setItem("ovr-oauth-flow", "professional");
+    sessionStorage.setItem("ovr-oauth-consent", "yes");
+    message("Redirection sécurisée vers Google…", false);
+    try {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: new URL("/espace-professionnel.html", location.origin).href },
+      });
+      if (error) {
+        sessionStorage.removeItem("ovr-auth-type");
+        sessionStorage.removeItem("ovr-oauth-flow");
+        sessionStorage.removeItem("ovr-oauth-consent");
+        message("La connexion Google n’a pas pu démarrer. Réessayez ou contactez OVR si le problème persiste.", true);
+        button.disabled = false;
+      }
+    } catch (_) {
+      sessionStorage.removeItem("ovr-auth-type");
+      sessionStorage.removeItem("ovr-oauth-flow");
+      sessionStorage.removeItem("ovr-oauth-consent");
+      message("La connexion Google n’a pas pu démarrer. Vérifiez votre connexion Internet et réessayez.", true);
+      button.disabled = false;
+    }
+  });
   document.getElementById("login-form").addEventListener("submit", async (event) => {
     event.preventDefault(); const form = event.currentTarget; const data = formObject(form); if (signupInvite) signupInvite.hidden = true; message("Connexion…", false);
     sessionStorage.setItem("ovr-auth-type", "professional");

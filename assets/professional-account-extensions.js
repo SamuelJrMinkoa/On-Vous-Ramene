@@ -2,6 +2,8 @@
   const client = window.ovrSupabase;
   const form = document.getElementById("signup-form");
   const notice = document.getElementById("portal-notice");
+  const confirmation = document.getElementById("signup-confirmation");
+  const resendConfirmation = document.getElementById("professional-resend-confirmation");
   if (!form || !notice) return;
 
   const say = (text, bad = false) => {
@@ -61,7 +63,8 @@
   signupGate.className = "account-switch";
   signupGate.innerHTML = 'Le choix du type de compte se fait avant l’inscription. <a href="choix-compte.html">Choisir mon espace</a>';
   form.before(signupGate);
-  const signupSelected = location.hash === "#inscription" && sessionStorage.getItem("ovr-signup-type") === "professional";
+  const signupSelected = document.body.dataset.professionalSignup === "true"
+    || (location.hash === "#inscription" && sessionStorage.getItem("ovr-signup-type") === "professional");
   form.hidden = !signupSelected;
   signupGate.hidden = signupSelected;
   if (!signupSelected) {
@@ -69,7 +72,7 @@
     link.className = "portal-text-button";
     link.href = "choix-compte.html";
     link.textContent = "Créer un compte";
-    document.getElementById("login-form").append(link);
+    document.getElementById("login-form")?.append(link);
   }
 
   const oauthConsent = document.createElement("label");
@@ -139,7 +142,7 @@
       try {
         say("Finalisation du compte professionnel…");
         await completeCompany({ first_name: data.first_name, last_name: data.last_name, phone: data.phone, business_name: data.business_name, siret, address: data.address });
-        location.reload();
+        location.replace("espace-professionnel.html");
       } catch (error) { say(error.message, true); }
       return;
     }
@@ -149,20 +152,68 @@
       emailRedirectTo: new URL("espace-professionnel.html", location.href).href,
       data: { account_type: "professional", first_name: data.first_name, last_name: data.last_name, phone: data.phone, business_name: data.business_name, siret, address: data.address, terms_accepted: true, privacy_accepted: true },
     };
-    const { data: result, error } = await client.auth.signUp({ email: data.email, password: data.password, options });
-    if (error) return say(error.message, true);
-    sessionStorage.removeItem("ovr-signup-type");
-    if (!result.session) return say("Compte créé. Confirmez votre adresse depuis l’e-mail reçu. Votre inscription est transmise à OVR.");
-    say("Compte créé. Votre espace professionnel se prépare…");
+    const submit = form.querySelector('[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      const { data: result, error } = await client.auth.signUp({ email: data.email.trim(), password: data.password, options });
+      if (error) return say(frenchAuthError(error), true);
+      if (!result?.user) return say("Supabase n’a pas confirmé la création du compte. Réessayez.", true);
+      sessionStorage.setItem("ovr-pending-professional-email", data.email.trim());
+      sessionStorage.removeItem("ovr-signup-type");
+      if (!result.session) {
+        form.hidden = true;
+        document.querySelector(".social-login")?.setAttribute("hidden", "");
+        document.querySelector(".account-divider")?.setAttribute("hidden", "");
+        if (confirmation) confirmation.hidden = false;
+        if (resendConfirmation) resendConfirmation.hidden = false;
+        say("Votre compte a été créé. Vérifiez votre boîte e-mail pour confirmer l’adresse et activer l’accès professionnel.");
+        return;
+      }
+      say("Compte créé. Ouverture de votre espace professionnel…");
+      location.replace("espace-professionnel.html");
+    } catch (_) {
+      say("La création n’a pas abouti. Vérifiez votre connexion Internet puis réessayez.", true);
+    } finally { if (submit) submit.disabled = false; }
   }, true);
+
+  function frenchAuthError(error) {
+    const detail = String(error?.message || "").toLowerCase();
+    if (detail.includes("already registered") || detail.includes("already been registered")) return "Cette adresse ne peut pas être inscrite. Essayez de vous connecter ou de réinitialiser votre mot de passe.";
+    if (detail.includes("password") && (detail.includes("weak") || detail.includes("least"))) return "Choisissez un mot de passe plus robuste (12 caractères minimum).";
+    if (detail.includes("rate limit") || detail.includes("too many")) return "Trop de tentatives. Patientez quelques minutes avant de réessayer.";
+    return "La création du compte a échoué. Vérifiez les informations saisies puis réessayez. Si le problème persiste, contactez OVR.";
+  }
+
+  resendConfirmation?.addEventListener("click", async () => {
+    const email = sessionStorage.getItem("ovr-pending-professional-email");
+    if (!email) return say("Recommencez l’inscription ou contactez OVR pour demander un nouveau lien.", true);
+    resendConfirmation.disabled = true;
+    try {
+      const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: new URL("/espace-professionnel.html", location.origin).href } });
+      say(error ? "Le renvoi a échoué. Réessayez plus tard ou contactez OVR." : "Si l’inscription attend une confirmation, un nouvel e-mail va être envoyé.", !!error);
+    } catch (_) { say("Le renvoi a échoué. Vérifiez votre connexion puis réessayez.", true); }
+    finally { resendConfirmation.disabled = false; }
+  });
 
   const prepareOAuthCompany = async (session) => {
     if (!session?.user || sessionStorage.getItem("ovr-auth-type") !== "professional" || sessionStorage.getItem("ovr-oauth-consent") !== "yes") return;
-    const { data: role, error } = await client.from("user_roles").select("role").eq("user_id", session.user.id).maybeSingle();
-    if (error || role) return;
+    const { data: roleRow, error } = await client.from("user_roles").select("role").eq("user_id", session.user.id).maybeSingle();
+    if (error) return say("Nous n’avons pas pu vérifier le type de ce compte. Réessayez.", true);
+    if (roleRow?.role === "customer") { location.replace("espace-personnel.html"); return; }
+    if (roleRow?.role === "admin") { location.replace("administration.html"); return; }
+    if (roleRow?.role === "professional") {
+      const { data: existingBusiness, error: businessError } = await client.from("businesses").select("id").eq("owner_id", session.user.id).maybeSingle();
+      if (businessError) return say("Nous n’avons pas pu vérifier les informations de l’entreprise. Réessayez.", true);
+      if (existingBusiness) { location.replace("espace-professionnel.html"); return; }
+    }
     const email = form.elements.namedItem("email");
     email.value = session.user.email || "";
     email.readOnly = true;
+    const metadata = session.user.user_metadata || {};
+    for (const [name, value] of Object.entries({ first_name: metadata.first_name || metadata.given_name, last_name: metadata.last_name || metadata.family_name, business_name: metadata.business_name, address: metadata.address, phone: metadata.phone, siret: metadata.siret })) {
+      const field = form.elements.namedItem(name);
+      if (field && value) field.value = value;
+    }
     for (const name of ["password", "password_confirm"]) {
       const field = form.elements.namedItem(name);
       field.closest("label").hidden = true;

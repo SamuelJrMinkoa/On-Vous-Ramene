@@ -46,6 +46,19 @@
     </section>
     <p class="account-legal-links">Consultez les <a href="mentions-legales.html">informations légales</a> et les informations relatives aux <a href="mentions-legales.html#donnees-personnelles">données personnelles</a>.</p>
     <p class="account-back"><a href="espace-personnel.html">← Retour à la connexion</a></p>
+    <button class="button button-secondary" id="customer-resend-confirmation" type="button" hidden>Renvoyer le lien de confirmation</button>
+    <section class="account-panel" id="customer-oauth-panel" hidden>
+      <p class="eyebrow"><span></span> FINALISATION REQUISE</p>
+      <h2>Finaliser mon compte My OVR</h2>
+      <p class="account-intro">Compl&#233;tez vos informations et confirmez votre accord avec les documents OVR.</p>
+      <form class="portal-form account-form" id="customer-oauth-completion">
+        <div class="portal-two-fields"><label>Pr&#233;nom<input name="first_name" autocomplete="given-name" required></label><label>Nom<input name="last_name" autocomplete="family-name" required></label></div>
+        <label>T&#233;l&#233;phone<input name="phone" type="tel" autocomplete="tel"></label>
+        <label class="consent-row"><input name="terms_accepted" type="checkbox" required><span>J&#8217;accepte les <a href="mentions-legales.html" target="_blank" rel="noopener">CGU</a>.</span></label>
+        <label class="consent-row"><input name="privacy_accepted" type="checkbox" required><span>J&#8217;accepte la <a href="mentions-legales.html#donnees-personnelles" target="_blank" rel="noopener">politique de confidentialit&#233;</a>.</span></label>
+        <button class="button button-primary" type="submit">Finaliser mon compte</button>
+      </form>
+    </section>
   </main>
 </body>
 </html>
