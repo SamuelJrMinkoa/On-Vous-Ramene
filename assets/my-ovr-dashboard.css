@@ -2,6 +2,7 @@
 .portal-account-page.is-dashboard-active{position:fixed;inset:0;z-index:10000;width:100%;max-width:none;height:100dvh;margin:0;padding:0;overflow:hidden;background:#f5f6fa;color:#1d2030}
 .portal-account-page.is-dashboard-active>:not(#account-dashboard){display:none!important}
 .portal-account-page.is-dashboard-active>#account-dashboard{display:grid!important}
+.portal-account-page.is-dashboard-active>#account-dashboard[hidden]{display:none!important}
 .myovr-app{--app-bg:#f5f6fa;--surface:#fff;--surface-soft:#fafaff;--text:#202138;--muted:#6d7082;--line:#e7e8f0;--accent:#7028e8;--accent-strong:#351078;--cyan:#19bbcb;--tint:#f0eafa;--shadow:0 12px 32px rgba(27,20,52,.055);position:absolute;inset:0;display:grid;grid-template-columns:264px minmax(0,1fr);max-width:none;margin:0;padding:0;border:0;border-radius:0;background:var(--app-bg);color:var(--text);font:400 15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:none;text-align:left;overflow:hidden}
 .myovr-app[data-theme="white"]{--app-bg:#fff;--surface:#fff;--surface-soft:#fbfcff;--text:#202638;--muted:#747a89;--line:#edf0f4;--accent:#4c5ecb;--accent-strong:#3649ad;--cyan:#42b8d0;--tint:#f2f5ff;--shadow:0 8px 26px rgba(35,47,82,.045)}
 .myovr-app[data-theme="black"]{--app-bg:#12131a;--surface:#1b1c25;--surface-soft:#20212c;--text:#f4f4f8;--muted:#afb1bf;--line:#30313c;--accent:#ad8aff;--accent-strong:#cebaff;--cyan:#58dce6;--tint:#282333;--shadow:0 12px 32px rgba(0,0,0,.2)}

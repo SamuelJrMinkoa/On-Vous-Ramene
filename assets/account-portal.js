@@ -505,6 +505,7 @@
       location.replace('reinitialiser-mot-de-passe.html');
     } else if (event === 'SIGNED_OUT') {
       clearAuthFlowState();
+      root.classList.remove('is-dashboard-active');
       dashboard.hidden = true;
       setView('login');
       say('Vous êtes déconnecté. Connectez-vous pour accéder à My OVR.');
@@ -517,6 +518,7 @@
     if (!event.persisted) return;
     // A page restored from the browser back/forward cache must never display a
     // stale authenticated dashboard while the current Supabase session loads.
+    root.classList.remove('is-dashboard-active');
     dashboard.hidden = true;
     setView('login');
     client.auth.getSession().then(({ data, error }) => {
@@ -611,6 +613,7 @@
       if (sessionError) throw sessionError;
       if (data.session) throw new Error('La session est toujours active. Réessayez.');
       clearAuthFlowState();
+      root.classList.remove('is-dashboard-active');
       location.replace(new URL('espace-personnel.html', location.href).href);
     } catch (error) { say(error.message || 'La déconnexion a échoué.', true); button.disabled = false; }
   }));
