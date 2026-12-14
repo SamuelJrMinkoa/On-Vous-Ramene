@@ -1,5 +1,5 @@
 (() => {
-  const cta = [...document.querySelectorAll('.site-header .header-cta')].find((item) => item.href.includes('estimateur-course') || item.textContent.trim().startsWith('Estimer ma course'));
+  const cta = [...document.querySelectorAll('.site-header .header-cta')].find((item) => item.textContent.trim().startsWith('myOVR') || item.href.includes('espace-personnel.html'));
   const client = window.ovrSupabase;
   if (!cta || !client) return;
   const base = location.pathname.replace(/[^/]*$/, '');

@@ -592,3 +592,66 @@ ovr-route-simulator { display: block; margin-bottom: 54px; }
 .guide-article ul { padding-left:24px; }
 .zone-area>p { line-height:1.7; }
 @media (max-width:760px) { .faq-list,.local-area-groups,.local-content { grid-template-columns:1fr; } .faq-item { padding:16px; } .local-area-card ul { grid-template-columns:1fr; } .guide-article p,.guide-article li { font-size:16px; } }
+/* Requested homepage updates: branded Instagram float and full-width light map. */
+.instagram-orbit{display:none!important}
+.instagram-float{position:absolute;z-index:5;top:50%;left:clamp(12px,9%,58px);display:block;width:44px;height:44px;transform:translateY(-50%);animation:ovr-instagram-float 3.4s ease-in-out infinite;filter:drop-shadow(0 5px 10px rgba(0,0,0,.26));transition:filter .2s ease,scale .2s ease}
+.instagram-float svg{display:block;width:100%;height:100%}
+.instagram-float:hover,.instagram-float:focus-visible{filter:drop-shadow(0 7px 14px rgba(214,41,118,.35));scale:1.07}
+.instagram-float:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:8px}
+@keyframes ovr-instagram-float{0%,100%{translate:0 -4px}50%{translate:0 5px}}
+@media(max-width:700px){.instagram-float{top:52%;left:6%;width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.instagram-float{animation:none;translate:0 0}}
+
+/* The public estimator puts its map first, with controls floating above it. */
+ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 54px}
+.route-sim{display:block;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.route-sim-heading{margin:0 0 18px}
+.route-sim-heading .eyebrow{margin-bottom:8px}
+.route-sim-heading h2{margin:0 0 7px;font-size:clamp(30px,4vw,44px)}
+.route-sim-intro{max-width:680px;margin:0;color:var(--muted-white);font-size:15px;line-height:1.6}
+.route-map-wrap{position:relative;height:clamp(520px,58vw,680px);min-height:520px;overflow:hidden;border:1px solid rgba(112,40,232,.16);border-radius:24px;background:#e8eef3;box-shadow:0 22px 58px rgba(7,4,22,.24)}
+.route-map{position:absolute;inset:0;width:100%;height:100%;background:#e8eef3}
+.route-map-placeholder{color:#351078;background:linear-gradient(135deg,#edf2f7,#e1e9f1)}
+.route-map-placeholder>span{color:#7028e8;text-shadow:none}
+.route-map-placeholder small{color:#5d6270}
+.route-form-floating{position:absolute;z-index:6;top:18px;left:18px;width:min(410px,calc(100% - 36px));gap:12px;padding:17px;border:1px solid rgba(53,16,120,.12);border-radius:17px;background:rgba(255,255,255,.96);box-shadow:0 14px 36px rgba(16,23,40,.18);backdrop-filter:blur(14px)}
+.route-form-floating .address-field{gap:6px}
+.route-form-floating label{color:#28134d;font-size:12px}
+.route-form-floating input{min-height:47px;padding-right:48px;border-color:#d7dce5;border-radius:10px;color:#1c2330;background:#fff;font-size:14px}
+.route-form-floating input::placeholder{color:#737b89}
+.route-form-floating input:focus{border-color:#7028e8;box-shadow:0 0 0 3px rgba(112,40,232,.12)}
+.route-form-floating .address-hint{min-height:0;color:#697181}
+.route-form-floating .address-suggestions{top:calc(100% - 20px);border-color:#d6dbe5;background:#fff;box-shadow:0 14px 28px rgba(20,25,40,.2)}
+.route-form-floating .address-suggestion{color:#212736}
+.route-form-floating .address-suggestion small{color:#7028e8}
+.route-form-floating .address-suggestion:hover,.route-form-floating .address-suggestion.is-active{background:#f1ebff}
+.route-form-floating .route-geolocate{color:#7028e8}
+.route-form-floating .route-geolocate:hover{color:#351078;background:#f1ebff}
+.route-form-floating .route-status{min-height:0;color:#51596a;font-size:12px}
+.route-form-floating .route-status[data-type=error]{color:#a12754}
+.route-form-floating .route-status[data-type=success]{color:#351078}
+.route-form-floating .route-privacy-note{margin:0;color:#697181;font-size:10px}
+.route-map-logo{position:absolute;z-index:3;top:17px;right:68px;width:104px;height:49px;object-fit:contain;padding:5px 8px;border:1px solid rgba(53,16,120,.08);border-radius:11px;background:rgba(255,255,255,.9);box-shadow:0 5px 16px rgba(16,23,40,.12)}
+.route-result-floating{position:absolute;z-index:5;right:16px;bottom:40px;width:min(390px,calc(100% - 32px));margin:0;padding:16px 18px;border:1px solid rgba(112,40,232,.2);border-radius:17px;color:#1f2330;background:rgba(255,255,255,.97);box-shadow:0 16px 40px rgba(16,23,40,.2);backdrop-filter:blur(14px)}
+.route-result-floating .route-addresses{border-color:#e4e6ec}
+.route-result-floating .route-addresses p{color:#444b58}
+.route-result-floating .route-addresses p span{color:#7028e8}
+.route-result-floating .route-stats{gap:14px 18px;padding:12px 0}
+.route-result-floating .route-stat small{color:#697181}
+.route-result-floating .route-stat strong{color:#25114b;font-size:18px}
+.route-result-floating .route-stat:last-child strong{color:#7028e8;font-size:27px}
+.route-result-floating .route-eligibility{margin-bottom:10px;color:#24563f}
+.route-result-floating .route-eligibility.is-ineligible{color:#9e284a}
+.route-result-floating .route-booking{min-height:45px;color:#fff;background:linear-gradient(105deg,#7028e8,#35bde6);font-size:13px}
+.route-attribution-note{right:12px;bottom:8px;left:auto;width:max-content;max-width:calc(100% - 24px);color:#4d5665;background:rgba(255,255,255,.92);box-shadow:0 2px 9px rgba(0,0,0,.1)}
+.route-map-marker{border-color:#fff;color:#fff;background:#7028e8;box-shadow:0 4px 14px rgba(33,11,77,.38)}
+.route-map-marker-end{background:#35bde6}
+.route-car-marker{filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+.route-map .maplibregl-ctrl-group{border:1px solid rgba(30,40,55,.14);background:rgba(255,255,255,.96);box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.route-map .maplibregl-ctrl-group button{filter:none}
+.route-map .maplibregl-ctrl-attrib{color:#344054;background:rgba(255,255,255,.9)}
+.route-map.is-calculating:after{position:absolute;z-index:4;right:17px;bottom:60px;width:29px;height:29px;border:3px solid rgba(112,40,232,.18);border-top-color:#7028e8;border-radius:50%;content:"";animation:route-spinner .8s linear infinite;pointer-events:none}
+@keyframes route-spinner{to{transform:rotate(360deg)}}
+@media(max-width:700px){ovr-route-simulator.page-wrap{width:calc(100% - 28px);margin-bottom:36px}.route-map-wrap{height:690px;min-height:690px;border-radius:18px}.route-form-floating{top:12px;left:12px;width:calc(100% - 24px);padding:13px}.route-map-logo{top:295px;right:auto;left:14px;width:83px;height:42px}.route-result-floating{right:10px;bottom:39px;width:calc(100% - 20px);padding:13px}.route-result-floating .route-stats{gap:10px 14px}.route-result-floating .route-stat:last-child strong{font-size:23px}.route-attribution-note{right:8px;bottom:6px;font-size:9px}.route-map .maplibregl-ctrl-top-right{top:295px}}
+@media(max-width:390px){.route-map-wrap{height:730px;min-height:730px}.route-map-logo,.route-map .maplibregl-ctrl-top-right{top:305px}.route-result-floating .route-addresses p{grid-template-columns:52px minmax(0,1fr);font-size:11px}}
+@media(prefers-reduced-motion:reduce){.route-map.is-calculating:after{animation:none;border-top-color:rgba(112,40,232,.18)}}

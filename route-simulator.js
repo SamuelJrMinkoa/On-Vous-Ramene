@@ -29,22 +29,22 @@
       this.dataset.ready = "true";
       this.innerHTML = `
         <section class="route-sim" aria-labelledby="route-sim-title">
-          <div class="route-sim-copy">
+          <header class="route-sim-heading">
             <p class="eyebrow"><span></span> VOTRE RETOUR, EN UN COUP D’ŒIL</p>
             <h2 id="route-sim-title">Estimez votre trajet</h2>
             <p class="route-sim-intro">Indiquez votre départ et votre destination. Nous calculons un itinéraire routier réel pour votre propre voiture.</p>
-            <form class="route-form" novalidate>
-              <div class="address-field"><label for="route-origin">Adresse de départ</label><input id="route-origin" name="origin" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-origin-suggestions" aria-expanded="false" placeholder="Saisissez une adresse de départ" required><button type="button" class="route-geolocate" data-geolocate aria-label="Utiliser ma position actuelle" title="Utiliser ma position actuelle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button><div class="address-suggestions" id="route-origin-suggestions" role="listbox" aria-label="Suggestions pour l’adresse de départ" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
-              <div class="address-field"><label for="route-destination">Adresse d’arrivée</label><input id="route-destination" name="destination" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-destination-suggestions" aria-expanded="false" placeholder="Ex. 12 rue de la Paix, Riom" required><div class="address-suggestions" id="route-destination-suggestions" role="listbox" aria-label="Suggestions pour l’adresse d’arrivée" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
-              <button class="button button-primary route-submit" type="submit">Calculer mon trajet <span aria-hidden="true">↗</span></button>
-              <p class="route-status" role="status" aria-live="polite"></p>
-              <p class="route-privacy-note">Votre saisie est transmise à Geoapify pour proposer des adresses. Le trajet est calculé depuis les suggestions sélectionnées.</p>
-            </form>
-            <div class="route-result" hidden aria-live="polite"></div>
-          </div>
+          </header>
           <div class="route-map-wrap">
             <div class="route-map" role="region" aria-label="Carte de l’itinéraire calculé"></div>
-            <div class="route-map-placeholder"><span aria-hidden="true">⌖</span><strong>Votre itinéraire s’affichera ici</strong><small>Carte et estimation après saisie des adresses</small></div>
+            <div class="route-map-placeholder"><span aria-hidden="true">⌖</span><strong>Votre itinéraire s’affichera ici</strong><small>La carte se mettra à jour dès la sélection des adresses</small></div>
+            <img class="route-map-logo" src="assets/logo-ovr-transparent.png" alt="OVR – On Vous Ramène" width="150" height="70">
+            <form class="route-form route-form-floating" novalidate>
+              <div class="address-field"><label for="route-origin">Adresse de départ</label><input id="route-origin" name="origin" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-origin-suggestions" aria-expanded="false" placeholder="Saisissez une adresse de départ" required><button type="button" class="route-geolocate" data-geolocate aria-label="Utiliser ma position actuelle" title="Utiliser ma position actuelle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button><div class="address-suggestions" id="route-origin-suggestions" role="listbox" aria-label="Suggestions pour l’adresse de départ" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
+              <div class="address-field"><label for="route-destination">Adresse d’arrivée</label><input id="route-destination" name="destination" data-address autocomplete="street-address" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="route-destination-suggestions" aria-expanded="false" placeholder="Ex. 12 rue de la Paix, Riom" required><div class="address-suggestions" id="route-destination-suggestions" role="listbox" aria-label="Suggestions pour l’adresse d’arrivée" hidden></div><small class="address-hint" aria-live="polite">Saisissez au moins 4 caractères, puis choisissez une suggestion.</small></div>
+              <p class="route-status" role="status" aria-live="polite"></p>
+              <p class="route-privacy-note">Votre saisie est transmise à Geoapify pour proposer des adresses. L’itinéraire est calculé depuis les suggestions sélectionnées.</p>
+            </form>
+            <div class="route-result route-result-floating" hidden aria-live="polite"></div>
             <p class="route-attribution-note">Itinéraire routier estimatif · Le temps réel peut varier selon la circulation.</p>
           </div>
         </section>`;
@@ -54,6 +54,7 @@
       this.button = this.querySelector(".route-submit");
       this.mapNode = this.querySelector(".route-map");
       this.selectedAddresses = {};
+      this.calculationSequence = 0;
       this.currentLocation = null;
       this.suggestionState = {};
       this.result.addEventListener("click", (event) => {
@@ -83,7 +84,9 @@
       input.addEventListener("input", () => {
         const state = this.suggestionState[name];
         delete this.selectedAddresses[name];
+        this.calculationSequence++;
         this.result.hidden = true;
+        this.clearRoute();
         state.controller?.abort();
         this.closeSuggestions(state);
         const query = input.value.trim();
@@ -226,8 +229,9 @@
       const label = item.formatted || [item.address_line1, item.address_line2].filter(Boolean).join(", ");
       state.input.value = label;
       this.selectedAddresses[state.input.name] = { coordinates: [Number(item.lon), Number(item.lat)], label };
-      state.hint.textContent = "Adresse sélectionnée. Vous pouvez calculer votre trajet.";
+      state.hint.textContent = "Adresse sélectionnée.";
       this.closeSuggestions(state);
+      this.calculate();
     }
 
     async useCurrentLocation(state) {
@@ -260,6 +264,7 @@
             this.setCurrentPosition(this.currentLocation);
           }
           this.showStatus("Adresse de départ renseignée depuis votre position. Vous pouvez la corriger manuellement.", "success");
+          this.calculate();
         } catch (error) {
           state.hint.textContent = error.message || "La position n’a pas pu être convertie en adresse. Vous pouvez saisir l’adresse manuellement.";
           this.showStatus(state.hint.textContent, "error");
@@ -306,6 +311,13 @@
     }
 
     async loadMap() {
+      if (this.map) return;
+      if (this.mapLoading) return this.mapLoading;
+      this.mapLoading = this.initializeMap();
+      return this.mapLoading;
+    }
+
+    async initializeMap() {
       const apiKey = window.OVR_MAP_CONFIG?.apiKey?.trim();
       if (!apiKey) {
         this.showStatus("Le calcul cartographique sera disponible après la configuration du service de carte.", "info");
@@ -315,7 +327,7 @@
         this.maplibre = await OvrRouteSimulator.loadMapLibre();
         this.map = new this.maplibre.Map({
           container: this.mapNode,
-          style: `https://maps.geoapify.com/v1/styles/dark-matter-dark-purple/style.json?apiKey=${encodeURIComponent(apiKey)}`,
+          style: `https://maps.geoapify.com/v1/styles/osm-carto/style.json?apiKey=${encodeURIComponent(apiKey)}`,
           center: MAP_CENTER,
           zoom: 10,
           attributionControl: true,
@@ -347,44 +359,44 @@
     }
 
     async calculate(event) {
-      event.preventDefault();
-      const data = new FormData(this.form);
-      const originText = String(data.get("origin")).trim();
-      const destinationText = String(data.get("destination")).trim();
-      if (!originText || !destinationText) {
-        this.showStatus("Renseignez une adresse de départ et une adresse d’arrivée.", "error");
-        return;
-      }
-      if (!this.selectedAddresses.origin || !this.selectedAddresses.destination) {
-        const field = this.selectedAddresses.origin ? this.suggestionState.destination : this.suggestionState.origin;
-        field.input.focus();
-        this.showStatus("Choisissez une suggestion pour chacune des deux adresses avant de calculer le trajet.", "error");
-        return;
-      }
+      event?.preventDefault();
+      const origin = this.selectedAddresses.origin;
+      const destination = this.selectedAddresses.destination;
+      if (!origin || !destination) return;
       const apiKey = window.OVR_MAP_CONFIG?.apiKey?.trim();
       if (!apiKey) {
         this.showStatus("Le simulateur n’est pas encore configuré. Réessayez ultérieurement ou réservez directement en ligne.", "error");
         return;
       }
-      this.button.disabled = true;
+      const sequence = ++this.calculationSequence;
       this.result.hidden = true;
-      this.showStatus("Recherche des adresses et calcul de l’itinéraire…", "info");
+      this.showStatus("Calcul de votre itinéraire…", "info");
+      this.mapNode.classList.add("is-calculating");
       try {
         if (!this.map) await this.loadMap();
         if (!this.map) throw new Error("Map not ready");
-        const [origin, destination] = [this.selectedAddresses.origin, this.selectedAddresses.destination];
         const route = await this.getRoute(origin, destination, apiKey);
+        if (sequence !== this.calculationSequence || !this.isConnected) return;
         this.displayRoute(origin, destination, route);
         this.renderResult(origin, destination, route);
-        this.showStatus("Itinéraire calculé à partir des données cartographiques.", "success");
+        this.showStatus("Itinéraire actualisé à partir des données cartographiques.", "success");
       } catch (error) {
+        if (sequence !== this.calculationSequence) return;
         const message = error instanceof TypeError
           ? "La recherche n’a pas abouti. Vérifiez votre connexion et réessayez."
           : error.message || "Impossible de calculer cet itinéraire. Vérifiez les adresses saisies.";
         this.showStatus(message, "error");
       } finally {
-        this.button.disabled = false;
+        if (sequence === this.calculationSequence) this.mapNode.classList.remove("is-calculating");
       }
+    }
+
+    clearRoute() {
+      const source = this.map?.getSource("ovr-route");
+      if (source) source.setData({ type: "FeatureCollection", features: [] });
+      this.startMarker?.remove(); this.endMarker?.remove(); this.carMarker?.remove();
+      this.startMarker = this.endMarker = this.carMarker = null;
+      if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
     }
 
     async getRoute(origin, destination, token) {
@@ -432,7 +444,7 @@
       markerText.textContent = text;
       node.append(markerText);
       node.setAttribute("aria-label", label);
-      this[`${id}Marker`] = new this.maplibre.Marker({ element: node, anchor: "center" }).setLngLat(coordinates).addTo(this.map);
+      this[`${id === "ovr-start" ? "start" : "end"}Marker`] = new this.maplibre.Marker({ element: node, anchor: "center" }).setLngLat(coordinates).addTo(this.map);
     }
 
     animateCar(coords) {
