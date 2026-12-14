@@ -6,6 +6,11 @@
   const mySpace = `${base}espace-personnel.html`;
   const profile = `${mySpace}#view=profile`;
   const originalCta = cta.cloneNode(true);
+  const clearAuthFlowState = () => {
+    for (const key of ['ovr-auth-type', 'ovr-auth-source', 'ovr-oauth-flow', 'ovr-oauth-consent', 'ovr-password-recovery-space', 'ovr-customer-oauth-details']) sessionStorage.removeItem(key);
+    const authStorageKey = client?.auth?.storageKey;
+    if (authStorageKey && authStorageKey.includes('auth-token')) localStorage.removeItem(authStorageKey);
+  };
   let currentWrap = null;
   let mountedUserId = null;
   const initials = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase() || 'OVR';
@@ -34,7 +39,21 @@
     addLink('Mon espace My OVR', mySpace);
     addLink('Mon profil', profile);
     const logout = document.createElement('button'); logout.type = 'button'; logout.textContent = 'Déconnexion';
-    logout.addEventListener('click', async () => { logout.disabled = true; const { error } = await client.auth.signOut({ scope: 'local' }); if (error) { logout.disabled = false; return; } location.reload(); });
+    logout.addEventListener('click', async () => {
+      logout.disabled = true;
+      try {
+        const { error } = await client.auth.signOut({ scope: 'local' });
+        if (error) throw error;
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (data.session) throw new Error('La session est toujours active.');
+        clearAuthFlowState();
+        location.reload();
+      } catch (_) {
+        logout.disabled = false;
+        logout.textContent = 'Échec : réessayez';
+      }
+    });
     menu.append(logout);
     const wrap = document.createElement('div'); wrap.className = 'ovr-account-wrap'; wrap.append(button, menu);
     (currentWrap?.isConnected ? currentWrap : cta).replaceWith(wrap);

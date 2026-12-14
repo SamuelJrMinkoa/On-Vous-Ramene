@@ -5,6 +5,11 @@
   const signupInvite = document.getElementById("professional-signup-invite");
   const workspace = document.getElementById("professional-workspace");
   if (!notice) return;
+  const clearAuthFlowState = () => {
+    for (const key of ["ovr-auth-type", "ovr-auth-source", "ovr-oauth-flow", "ovr-oauth-consent", "ovr-password-recovery-space", "ovr-customer-oauth-details"]) sessionStorage.removeItem(key);
+    const authStorageKey = client?.auth?.storageKey;
+    if (authStorageKey && authStorageKey.includes("auth-token")) localStorage.removeItem(authStorageKey);
+  };
   let currentUser = null;
   let currentBusiness = null;
   let businessChannel = null;
@@ -107,7 +112,24 @@
   client.auth.getSession().then(({ data, error }) => error ? message(error.message, true) : renderSession(data.session));
   client.auth.onAuthStateChange((event, session) => {
     if (event === "PASSWORD_RECOVERY") { passwordRecoveryMode = true; sessionStorage.setItem("ovr-password-recovery-space", "professional"); location.replace("reinitialiser-mot-de-passe.html"); }
+    else if (event === "SIGNED_OUT") { clearAuthFlowState(); workspace.hidden = true; authPanel.hidden = false; currentUser = null; currentBusiness = null; }
     else if (event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0);
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    workspace.hidden = true;
+    authPanel.hidden = false;
+    client.auth.getSession().then(({ data, error }) => {
+      if (error || !data.session) {
+        clearAuthFlowState();
+        location.replace(new URL("espace-professionnel.html", location.href).href);
+        return;
+      }
+      renderSession(data.session);
+    }).catch(() => {
+      clearAuthFlowState();
+      location.replace(new URL("espace-professionnel.html", location.href).href);
+    });
   });
   document.getElementById("professional-google-login")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
@@ -185,5 +207,20 @@
     if (error) return message(error.message, true);
     event.currentTarget.reset(); message(data.request_type === "prebooking" ? "Votre pré-réservation a été transmise à OVR pour étude. Elle n’est pas une réservation confirmée." : "Votre demande événementielle a été transmise à OVR.", false); await loadDashboard();
   });
-  document.getElementById("sign-out").addEventListener("click", async () => { const { error } = await client.auth.signOut(); if (error) message(error.message, true); });
+  document.getElementById("sign-out").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      const { data, error: sessionError } = await client.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (data.session) throw new Error("La session est toujours active. Réessayez.");
+      clearAuthFlowState();
+      location.replace(new URL("espace-professionnel.html", location.href).href);
+    } catch (error) {
+      message(error.message || "La déconnexion a échoué.", true);
+      button.disabled = false;
+    }
+  });
 })();

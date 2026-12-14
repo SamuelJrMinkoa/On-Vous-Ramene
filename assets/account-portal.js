@@ -6,6 +6,14 @@
   const dashboard = document.getElementById('account-dashboard');
   if (!root || !notice || !auth) return;
 
+  const clearAuthFlowState = () => {
+    for (const key of ['ovr-auth-type', 'ovr-auth-source', 'ovr-oauth-flow', 'ovr-oauth-consent', 'ovr-customer-oauth-details', 'ovr-password-recovery-space']) {
+      sessionStorage.removeItem(key);
+    }
+    const authStorageKey = client?.auth?.storageKey;
+    if (authStorageKey && authStorageKey.includes('auth-token')) localStorage.removeItem(authStorageKey);
+  };
+
   const loginView = document.getElementById('account-login-view');
   const loginForm = document.getElementById('account-login');
   const signupSuccess = document.getElementById('account-signup-success');
@@ -495,9 +503,33 @@
     if (event === 'PASSWORD_RECOVERY') {
       sessionStorage.setItem('ovr-password-recovery-space', 'customer');
       location.replace('reinitialiser-mot-de-passe.html');
+    } else if (event === 'SIGNED_OUT') {
+      clearAuthFlowState();
+      dashboard.hidden = true;
+      setView('login');
+      say('Vous êtes déconnecté. Connectez-vous pour accéder à My OVR.');
     } else if (event !== 'INITIAL_SESSION' && session) {
       setTimeout(() => finish(session), 0);
     }
+  });
+
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    // A page restored from the browser back/forward cache must never display a
+    // stale authenticated dashboard while the current Supabase session loads.
+    dashboard.hidden = true;
+    setView('login');
+    client.auth.getSession().then(({ data, error }) => {
+      if (error || !data.session) {
+        clearAuthFlowState();
+        location.replace(new URL('espace-personnel.html', location.href).href);
+        return;
+      }
+      finish(data.session);
+    }).catch(() => {
+      clearAuthFlowState();
+      location.replace(new URL('espace-personnel.html', location.href).href);
+    });
   });
 
   loginForm.addEventListener('submit', async (event) => {
@@ -575,13 +607,17 @@
     try {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
-      location.replace('espace-personnel.html');
+      const { data, error: sessionError } = await client.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (data.session) throw new Error('La session est toujours active. Réessayez.');
+      clearAuthFlowState();
+      location.replace(new URL('espace-personnel.html', location.href).href);
     } catch (error) { say(error.message || 'La déconnexion a échoué.', true); button.disabled = false; }
   }));
 
   get('[data-signout-everywhere]')?.addEventListener('click', async (event) => {
     const button = event.currentTarget; button.disabled = true;
-    try { const { error } = await client.auth.signOut({ scope: 'global' }); if (error) throw error; location.replace('espace-personnel.html'); }
+    try { const { error } = await client.auth.signOut({ scope: 'global' }); if (error) throw error; clearAuthFlowState(); location.replace(new URL('espace-personnel.html', location.href).href); }
     catch (error) { say(error.message || 'Impossible de révoquer les autres sessions.', true); button.disabled = false; }
   });
 

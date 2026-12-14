@@ -1,10 +1,26 @@
+/espace-personnel
+  Cache-Control: private, no-store, max-age=0, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+  X-Robots-Tag: noindex, nofollow
+/espace-personnel.html
+  Cache-Control: private, no-store, max-age=0, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+  X-Robots-Tag: noindex, nofollow
 /administration
   X-Robots-Tag: noindex, nofollow
 /administration.html
   X-Robots-Tag: noindex, nofollow
 /espace-professionnel
+  Cache-Control: private, no-store, max-age=0, must-revalidate
+  Pragma: no-cache
+  Expires: 0
   X-Robots-Tag: noindex, nofollow
 /espace-professionnel.html
+  Cache-Control: private, no-store, max-age=0, must-revalidate
+  Pragma: no-cache
+  Expires: 0
   X-Robots-Tag: noindex, nofollow
 /candidature-envoyee
   X-Robots-Tag: noindex, follow
