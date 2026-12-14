@@ -135,6 +135,7 @@
     const toggle = get('[data-menu-toggle]');
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
     get('.myovr-main')?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.dispatchEvent(new CustomEvent('myovr:view-changed', { detail: { view: name } }));
   }
 
   function markAvatar(path) {
@@ -205,7 +206,7 @@
   }
 
   async function loadCustomerBookings() {
-    const all = [get('#myovr-bookings-list'), get('#myovr-history-list'), get('#myovr-next-booking'), get('#myovr-active-booking')].filter(Boolean);
+    const all = [get('#myovr-bookings-list'), get('#myovr-history-list'), get('#myovr-overview-history'), get('#myovr-next-booking'), get('#myovr-active-booking')].filter(Boolean);
     try {
       const { data, error } = await client.from('customer_bookings').select('id,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at').eq('user_id', activeUser.id).order('pickup_at', { ascending: false }).limit(50);
       if (error) throw error;
@@ -225,11 +226,12 @@
       };
       all.forEach((container) => container.replaceChildren());
       const empty = (container, text) => { if (!container) return; const p=document.createElement('p');p.className='myovr-empty-note';p.textContent=text;container.append(p); };
-      if (!rows.length) { empty(get('#myovr-bookings-list'),'Aucune demande de course enregistrée.'); empty(get('#myovr-history-list'),'Votre historique est vide.'); empty(get('#myovr-next-booking'),'Aucune réservation à venir.'); empty(get('#myovr-active-booking'),'Aucune course en cours sur votre compte.'); return; }
+      if (!rows.length) { empty(get('#myovr-bookings-list'),'Aucune demande de course enregistrée.'); empty(get('#myovr-history-list'),'Votre historique est vide.'); empty(get('#myovr-overview-history'),'Aucune course récente.'); empty(get('#myovr-next-booking'),'Aucune réservation à venir.'); empty(get('#myovr-active-booking'),'Aucune course en cours sur votre compte.'); return; }
       const upcoming = rows.filter((row) => new Date(row.pickup_at) >= new Date() && ['requested','needs_manual_quote','accepted'].includes(row.status)).sort((a,b) => new Date(a.pickup_at)-new Date(b.pickup_at));
       const active = rows.find((row) => row.status === 'accepted' && new Date(row.pickup_at) <= new Date() && new Date(row.pickup_at).getTime() + row.duration_seconds*1000 >= Date.now());
       if (upcoming[0]) get('#myovr-next-booking')?.append(makeCard(upcoming[0])); else empty(get('#myovr-next-booking'),'Aucune réservation à venir.');
       if (active) get('#myovr-active-booking')?.append(makeCard(active)); else empty(get('#myovr-active-booking'),'Aucune course en cours sur votre compte.');
+      rows.slice(0,4).forEach((row) => get('#myovr-overview-history')?.append(makeCard(row)));
       rows.slice(0,8).forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
       rows.slice(0,50).forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
     } catch (error) {
@@ -355,7 +357,7 @@
     const firstNameNode = get('[data-sidebar-first-name]');
     if (firstNameNode) firstNameNode.textContent = firstName || 'Mon compte';
     get('#account-welcome').textContent = `Bonjour, ${firstName || 'cher client'} !`;
-    get('#account-welcome-copy').textContent = 'Bienvenue dans votre espace My OVR. Votre voiturier personnel qui conduit votre véhicule à votre place.';
+    get('#account-welcome-copy').textContent = 'Où faut-il venir vous chercher ?';
     get('#customer-first-name').value = profile.first_name || '';
     get('#customer-last-name').value = profile.last_name || '';
     get('#customer-phone').value = profile.phone || '';

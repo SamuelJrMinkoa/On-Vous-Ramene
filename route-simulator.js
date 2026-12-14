@@ -377,8 +377,8 @@
         if (!this.map) throw new Error("Map not ready");
         const route = await this.getRoute(origin, destination, apiKey);
         if (sequence !== this.calculationSequence || !this.isConnected) return;
-        this.displayRoute(origin, destination, route);
         this.renderResult(origin, destination, route);
+        this.displayRoute(origin, destination, route);
         this.showStatus("Itinéraire actualisé à partir des données cartographiques.", "success");
       } catch (error) {
         if (sequence !== this.calculationSequence) return;
@@ -430,7 +430,25 @@
       const bounds = new this.maplibre.LngLatBounds(origin.coordinates, origin.coordinates);
       bounds.extend(destination.coordinates);
       route.geometry.coordinates.forEach((point) => bounds.extend(point));
-      this.map.fitBounds(bounds, { padding: 60, maxZoom: 14, duration: reducedMotion.matches ? 0 : 900 });
+      // Reserve the floating form and estimate panels so the route stays visible behind them.
+      const mobile = window.matchMedia("(max-width: 700px)").matches;
+      const mapRect = this.map.getContainer().getBoundingClientRect();
+      const formRect = this.querySelector(".route-form-floating").getBoundingClientRect();
+      const resultRect = this.result.getBoundingClientRect();
+      const padding = mobile
+        ? {
+            top: Math.ceil(Math.max(24, formRect.bottom - mapRect.top + 18)),
+            right: 18,
+            bottom: Math.ceil(Math.max(24, mapRect.bottom - resultRect.top + 18)),
+            left: 18,
+          }
+        : {
+            top: Math.ceil(Math.max(24, formRect.bottom - mapRect.top + 18)),
+            right: Math.ceil(Math.max(24, mapRect.right - resultRect.left + 18)),
+            bottom: Math.ceil(Math.max(24, mapRect.bottom - resultRect.top + 18)),
+            left: Math.ceil(Math.max(24, formRect.right - mapRect.left + 18)),
+          };
+      this.map.fitBounds(bounds, { padding, maxZoom: 14, duration: reducedMotion.matches ? 0 : 900 });
       this.setPoint("ovr-start", origin.coordinates, "D", "Départ");
       this.setPoint("ovr-end", destination.coordinates, "A", "Arrivée");
       this.animateCar(route.geometry.coordinates);
