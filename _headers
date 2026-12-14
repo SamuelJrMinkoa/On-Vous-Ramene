@@ -8,6 +8,14 @@
   Pragma: no-cache
   Expires: 0
   X-Robots-Tag: noindex, nofollow
+/assets/account-portal.js
+  Cache-Control: public, no-cache, max-age=0, must-revalidate
+/assets/my-ovr-dashboard.css
+  Cache-Control: public, no-cache, max-age=0, must-revalidate
+/assets/professional-portal.js
+  Cache-Control: public, no-cache, max-age=0, must-revalidate
+/assets/site-session.js
+  Cache-Control: public, no-cache, max-age=0, must-revalidate
 /administration
   X-Robots-Tag: noindex, nofollow
 /administration.html
