@@ -1,5 +1,8 @@
 [functions.notify-account-registration]
 verify_jwt = false
 
+[functions.process-customer-booking-email]
+verify_jwt = false
+
 [functions.delete-my-ovr-account]
 verify_jwt = true

@@ -5,12 +5,13 @@ const cors = (request: Request) => {
   const origin = request.headers.get('Origin') || '';
   return {
     'Access-Control-Allow-Origin': originAllowlist.has(origin) ? origin : 'https://onvousramene.com',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-ovr-booking-secret',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Vary': 'Origin',
   };
 };
 const json = (request: Request, body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors(request), 'Content-Type': 'application/json' } });
+const safeEqual = (a: string, b: string) => { let diff = a.length ^ b.length; const size = Math.max(a.length, b.length); for (let i = 0; i < size; i += 1) diff |= (a.charCodeAt(i % (a.length || 1)) || 0) ^ (b.charCodeAt(i % (b.length || 1)) || 0); return diff === 0; };
 const esc = (value: unknown) => String(value ?? 'Non renseigné').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const formatDate = (value: string) => new Date(value).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
 const amount = (cents: number | null) => cents == null ? 'Tarif à confirmer par OVR' : `${(cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €`;
@@ -53,30 +54,41 @@ Deno.serve(async (request) => {
   const resendKey = Deno.env.get('RESEND_API_KEY');
   const from = Deno.env.get('RESEND_FROM_EMAIL');
   if (!url || !publishable || !serviceRole || !resendKey || !from) return json(request, { error: 'Le service de notification des réservations n’est pas complètement configuré.' }, 503);
-  const authorization = request.headers.get('Authorization');
-  if (!authorization) return json(request, { error: 'Connexion requise.' }, 401);
-  const userClient = createClient(url, publishable, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
   const adminClient = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: authData, error: authError } = await userClient.auth.getUser();
-  if (authError || !authData.user) return json(request, { error: 'Votre session a expiré. Reconnectez-vous.' }, 401);
-  let bookingId = '';
-  let requestedOutboxId = '';
-  try { const body = await request.json(); bookingId = String(body.bookingId || ''); requestedOutboxId = String(body.outboxId || ''); }
-  catch { return json(request, { error: 'Requête invalide.' }, 400); }
-  if (!bookingId) return json(request, { error: 'Numéro de réservation manquant.' }, 400);
+  const webhookExpected = Deno.env.get('OVR_BOOKING_WEBHOOK_SECRET') || '';
+  const webhookProvided = request.headers.get('x-ovr-booking-secret') || '';
+  const systemWebhook = Boolean(webhookExpected && webhookProvided && safeEqual(webhookExpected, webhookProvided));
+  const authorization = request.headers.get('Authorization');
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return json(request, { error: 'Requete invalide.' }, 400); }
+  const bookingId = String(body.bookingId || '');
+  const requestedOutboxId = String(body.outboxId || '');
+  if (!bookingId) return json(request, { error: 'Numero de reservation manquant.' }, 400);
+  if (!systemWebhook && !authorization) return json(request, { error: 'Connexion requise.' }, 401);
+  if (systemWebhook && !requestedOutboxId) return json(request, { error: 'Outbox identifier required.' }, 400);
 
-  const [{ data: booking, error: bookingError }, { data: role }] = await Promise.all([
-    userClient.from('customer_bookings').select('*').eq('id', bookingId).maybeSingle(),
-    userClient.from('user_roles').select('role').eq('user_id', authData.user.id).maybeSingle(),
-  ]);
-  if (bookingError || !booking) return json(request, { error: 'Réservation introuvable ou accès refusé.' }, 404);
+  let userClient: ReturnType<typeof createClient> | null = null;
+  let authUserId = '';
+  let role: { role?: string } | null = null;
+  if (!systemWebhook) {
+    userClient = createClient(url, publishable, { global: { headers: { Authorization: authorization! } }, auth: { persistSession: false } });
+    const { data: authData, error: authError } = await userClient.auth.getUser();
+    if (authError || !authData.user) return json(request, { error: 'Session expiree. Reconnectez-vous.' }, 401);
+    authUserId = authData.user.id;
+    const { data: roleData } = await userClient.from('user_roles').select('role').eq('user_id', authUserId).maybeSingle();
+    role = roleData;
+  }
+  const bookingQuery = systemWebhook ? adminClient : userClient!;
+  const { data: booking, error: bookingError } = await bookingQuery.from('customer_bookings').select('*').eq('id', bookingId).maybeSingle();
+  if (bookingError || !booking) return json(request, { error: '\u0052\u00e9servation introuvable ou acc\u00e8s refus\u00e9.' }, 404);
   const { data: outboxRows, error: outboxError } = await adminClient.from('customer_booking_email_outbox').select('*').eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(10);
-  if (outboxError) return json(request, { error: 'La notification n’a pas pu être préparée.' }, 500);
+  if (outboxError) return json(request, { error: 'La notification n\u2019a pas pu \u00eatre pr\u00e9par\u00e9e.' }, 500);
   const outbox = requestedOutboxId ? outboxRows.find((row) => row.id === requestedOutboxId) : outboxRows.find((row) => row.event_type === 'booking_created');
   if (!outbox) return json(request, { error: 'Notification introuvable.' }, 404);
-  const isOwner = booking.user_id === authData.user.id;
+  const isOwner = Boolean(authUserId && booking.user_id === authUserId);
   const isAdmin = role?.role === 'admin';
-  if ((outbox.event_type === 'booking_created' && !isOwner && !isAdmin) || (outbox.event_type === 'status_changed' && !isAdmin)) return json(request, { error: 'Accès refusé.' }, 403);
+  if (systemWebhook && !['booking_created', 'status_changed'].includes(outbox.event_type)) return json(request, { error: 'System action not allowed.' }, 403);
+  if (!systemWebhook && ((outbox.event_type === 'booking_created' && !isOwner && !isAdmin) || (outbox.event_type === 'status_changed' && !isAdmin))) return json(request, { error: 'Acc\u00e8s refus\u00e9.' }, 403);
   if (outbox.delivery_status === 'sent') return json(request, { sent: true, duplicate: true });
 
   if (booking.vehicle_id && !booking.vehicle_snapshot?.registration) {
@@ -116,16 +128,31 @@ Deno.serve(async (request) => {
     text = `${booking.customer_first_name ? `Bonjour ${booking.customer_first_name},\n\n` : 'Bonjour,\n\n'}${status === 'accepted' ? 'Bonne nouvelle ! Votre demande de réservation OVR a été acceptée. Votre voiturier vous retrouvera à l’adresse et à l’heure convenues.' : status === 'refused' ? `Nous ne pouvons malheureusement pas donner suite à votre demande. Motif : ${historyEvent?.reason || booking.decline_reason}` : 'Notre équipe étudie actuellement votre demande.'}\n\nRéservation ${booking.reservation_number}\n${booking.origin_label} → ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\n\nConsulter ma réservation : ${baseUrl}/espace-personnel.html#view=bookings\n\nL’équipe OVR`;
   }
 
-  const delivery = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `ovr-booking-${outbox.id}` },
-    body: JSON.stringify({ from, to, subject, html, text }), signal: AbortSignal.timeout(15000),
-  });
-  const providerResult = await delivery.json().catch(() => ({}));
-  if (!delivery.ok) {
-    await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'failed', attempt_count: outbox.attempt_count + 1, last_error: `Resend ${delivery.status}` }).eq('id', outbox.id);
-    console.error('OVR reservation email failed', delivery.status);
-    return json(request, { error: 'La réservation est conservée, mais l’e-mail n’a pas été accepté par le fournisseur. OVR doit relancer la notification depuis l’administration.' }, 502);
+  let delivery: Response | null = null;
+  let attemptsMade = 0;
+  let networkFailure = false;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    attemptsMade = attempt;
+    try {
+      delivery = await fetch('https://api.resend.com/emails', {
+        method: 'POST', headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `ovr-booking-${outbox.id}` },
+        body: JSON.stringify({ from, to, subject, html, text }), signal: AbortSignal.timeout(15000),
+      });
+      networkFailure = false;
+      if (delivery.ok || ![408, 429, 500, 502, 503, 504].includes(delivery.status) || attempt === 3) break;
+    } catch {
+      networkFailure = true;
+      if (attempt === 3) break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, attempt * 600));
   }
-  await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'sent', resend_email_id: providerResult.id || null, attempt_count: outbox.attempt_count + 1, last_error: '', sent_at: new Date().toISOString() }).eq('id', outbox.id);
+  const providerResult = delivery?.ok ? await delivery.json().catch(() => ({})) : {};
+  if (!delivery?.ok) {
+    const status = delivery?.status || 0;
+    await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'failed', attempt_count: outbox.attempt_count + attemptsMade, last_error: networkFailure ? 'Resend network failure after retries' : `Resend ${status}` }).eq('id', outbox.id);
+    console.error('OVR reservation email failed after retries', status || 'network');
+    return json(request, { error: 'La r\u00e9servation est conserv\u00e9e, mais Resend n\u2019a pas confirm\u00e9 l\u2019envoi apr\u00e8s plusieurs tentatives.' }, 502);
+  }
+  await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'sent', resend_email_id: providerResult.id || null, attempt_count: outbox.attempt_count + attemptsMade, last_error: '', sent_at: new Date().toISOString() }).eq('id', outbox.id);
   return json(request, { sent: true, recipientType: outbox.event_type === 'booking_created' ? 'ovr' : 'customer' });
 });

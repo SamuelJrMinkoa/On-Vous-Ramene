@@ -113,3 +113,31 @@
 @keyframes myovr-success-pop{0%{opacity:0;transform:scale(.6) rotate(-18deg)}70%{transform:scale(1.12) rotate(4deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
 @media(max-width:720px){.myovr-map-welcome h1{font-size:20px}.myovr-map-welcome p:last-child{font-size:14px}.myovr-pending-booking.is-awaiting .myovr-pending-icon{width:56px;height:56px;flex-basis:56px;font-size:35px}.myovr-signout-actions{display:grid;grid-template-columns:1fr}.myovr-signout-actions button{width:100%}}
 @media(prefers-reduced-motion:reduce){.myovr-route-car,.myovr-pending-booking.is-awaiting .myovr-pending-icon{animation:none!important}}
+
+/* Requested My OVR route visibility, route estimate and processing feedback. */
+.myovr-map-stage.has-route .myovr-map-welcome,
+.myovr-map-stage.has-route .myovr-map-addresses,
+.myovr-map-stage.has-route .myovr-route-result{
+  background:rgba(255,255,255,.4)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  border-color:rgba(53,16,120,.24);
+  box-shadow:0 6px 20px rgba(21,24,39,.12);
+  color:#24113d;
+}
+.myovr-map-stage.has-route .myovr-map-welcome h1,
+.myovr-map-stage.has-route .myovr-map-addresses label,
+.myovr-map-stage.has-route .myovr-route-result .myovr-route-price{color:#24113d!important}
+.myovr-map-stage.has-route .myovr-map-welcome p:last-child,
+.myovr-map-stage.has-route .myovr-route-result>span:not(.myovr-route-price){color:#35264b!important}
+.myovr-map-stage.has-route .myovr-map-estimate-label{color:#351078;font-size:12px;font-weight:850;letter-spacing:.08em}
+.myovr-processing-notice{display:flex;align-items:flex-start;gap:14px;margin:18px 0;padding:16px 18px;border:1px solid #8cc9a5;border-radius:15px;background:#e8f8ee;color:#153b27}
+.myovr-processing-notice[hidden]{display:none!important}
+.myovr-processing-clock{display:grid;flex:0 0 42px;width:42px;height:42px;place-items:center;border-radius:50%;background:#c9efd8;color:#176b3a;font-size:30px;font-weight:700;line-height:1}
+.myovr-processing-notice>div{display:grid;gap:6px;line-height:1.45}
+.myovr-processing-notice strong{font-size:15px}
+.myovr-processing-notice span:last-child{font-size:13px}
+.myovr-booking-email-status{margin:0 0 12px;color:#176b3a;font-size:13px;font-weight:700}
+.myovr-booking-email-status:empty{display:none}
+.myovr-booking-email-status.is-error{color:#9e2635}
+@media(prefers-reduced-motion:reduce){.myovr-pending-dots i{animation:none}}

@@ -164,6 +164,7 @@
   }
   function clearRoute() {
     if (routeCarFrame) cancelAnimationFrame(routeCarFrame); routeCarFrame = 0; routeCarMarker?.remove(); routeCarMarker = null;
+    document.querySelector('.myovr-map-stage')?.classList.remove('has-route');
     if (!map || !map.getSource('myovr-route')) return;
     map.getSource('myovr-route').setData({ type: 'FeatureCollection', features: [] });
     startMarker?.remove(); endMarker?.remove(); startMarker = null; endMarker = null;
@@ -182,40 +183,48 @@
   }
   function drawRoute(route) {
     if (!map || !maplibre) return;
-    const data = { type: 'Feature', properties: {}, geometry: route.geometry };
+    const rawGeometry = route.geometry;
+    const paths = rawGeometry?.type === 'LineString' ? [rawGeometry.coordinates] : rawGeometry?.type === 'MultiLineString' ? rawGeometry.coordinates : [];
+    const coordinates = paths.flat(1).filter((point) => Array.isArray(point) && point.length >= 2 && Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1])) && Math.abs(Number(point[0])) <= 180 && Math.abs(Number(point[1])) <= 90).map((point) => [Number(point[0]), Number(point[1])]);
+    if (coordinates.length < 2) throw new Error('L’itinéraire Geoapify ne contient pas assez de points pour afficher le trajet.');
+    const geometry = { type: 'LineString', coordinates };
+    const data = { type: 'Feature', properties: {}, geometry };
     const apply = () => {
       const source = map.getSource('myovr-route');
-      if (source) source.setData(data);
-      else {
-        map.addSource('myovr-route', { type: 'geojson', data });
-        map.addLayer({ id: 'myovr-route-casing', type: 'line', source: 'myovr-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10, 'line-opacity': .95 } });
-        map.addLayer({ id: 'myovr-route-line', type: 'line', source: 'myovr-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#7028e8', 'line-width': 6, 'line-opacity': .94 } });
-      }
+      if (!source) map.addSource('myovr-route', { type: 'geojson', data });
+      else source.setData(data);
+      if (!map.getLayer('myovr-route-casing')) map.addLayer({ id: 'myovr-route-casing', type: 'line', source: 'myovr-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#351078', 'line-width': 10, 'line-opacity': .94 } });
+      if (!map.getLayer('myovr-route-line')) map.addLayer({ id: 'myovr-route-line', type: 'line', source: 'myovr-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#35e7f2', 'line-width': 5, 'line-opacity': .98 } });
       startMarker?.remove(); endMarker?.remove();
       startMarker = marker(route.origin.coordinates, 'Départ', 'start');
       endMarker = marker(route.destination.coordinates, 'Arrivée', 'end');
-      const bounds = new maplibre.LngLatBounds(route.origin.coordinates, route.origin.coordinates);
-      route.geometry.coordinates.forEach((coordinate) => bounds.extend(coordinate));
+      const bounds = new maplibre.LngLatBounds(coordinates[0], coordinates[0]);
+      coordinates.forEach((coordinate) => bounds.extend(coordinate));
       const mobile = window.matchMedia('(max-width: 720px)').matches;
       const mapRect = map.getContainer().getBoundingClientRect();
-      const welcomeRect = document.querySelector('.myovr-map-welcome').getBoundingClientRect();
-      const addressesRect = document.querySelector('.myovr-map-addresses').getBoundingClientRect();
-      const resultRect = document.querySelector('#myovr-route-result').getBoundingClientRect();
-      const padding = mobile
-        ? {
-            top: Math.ceil(Math.max(welcomeRect.bottom, addressesRect.bottom) - mapRect.top + 16),
-            right: 16,
-            bottom: Math.ceil(mapRect.bottom - resultRect.top + 18),
-            left: 16,
-          }
-        : {
-            top: Math.ceil(Math.max(welcomeRect.bottom, addressesRect.bottom) - mapRect.top + 16),
-            right: Math.ceil(mapRect.right - addressesRect.left + 16),
-            bottom: Math.ceil(mapRect.bottom - resultRect.top + 18),
-            left: Math.ceil(Math.max(welcomeRect.right, resultRect.right) - mapRect.left + 16),
-          };
-      map.fitBounds(bounds, { padding, maxZoom: 14, duration: 500 });
-      animateRouteCar(route.geometry.coordinates);
+      document.querySelector('.myovr-map-stage')?.classList.add('has-route');
+      const welcomeRect = document.querySelector('.myovr-map-welcome')?.getBoundingClientRect();
+      const addressesRect = document.querySelector('.myovr-map-addresses')?.getBoundingClientRect();
+      const resultRect = document.querySelector('#myovr-route-result')?.getBoundingClientRect();
+      const width = mapRect.width, height = mapRect.height;
+      const clamp = (value, max) => Math.max(12, Math.min(Math.ceil(value), Math.floor(max)));
+      const horizontalLimit = Math.max(16, width * (mobile ? .18 : .28));
+      const verticalLimit = Math.max(16, height * (mobile ? .34 : .38));
+      const padding = {
+        top: clamp(welcomeRect && addressesRect ? Math.max(welcomeRect.bottom, addressesRect.bottom) - mapRect.top + 16 : height * .16, verticalLimit),
+        right: mobile ? 16 : clamp(addressesRect ? mapRect.right - addressesRect.left + 16 : width * .16, horizontalLimit),
+        bottom: clamp(resultRect ? mapRect.bottom - resultRect.top + 18 : height * .2, height * (mobile ? .24 : .28)),
+        left: mobile ? 16 : clamp(Math.max(welcomeRect?.right || 0, resultRect?.right || 0) - mapRect.left + 16, horizontalLimit),
+      };
+      // Avoid MapLibre rejecting over-constrained padding on narrow screens.
+      if (padding.top + padding.bottom > height * .7) padding.top = Math.max(16, Math.floor(height * .7 - padding.bottom));
+      if (padding.left + padding.right > width * .7) { padding.left = Math.floor(width * .32); padding.right = Math.floor(width * .32); }
+      animateRouteCar(coordinates);
+      try { map.fitBounds(bounds, { padding, maxZoom: 14, duration: 650 }); }
+      catch (error) {
+        console.warn('OVR route framing fallback', error?.name || 'map_error');
+        map.fitBounds(bounds, { padding: Math.max(28, Math.min(64, Math.floor(Math.min(width, height) * .08))), maxZoom: 13, duration: 0 });
+      }
     };
     if (map.isStyleLoaded()) apply(); else map.once('load', apply);
   }
@@ -228,8 +237,9 @@
       if (!response.ok) throw new Error('Le calcul d’itinéraire Geoapify a échoué.');
       const feature = (await response.json()).features?.[0], properties = feature?.properties;
       if (!feature || !Number.isFinite(properties?.time) || !Number.isFinite(properties?.distance)) throw new Error('Aucun itinéraire routier trouvé.');
-      const coordinates = feature.geometry.type === 'LineString' ? feature.geometry.coordinates : feature.geometry.coordinates.flat();
-      if (!coordinates.length) throw new Error('L’itinéraire est vide.');
+      const routePaths = feature.geometry?.type === 'LineString' ? [feature.geometry.coordinates] : feature.geometry?.type === 'MultiLineString' ? feature.geometry.coordinates : [];
+      const coordinates = routePaths.flat(1).filter((point) => Array.isArray(point) && point.length >= 2 && Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1])));
+      if (coordinates.length < 2) throw new Error('L’itinéraire est vide ou invalide.');
       const duration = Math.ceil(properties.time), distance = Math.round(properties.distance);
       if (duration >= 50 * 60) throw new Error('Cette course dépasse la zone actuellement couverte par OVR.');
       if (sequence !== routeSequence) return;
@@ -397,6 +407,8 @@
     pendingPanel.dataset.status = status;
     pendingPanel.classList.toggle('is-awaiting', pendingStatus);
     const isInitialPending = ['pending_validation', 'requested'].includes(status);
+    const processingNotice = document.getElementById('myovr-processing-notice');
+    if (processingNotice) processingNotice.hidden = !pendingStatus;
     if (pendingHeading) pendingHeading.textContent = isInitialPending ? 'Votre demande a bien été envoyée !' : (pendingMessage[status] || 'Mise à jour de votre demande');
     if (pendingMessageNode) pendingMessageNode.innerHTML = isInitialPending ? 'Votre demande est actuellement en attente de validation par notre équipe.' + dots : escapeText(pendingMessage[status] || 'Votre demande a bien été reçue.') + dots;
     let deliveryInfo = pendingPanel.querySelector('.myovr-delivery-info');
@@ -509,13 +521,25 @@
       showPending(record);
       await window.MyOVRRefreshBookings?.();
       window.dispatchEvent(new CustomEvent('myovr:booking-created', { detail: { booking: record } }));
-      try {
-        const { error: mailError } = await client.functions.invoke('process-customer-booking-email', { body: { bookingId: record.id } });
-        if (mailError) throw mailError;
-        note('Votre demande a bien \u00e9t\u00e9 enregistr\u00e9e sous le num\u00e9ro ' + (record.reservation_number || record.id) + '.');
-      } catch (mailError) {
-        console.error('OVR booking notification dispatch failed', mailError?.name || 'request_error');
-        note('Votre demande est enregistr\u00e9e sous le num\u00e9ro ' + (record.reservation_number || record.id) + ', mais l\u2019e-mail \u00e0 l\u2019\u00e9quipe n\u2019a pas pu \u00eatre confirm\u00e9. Contactez OVR avant de renvoyer une demande.', true);
+      const emailStatus = document.getElementById('myovr-booking-email-status');
+      if (emailStatus) { emailStatus.classList.remove('is-error'); emailStatus.textContent = 'Transmission de la notification ? l??quipe OVR?'; }
+      let delivered = false;
+      for (let attempt = 0; attempt < 3 && !delivered; attempt += 1) {
+        if (attempt) await new Promise((resolve) => setTimeout(resolve, 750 * attempt));
+        try {
+          const { data: mailResult, error: mailError } = await client.functions.invoke('process-customer-booking-email', { body: { bookingId: record.id } });
+          if (mailError) throw mailError;
+          if (mailResult?.sent === true || mailResult?.duplicate === true) delivered = true;
+          else throw new Error(mailResult?.error || 'Le fournisseur n?a pas confirm? la notification.');
+        } catch (mailError) {
+          if (attempt === 2) console.error('OVR booking notification dispatch failed', mailError?.name || 'request_error');
+        }
+      }
+      if (emailStatus) {
+        emailStatus.textContent = delivered
+          ? 'La notification de votre demande a ?t? transmise ? l??quipe OVR.'
+          : 'Votre demande est bien enregistr?e, mais la notification ? l??quipe est en cours de nouvelle tentative. Votre num?ro de r?servation reste valide.';
+        emailStatus.classList.toggle('is-error', !delivered);
       }
     } catch (error) {
       const lower = String(error?.message || '').toLowerCase();
