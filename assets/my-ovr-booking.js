@@ -14,7 +14,7 @@
   const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
   const pendingTripKey = 'ovr-pending-trip';
   let user, profile, favorites = [], vehicles = [], map, maplibre, points = null;
-  let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null;
+  let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null, routeCarMarker = null, routeCarFrame = 0;
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
   let currentBooking = null, isSubmitting = false, confirmedQuoteCents = null;
 
@@ -163,9 +163,22 @@
     routeTimer = setTimeout(() => calculateRoute(routeSequence), 200);
   }
   function clearRoute() {
+    if (routeCarFrame) cancelAnimationFrame(routeCarFrame); routeCarFrame = 0; routeCarMarker?.remove(); routeCarMarker = null;
     if (!map || !map.getSource('myovr-route')) return;
     map.getSource('myovr-route').setData({ type: 'FeatureCollection', features: [] });
     startMarker?.remove(); endMarker?.remove(); startMarker = null; endMarker = null;
+  }
+  function animateRouteCar(coordinates) {
+    if (!coordinates || coordinates.length < 2 || !maplibre) return;
+    if (routeCarFrame) cancelAnimationFrame(routeCarFrame); routeCarMarker?.remove();
+    const element = document.createElement('span'); element.className = 'myovr-route-car'; element.setAttribute('aria-label', 'Voiture OVR sur l\u2019itin\u00e9raire'); element.innerHTML = '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M13 25 18 13q1-3 5-3h18q3 0 5 3l5 12 4 2v7H9v-7z" fill="#351078" stroke="#fff" stroke-width="2"/><path d="m21 14-4 9h30l-4-9q-.5-1-2-1H23q-1 0-2 1" fill="#b9eff7"/><circle cx="19" cy="33" r="5" fill="#201533" stroke="#fff" stroke-width="2"/><circle cx="45" cy="33" r="5" fill="#201533" stroke="#fff" stroke-width="2"/><text x="32" y="22" text-anchor="middle" font-size="7" font-weight="800" fill="#fff">OVR</text></svg>';
+    routeCarMarker = new maplibre.Marker({ element, anchor: 'center', rotationAlignment: 'map' }).setLngLat(coordinates[0]).addTo(map);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { routeCarMarker.setLngLat(coordinates[Math.floor(coordinates.length / 2)]); return; }
+    const lengths=[]; let total=0;
+    for(let i=1;i<coordinates.length;i++){const a=coordinates[i-1],b=coordinates[i],d=Math.hypot((b[0]-a[0])*Math.cos((a[1]+b[1])*Math.PI/360),b[1]-a[1]);lengths.push(d);total+=d;}
+    if(!total)return;const duration=18000,started=performance.now();
+    const step=(now)=>{if(!routeCarMarker||!map)return;let left=((now-started)%duration)/duration*total,index=0;while(index<lengths.length-1&&left>lengths[index])left-=lengths[index++];const a=coordinates[index],b=coordinates[index+1],f=lengths[index]?left/lengths[index]:0;const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,bearing=Math.atan2((b[0]-a[0])*Math.cos((a[1]+b[1])*Math.PI/360),b[1]-a[1])*180/Math.PI;routeCarMarker.setLngLat([lng,lat]).setRotation(bearing);routeCarFrame=requestAnimationFrame(step);};
+    routeCarFrame=requestAnimationFrame(step);
   }
   function drawRoute(route) {
     if (!map || !maplibre) return;
@@ -202,6 +215,7 @@
             left: Math.ceil(Math.max(welcomeRect.right, resultRect.right) - mapRect.left + 16),
           };
       map.fitBounds(bounds, { padding, maxZoom: 14, duration: 500 });
+      animateRouteCar(route.geometry.coordinates);
     };
     if (map.isStyleLoaded()) apply(); else map.once('load', apply);
   }
@@ -376,9 +390,19 @@
     const pendingStatus = ['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(status);
     const pendingMessage = { pending_validation: 'Votre demande est en attente de validation', under_review: 'Notre équipe étudie actuellement votre demande', accepted: 'Bonne nouvelle ! Votre réservation est confirmée.', refused: 'Nous ne pouvons malheureusement pas donner suite à votre demande.', in_progress: 'Votre course est en cours.', cancelled: 'Votre demande a été annulée.', completed: 'Merci d’avoir voyagé avec OVR !', requested: 'Votre demande est en attente de validation', needs_manual_quote: 'Notre équipe étudie actuellement votre demande' };
     const dots = pendingStatus ? '<span class="myovr-pending-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : '';
-    document.getElementById('myovr-pending-message').innerHTML = `${escapeText(pendingMessage[status] || 'Votre demande a bien été reçue.')}${dots}`;
-    const pendingHeading = document.getElementById('myovr-pending-heading');
-    if (pendingHeading) pendingHeading.textContent = pendingMessage[status] || 'Votre demande a bien \u00e9t\u00e9 re\u00e7ue.';
+    const pendingMessageNode = document.getElementById('myovr-pending-message');
+    const pendingHeading = document.querySelector('#myovr-booking-pending .myovr-pending-heading h2');
+    pendingHeading?.setAttribute('id', 'myovr-pending-heading');
+    const pendingPanel = document.getElementById('myovr-booking-pending');
+    pendingPanel.dataset.status = status;
+    pendingPanel.classList.toggle('is-awaiting', pendingStatus);
+    const isInitialPending = ['pending_validation', 'requested'].includes(status);
+    if (pendingHeading) pendingHeading.textContent = isInitialPending ? 'Votre demande a bien été envoyée !' : (pendingMessage[status] || 'Mise à jour de votre demande');
+    if (pendingMessageNode) pendingMessageNode.innerHTML = isInitialPending ? 'Votre demande est actuellement en attente de validation par notre équipe.' + dots : escapeText(pendingMessage[status] || 'Votre demande a bien été reçue.') + dots;
+    let deliveryInfo = pendingPanel.querySelector('.myovr-delivery-info');
+    if (!deliveryInfo) { deliveryInfo = document.createElement('p'); deliveryInfo.className = 'myovr-delivery-info'; pendingPanel.querySelector('.myovr-pending-heading').after(deliveryInfo); }
+    deliveryInfo.textContent = isInitialPending ? 'Vous recevrez une notification par email dès que votre demande aura été traitée. Une fois votre réservation confirmée, les informations concernant votre voiturier seront disponibles dans votre espace myOVR.' : '';
+    deliveryInfo.hidden = !isInitialPending;
     const id = record.reservation_number || `OVR-${String(record.id).replaceAll('-', '').slice(0, 8).toUpperCase()}`;
     const vehicle = vehicles.find((entry) => entry.id === record.vehicle_id);
     const vehicleName = vehicle ? [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') || vehicle.label : 'Véhicule sélectionné';
@@ -405,6 +429,15 @@
   for (const name of Object.keys(inputs)) bindAutocomplete(name);
   form.querySelector('[data-myovr-geolocate]')?.addEventListener('click', useCurrentLocation);
   form.querySelectorAll('[name="service_type"]').forEach((input) => input.addEventListener('change', () => { confirmedQuoteCents = null; setServiceSelection(); if (points) { points.quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(points.duration) : null; document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif à confirmer'; } updateSubmitState(); }));
+  const pickupDateInput = form.elements.pickup_date;
+  const pickupDateLabel = pickupDateInput.closest('label');
+  if (pickupDateLabel && !pickupDateLabel.querySelector('[data-open-date-picker]')) {
+    const dateControl = document.createElement('span'); dateControl.className = 'myovr-date-control';
+    pickupDateInput.before(dateControl); dateControl.append(pickupDateInput);
+    const openCalendar = document.createElement('button'); openCalendar.type = 'button'; openCalendar.className = 'myovr-date-picker-button'; openCalendar.dataset.openDatePicker = 'true'; openCalendar.setAttribute('aria-label', 'Ouvrir le calendrier'); openCalendar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+    dateControl.append(openCalendar); openCalendar.addEventListener('click', () => { try { pickupDateInput.showPicker(); } catch (_) { pickupDateInput.focus(); } });
+    pickupDateInput.addEventListener('click', () => { try { pickupDateInput.showPicker(); } catch (_) {} });
+  }
   form.elements.pickup_date.min = parisDateValue();
   form.elements.pickup_date.addEventListener('change', () => { refreshPickupTimes(); updateSubmitState(); });
   form.elements.pickup_time.addEventListener('change', updateSubmitState);

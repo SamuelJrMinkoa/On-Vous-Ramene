@@ -241,7 +241,8 @@
       };
       const makeCard = (row) => {
         const card = document.createElement('article');
-        card.className = 'myovr-booking-record';
+        const statusClass = ({ pending_validation: 'pending', under_review: 'review', accepted: 'accepted', refused: 'rejected', cancelled: 'rejected', in_progress: 'progress', completed: 'completed' })[row.status] || 'pending';
+        card.className = `myovr-booking-record booking-status-${statusClass}`;
         const id = document.createElement('strong');
         id.textContent = row.reservation_number || 'Demande de r\u00e9servation';
         const route = document.createElement('p');
@@ -709,20 +710,34 @@
 
   get('[data-confirmation-back]')?.addEventListener('click', () => { setView('login'); say('Vous pouvez vous connecter après avoir confirmé votre adresse e-mail.'); });
 
-  getAll('[data-signout]').forEach((button) => button.addEventListener('click', async () => {
+  const signoutDialog = get('#myovr-signout-dialog');
+  let pendingSignoutButton = null;
+  getAll('[data-signout]').forEach((button) => button.addEventListener('click', () => {
+    pendingSignoutButton = button;
+    if (signoutDialog?.showModal) signoutDialog.showModal();
+    else if (window.confirm('Souhaitez-vous vraiment vous d\u00e9connecter de votre espace myOVR ?')) performSignout(button);
+  }));
+  async function performSignout(button) {
     button.disabled = true;
     try {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
       const { data, error: sessionError } = await client.auth.getSession();
       if (sessionError) throw sessionError;
-      if (data.session) throw new Error('La session est toujours active. Réessayez.');
+      if (data.session) throw new Error('La session est toujours active. R\u00e9essayez.');
       clearAuthFlowState();
       root.classList.remove('is-dashboard-active');
       location.replace(new URL('espace-personnel.html', location.href).href);
-    } catch (error) { say(error.message || 'La déconnexion a échoué.', true); button.disabled = false; }
-  }));
-
+    } catch (error) { say(error.message || 'La d\u00e9connexion a \u00e9chou\u00e9.', true); button.disabled = false; }
+  }
+  get('[data-signout-cancel]')?.addEventListener('click', () => { signoutDialog?.close(); pendingSignoutButton = null; });
+  get('[data-signout-confirm]')?.addEventListener('click', async () => {
+    const button = pendingSignoutButton;
+    if (!button) return;
+    signoutDialog?.close();
+    await performSignout(button);
+    pendingSignoutButton = null;
+  });
   get('[data-signout-everywhere]')?.addEventListener('click', async (event) => {
     const button = event.currentTarget; button.disabled = true;
     try { const { error } = await client.auth.signOut({ scope: 'global' }); if (error) throw error; clearAuthFlowState(); location.replace(new URL('espace-personnel.html', location.href).href); }
