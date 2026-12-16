@@ -22,7 +22,7 @@
 .myovr-app button{color:inherit}
 .myovr-sidebar{position:relative;z-index:3;display:flex;flex-direction:column;min-width:0;height:100%;padding:20px 14px 14px;border-right:1px solid var(--line);background:var(--surface)}
 .myovr-logo{display:flex;align-items:center;justify-content:center;height:54px;margin:0 8px 17px}
-.myovr-logo img{display:block;width:146px;max-height:48px;object-fit:contain}
+.myovr-logo img{display:block;width:146px;max-height:48px;object-fit:contain}.myovr-logo .myovr-logo-light{display:none}.myovr-app[data-theme="white"] .myovr-logo .myovr-logo-light{display:block}.myovr-app[data-theme="white"] .myovr-logo .myovr-logo-dark{display:none}
 .myovr-user{display:flex;align-items:center;gap:11px;min-height:70px;margin:0 3px 15px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface-soft)}
 .myovr-user>div{display:grid;min-width:0;gap:1px}.myovr-user strong{overflow:hidden;color:var(--text);font-size:14px;text-overflow:ellipsis;white-space:nowrap}.myovr-user>div>span{color:var(--muted);font-size:12px}
 .myovr-avatar{display:grid;flex:0 0 42px;width:42px;height:42px;place-items:center;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 23%,transparent);border-radius:50%;background:var(--tint);color:var(--accent-strong);font-size:12px;font-weight:800;object-fit:cover}
