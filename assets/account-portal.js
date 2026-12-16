@@ -104,6 +104,7 @@
   const themeNames = new Set(['normal', 'white', 'black']);
   let activeUser = null;
   let activeAvatarPath = null;
+  let avatarRenderVersion = 0;
   let customerPreferences = null;
   let onboardingAnswers = {};
   let onboardingIndex = 0;
@@ -153,18 +154,23 @@
   }
 
   function markAvatar(path) {
+    const renderVersion = ++avatarRenderVersion;
     const fallbackNodes = getAll('[data-avatar-fallback]');
     const imageNodes = getAll('[data-avatar-image]');
-    const topInitials = get('[data-topbar-initials]');
     const first = get('[data-sidebar-first-name]')?.textContent || '';
     const initials = first.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'OVR';
-    if (topInitials) topInitials.textContent = initials;
-    fallbackNodes.forEach((node) => { node.textContent = initials; node.hidden = !!path; });
-    imageNodes.forEach((node) => { node.hidden = !path; node.removeAttribute('src'); });
+    fallbackNodes.forEach((node) => { node.textContent = initials; node.hidden = false; });
+    imageNodes.forEach((node) => { node.hidden = true; node.removeAttribute('src'); });
     if (!path) return;
     client.storage.from('my-ovr-avatars').createSignedUrl(path, 3600).then(({ data, error }) => {
-      if (error || !data?.signedUrl) return;
-      imageNodes.forEach((node) => { node.src = data.signedUrl; });
+      if (renderVersion !== avatarRenderVersion || error || !data?.signedUrl) return;
+      imageNodes.forEach((node) => {
+        const target = node.dataset.avatarImage;
+        const fallback = target ? get(`[data-avatar-fallback="${target}"]`) : null;
+        node.onload = () => { node.hidden = false; if (fallback) fallback.hidden = true; };
+        node.onerror = () => { node.hidden = true; if (fallback) fallback.hidden = false; };
+        node.src = data.signedUrl;
+      });
     }).catch(() => {});
   }
 

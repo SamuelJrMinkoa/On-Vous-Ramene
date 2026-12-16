@@ -1,71 +1,112 @@
 (() => {
-  const cta = [...document.querySelectorAll('.site-header .header-cta')].find((item) => item.textContent.trim().startsWith('myOVR') || item.href.includes('espace-personnel.html'));
+  const cta = [...document.querySelectorAll('.site-header .header-cta')]
+    .find((item) => item.href.includes('espace-personnel.html'));
   const client = window.ovrSupabase;
-  if (!cta || !client) return;
-  const base = location.pathname.replace(/[^/]*$/, '');
-  const mySpace = `${base}espace-personnel.html`;
-  const profile = `${mySpace}#view=profile`;
+  if (!cta || !client?.auth) return;
+
+  const mySpace = new URL('espace-personnel.html', location.href).href;
   const originalCta = cta.cloneNode(true);
-  const clearAuthFlowState = () => {
-    for (const key of ['ovr-auth-type', 'ovr-auth-source', 'ovr-oauth-flow', 'ovr-oauth-consent', 'ovr-password-recovery-space', 'ovr-customer-oauth-details']) sessionStorage.removeItem(key);
-    const authStorageKey = client?.auth?.storageKey;
-    if (authStorageKey && authStorageKey.includes('auth-token')) localStorage.removeItem(authStorageKey);
-  };
-  let currentWrap = null;
+  let currentNode = cta;
   let mountedUserId = null;
-  const initials = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase() || 'OVR';
-  const mount = async (session) => {
-    if (!session?.user) return;
-    if (mountedUserId === session.user.id && currentWrap?.isConnected) return;
-    const [{ data: role }, { data: userProfile }] = await Promise.all([
-      client.from('user_roles').select('role').eq('user_id', session.user.id).maybeSingle(),
-      client.from('profiles').select('first_name,last_name,avatar_path').eq('id', session.user.id).maybeSingle(),
-    ]);
-    if (role?.role !== 'customer') return;
-    const button = document.createElement('button');
-    button.className = 'ovr-account-trigger';
-    button.type = 'button';
-    button.setAttribute('aria-label', 'Ouvrir le menu de mon compte');
-    button.setAttribute('aria-expanded', 'false');
-    const name = [userProfile?.first_name, userProfile?.last_name].filter(Boolean).join(' ');
-    button.textContent = initials(name);
-    if (userProfile?.avatar_path) {
-      const { data } = await client.storage.from('my-ovr-avatars').createSignedUrl(userProfile.avatar_path, 3600);
-      if (data?.signedUrl) { button.textContent = ''; button.style.backgroundImage = `url(${JSON.stringify(data.signedUrl).slice(1,-1)})`; }
-    }
-    const menu = document.createElement('div');
-    menu.className = 'ovr-account-menu'; menu.hidden = true;
-    const addLink = (label, href) => { const a = document.createElement('a'); a.href = href; a.textContent = label; menu.append(a); };
-    addLink('Mon espace My OVR', mySpace);
-    addLink('Mon profil', profile);
-    const logout = document.createElement('button'); logout.type = 'button'; logout.textContent = 'Déconnexion';
-    logout.addEventListener('click', async () => {
-      logout.disabled = true;
-      try {
-        const { error } = await client.auth.signOut({ scope: 'local' });
-        if (error) throw error;
-        const { data, error: sessionError } = await client.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (data.session) throw new Error('La session est toujours active.');
-        clearAuthFlowState();
-        location.reload();
-      } catch (_) {
-        logout.disabled = false;
-        logout.textContent = 'Échec : réessayez';
-      }
-    });
-    menu.append(logout);
-    const wrap = document.createElement('div'); wrap.className = 'ovr-account-wrap'; wrap.append(button, menu);
-    (currentWrap?.isConnected ? currentWrap : cta).replaceWith(wrap);
-    currentWrap = wrap;
-    mountedUserId = session.user.id;
-    button.addEventListener('click', () => { menu.hidden = !menu.hidden; button.setAttribute('aria-expanded', String(!menu.hidden)); });
-    document.addEventListener('click', (event) => { if (!wrap.contains(event.target)) { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); } });
-    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); } });
+  let renderGeneration = 0;
+
+  const initials = (first, last) => [first, last]
+    .map((part) => String(part || '').trim().charAt(0))
+    .filter(Boolean)
+    .join('')
+    .toLocaleUpperCase('fr-FR') || 'OVR';
+
+  const restoreCta = () => {
+    renderGeneration += 1;
+    if (currentNode?.isConnected && currentNode !== originalCta) currentNode.replaceWith(originalCta);
+    currentNode = originalCta;
+    mountedUserId = null;
   };
-  client.auth.getSession().then(({ data }) => mount(data.session)).catch(() => {});
-  client.auth.onAuthStateChange((_event, session) => {
-    if (session) setTimeout(() => mount(session), 0);
-    else if (currentWrap?.isConnected) { currentWrap.replaceWith(originalCta); currentWrap = null; mountedUserId = null; }
+
+  const renderSession = async (session, force = false) => {
+    const user = session?.user;
+    if (!user) {
+      restoreCta();
+      return;
+    }
+    if (!force && mountedUserId === user.id && currentNode?.isConnected) return;
+
+    const generation = ++renderGeneration;
+    let profile = null;
+    let role = null;
+    try {
+      const results = await Promise.all([
+        client.from('user_roles').select('role').eq('user_id', user.id).maybeSingle(),
+        client.from('profiles').select('first_name,last_name,avatar_path').eq('id', user.id).maybeSingle(),
+      ]);
+      role = results[0]?.data?.role || null;
+      profile = results[1]?.data || null;
+    } catch (_) {
+      // If the profile cannot be loaded, still show the signed-in customer with initials.
+    }
+
+    if (generation !== renderGeneration) return;
+    // The database role is authoritative; user-editable auth metadata must not determine account type.
+    if (role !== 'customer') {
+      restoreCta();
+      return;
+    }
+
+    const metadata = user.user_metadata || {};
+    const link = document.createElement('a');
+    link.className = 'ovr-account-trigger';
+    link.href = mySpace;
+    link.setAttribute('aria-label', 'Ouvrir mon espace myOVR');
+    link.title = 'Mon espace myOVR';
+
+    const fallback = document.createElement('span');
+    fallback.className = 'ovr-account-initials';
+    fallback.textContent = initials(profile?.first_name || metadata.first_name, profile?.last_name || metadata.last_name);
+    link.append(fallback);
+
+    if (profile?.avatar_path) {
+      try {
+        const { data } = await client.storage.from('my-ovr-avatars').createSignedUrl(profile.avatar_path, 3600);
+        if (generation !== renderGeneration) return;
+        if (data?.signedUrl) {
+          const photo = document.createElement('img');
+          photo.src = data.signedUrl;
+          photo.alt = '';
+          photo.setAttribute('aria-hidden', 'true');
+          photo.addEventListener('load', () => { fallback.hidden = true; }, { once: true });
+          photo.addEventListener('error', () => { photo.remove(); fallback.hidden = false; }, { once: true });
+          link.append(photo);
+        }
+      } catch (_) {
+        // Keep initials visible if a signed avatar URL cannot be obtained.
+      }
+    }
+
+    if (generation !== renderGeneration) return;
+    if (currentNode?.isConnected) currentNode.replaceWith(link);
+    currentNode = link;
+    mountedUserId = user.id;
+  };
+
+  client.auth.getSession()
+    .then(({ data, error }) => { if (!error) renderSession(data?.session); })
+    .catch(() => {});
+
+  client.auth.onAuthStateChange((event, session) => {
+    if (!session || event === 'SIGNED_OUT') {
+      restoreCta();
+      return;
+    }
+    window.setTimeout(() => renderSession(session), 0);
   });
+
+  const recheckSession = async () => {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (!error) await renderSession(data?.session, true);
+    } catch (_) {}
+  };
+  window.addEventListener('focus', recheckSession);
+  document.addEventListener('visibilitychange', recheckSession);
 })();
