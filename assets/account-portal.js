@@ -34,6 +34,20 @@
     return 'Connexion impossible. Vérifiez vos identifiants et réessayez. Si vous n’avez pas encore de compte, vous pouvez en créer un.';
   };
   const readForm = (form) => Object.fromEntries(new FormData(form).entries());
+  function showUnconfirmedAccount(email) {
+    if (email && loginForm?.elements.email) loginForm.elements.email.value = email;
+    const alert = document.getElementById('account-confirmation-alert');
+    const status = document.getElementById('account-confirmation-resend-status');
+    if (alert) alert.hidden = false;
+    if (status) status.textContent = '';
+    say('Votre adresse e-mail n\u2019a pas encore \u00e9t\u00e9 confirm\u00e9e. Consultez votre bo\u00eete de r\u00e9ception et vos courriers ind\u00e9sirables.', true);
+  }
+  function hideUnconfirmedAccount() {
+    const alert = document.getElementById('account-confirmation-alert');
+    const status = document.getElementById('account-confirmation-resend-status');
+    if (alert) alert.hidden = true;
+    if (status) status.textContent = '';
+  }
   const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
   function showPendingRoute() {
     const panel = document.getElementById('pending-route-card');
@@ -509,7 +523,18 @@
     if (!session?.user) return;
     if (finishing?.userId === session.user.id) return finishing.promise;
     const promise = (async () => {
-      const user = session.user;
+      const { data: verifiedAuth, error: authVerificationError } = await client.auth.getUser();
+      if (authVerificationError) throw authVerificationError;
+      const user = verifiedAuth?.user;
+      if (!user || !user.email_confirmed_at) {
+        const unconfirmedEmail = user?.email || session.user.email || '';
+        await client.auth.signOut({ scope: 'local' });
+        root.classList.remove('is-dashboard-active');
+        if (dashboard) dashboard.hidden = true;
+        setView('login');
+        showUnconfirmedAccount(unconfirmedEmail);
+        return;
+      }
       const metadata = user.user_metadata || {};
       const selectedType = sessionStorage.getItem('ovr-auth-type');
       let role = await getRole(user);
@@ -644,6 +669,7 @@
     event.preventDefault();
     const values = readForm(loginForm);
     if (signupInvite) signupInvite.hidden = true;
+    hideUnconfirmedAccount();
     sessionStorage.setItem('ovr-auth-type', 'customer');
     say('Connexion…');
     const submit = loginForm.querySelector('[type="submit"]');
@@ -652,8 +678,15 @@
       const { error } = await client.auth.signInWithPassword({ email: values.email, password: values.password });
       if (error) {
         sessionStorage.removeItem('ovr-auth-type');
-        say(friendlyLoginError(error), true);
-        if (signupInvite) signupInvite.hidden = false;
+        const isUnconfirmed = error.code === 'email_not_confirmed' || /email.*not.*confirm|email_not_confirmed/i.test(error.message || '');
+        if (isUnconfirmed) {
+          if (signupInvite) signupInvite.hidden = true;
+          showUnconfirmedAccount(values.email);
+        } else {
+          hideUnconfirmedAccount();
+          say(friendlyLoginError(error), true);
+          if (signupInvite) signupInvite.hidden = false;
+        }
       }
     } catch (_) {
       sessionStorage.removeItem('ovr-auth-type');

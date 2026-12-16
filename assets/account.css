@@ -50,3 +50,15 @@
 #account-dashboard #customer-email{opacity:.7}
 @media(max-width:700px){.customer-stats-grid{grid-template-columns:1fr}.customer-dashboard-nav{margin-right:-8px}.dashboard-primary-action{width:100%}}
 .professional-theme #professional-google-login{grid-column:1/-1;width:100%}
+
+.account-confirmation-alert[hidden]{display:none!important}
+.account-confirmation-alert{display:flex;align-items:flex-start;gap:14px;margin:0 0 20px;padding:18px;border:1px solid #e6a23c;border-radius:14px;background:rgba(255,190,92,.94);color:#39220b;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.account-confirmation-alert-icon{flex:0 0 auto;font-size:26px;line-height:1.2}
+.account-confirmation-alert-content{display:grid;gap:9px;min-width:0}
+.account-confirmation-alert-content strong{font-size:17px;font-weight:800;color:#39220b}
+.account-confirmation-alert-content p{margin:0;color:#39220b;font-size:14px;line-height:1.55}
+.account-confirmation-resend{justify-self:start;min-height:42px;padding:9px 15px;border:1px solid #9a5a0a;border-radius:9px;background:#fff8ee;color:#39220b;font:700 13px var(--font-body);cursor:pointer}
+.account-confirmation-resend:hover{background:#fff}
+.account-confirmation-resend:disabled{opacity:.6;cursor:wait}
+.account-confirmation-alert-content small{color:#39220b;font-size:12px;line-height:1.5}
+@media(max-width:600px){.account-confirmation-alert{padding:14px;gap:10px}.account-confirmation-alert-content strong{font-size:15px}.account-confirmation-alert-content p{font-size:13px}}
