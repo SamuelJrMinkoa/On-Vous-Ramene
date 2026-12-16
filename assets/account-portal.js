@@ -162,7 +162,7 @@
     fallbackNodes.forEach((node) => { node.textContent = initials; node.hidden = false; });
     imageNodes.forEach((node) => { node.hidden = true; node.removeAttribute('src'); });
     if (!path) return;
-    client.storage.from('my-ovr-avatars').createSignedUrl(path, 3600).then(({ data, error }) => {
+    client.storage.from('my-ovr-avatars').createSignedUrl(path, 86400).then(({ data, error }) => {
       if (renderVersion !== avatarRenderVersion || error || !data?.signedUrl) return;
       imageNodes.forEach((node) => {
         const target = node.dataset.avatarImage;
@@ -173,6 +173,12 @@
       });
     }).catch(() => {});
   }
+  window.setInterval(() => {
+    if (activeUser && activeAvatarPath) markAvatar(activeAvatarPath);
+  }, 12 * 60 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && activeUser && activeAvatarPath) markAvatar(activeAvatarPath);
+  });
 
   function renderRecords(container, rows, type) {
     if (!container) return;

@@ -66,7 +66,7 @@
 
     if (profile?.avatar_path) {
       try {
-        const { data } = await client.storage.from('my-ovr-avatars').createSignedUrl(profile.avatar_path, 3600);
+        const { data } = await client.storage.from('my-ovr-avatars').createSignedUrl(profile.avatar_path, 86400);
         if (generation !== renderGeneration) return;
         if (data?.signedUrl) {
           const photo = document.createElement('img');
