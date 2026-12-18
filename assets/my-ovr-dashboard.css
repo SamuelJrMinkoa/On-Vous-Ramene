@@ -186,3 +186,22 @@
 .myovr-map-stage .myovr-map-addresses{top:68px!important;left:16px!important;right:auto!important;bottom:auto!important;width:min(395px,calc(100% - 32px))!important}
 .myovr-map-stage.has-route .myovr-map-welcome{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 @media(max-width:720px){.myovr-map-stage .myovr-map-welcome{top:10px!important;left:10px!important;width:calc(100% - 20px)!important}.myovr-map-stage .myovr-map-welcome #account-welcome-copy{font-size:17px}.myovr-map-stage .myovr-map-addresses{top:55px!important;left:10px!important;width:calc(100% - 20px)!important}}
+
+/* Compact reservation footer with a separate fare total and grey submit action. */
+.myovr-booking-actions{display:grid;grid-template-columns:minmax(170px,.8fr) minmax(300px,1.2fr);align-items:center;gap:18px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--surface-soft)}
+.myovr-booking-total{display:grid;gap:5px;min-width:0}
+.myovr-booking-total>span{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.08em}
+.myovr-booking-total>strong{color:var(--accent-strong);font-size:clamp(25px,3vw,34px);font-weight:900;line-height:1.05}
+.myovr-booking-action-panel{display:grid;justify-items:end;gap:12px;min-width:0}
+.myovr-pay-later-option{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:10px;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
+.myovr-pay-later-option input{width:17px;height:17px;margin:2px 0 0;accent-color:var(--accent);cursor:pointer}
+.myovr-pay-later-option>span:last-child{display:grid;gap:3px}
+.myovr-pay-later-option strong{color:var(--text);font-size:13px}
+.myovr-pay-later-option small{color:var(--muted);font-size:11px;line-height:1.45}
+.myovr-pay-later-option.is-unavailable{opacity:.62;cursor:not-allowed}
+.myovr-pay-later-option.is-unavailable input{cursor:not-allowed}
+.myovr-booking-submit{width:min(100%,230px);min-height:48px;justify-self:end;border:1px solid #d2d5dc!important;border-radius:12px!important;background:#e6e8ed!important;color:#383a42!important;box-shadow:none!important;font-weight:800}
+.myovr-booking-submit:hover:not(:disabled){transform:translateY(-1px);background:#dfe2e8!important;box-shadow:0 5px 14px #2c304015!important}
+.myovr-booking-submit:disabled{background:#e6e8ed!important;color:#747780!important;opacity:.72}
+.myovr-booking-submit.is-loading{cursor:progress;opacity:.7}
+@media(max-width:720px){.myovr-booking-actions{grid-template-columns:1fr;gap:12px;padding:14px}.myovr-booking-action-panel{justify-items:stretch}.myovr-booking-submit{justify-self:end}}

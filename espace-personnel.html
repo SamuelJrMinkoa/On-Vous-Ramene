@@ -151,7 +151,17 @@
                     <label class="myovr-consent-toggle is-required"><input name="terms_accepted" type="checkbox" required><span class="myovr-toggle-track" aria-hidden="true"></span><span><strong>Acceptation obligatoire</strong><small>J'accepte les <a href="conditions-generales-vente.html" target="_blank" rel="noopener">Conditions générales de vente d'OVR</a>.</small></span></label>
                     <label class="myovr-consent-toggle is-required"><input name="privacy_accepted" type="checkbox" required><span class="myovr-toggle-track" aria-hidden="true"></span><span><strong>Acceptation obligatoire</strong><small>J'accepte la <a href="mentions-legales.html#donnees-personnelles" target="_blank" rel="noopener">Politique de confidentialité et de protection des données personnelles d'OVR (RGPD)</a>.</small></span></label>
                     <p class="myovr-consent-error" id="myovr-booking-consent-note" role="status" aria-live="polite"></p>
-                    <div class="myovr-booking-actions"><button type="submit" class="myovr-button myovr-button-bright" data-booking-submit disabled><span>Envoyer ma demande</span><span aria-hidden="true">→</span></button></div>
+                    <div class="myovr-booking-actions">
+                      <div class="myovr-booking-total" aria-live="polite"><span>MONTANT DU TRAJET</span><strong data-booking-total>Estimation</strong></div>
+                      <div class="myovr-booking-action-panel">
+                        <label class="myovr-pay-later-option is-unavailable" data-pay-later-wrap>
+                          <input type="checkbox" name="pay_later" value="deferred" required disabled>
+                          <span class="myovr-pay-later-check" aria-hidden="true"></span>
+                          <span><strong>Réserver maintenant, payer plus tard</strong><small id="myovr-pay-later-note">Option accessible uniquement si la course est réservée au moins deux heures à l’avance.</small></span>
+                        </label>
+                        <button type="submit" class="myovr-button myovr-button-secondary myovr-booking-submit" data-booking-submit disabled><span>Réserver ma course</span><span aria-hidden="true">→</span></button>
+                      </div>
+                    </div>
                     <small>Toute demande reste en attente de confirmation par l’équipe OVR.</small>
                   </section>
                 </form>

@@ -13,6 +13,7 @@
   const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
   const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
   const pendingTripKey = 'ovr-pending-trip';
+  const payLaterInput = form.elements.pay_later;
   let user, profile, favorites = [], vehicles = [], map, maplibre, points = null;
   let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null, routeCarMarker = null, routeCarFrame = 0;
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
@@ -73,8 +74,29 @@
     if (!form.elements.pickup_date.value || !form.elements.pickup_time.value) return null;
     return parisInstant(form.elements.pickup_date.value, form.elements.pickup_time.value);
   }
+  function updatePayLaterOption() {
+    if (!payLaterInput) return;
+    const pickup = selectedPickupInstant();
+    const available = Boolean(pickup && pickup.getTime() >= Date.now() + 2 * 60 * 60 * 1000);
+    payLaterInput.disabled = !available;
+    if (!available) payLaterInput.checked = false;
+    payLaterInput.closest('[data-pay-later-wrap]')?.classList.toggle('is-unavailable', !available);
+    const help = document.getElementById('myovr-pay-later-note');
+    if (help) help.textContent = available
+      ? 'Votre demande sera transmise sans paiement immédiat. Le paiement en ligne sera configuré ultérieurement.'
+      : 'Option accessible uniquement si la course est réservée au moins deux heures à l’avance.';
+  }
+  function updateSubmitPrice() {
+    const amount = form.querySelector('[data-booking-total]');
+    if (!amount) return;
+    const source = document.getElementById('myovr-route-price');
+    amount.textContent = source?.textContent?.trim() || 'Estimation';
+    amount.classList.toggle('is-estimated', Boolean(points?.quote?.label));
+  }
   function updateSubmitState() {
-    form.querySelector('[data-booking-submit]').disabled = isSubmitting;
+    updatePayLaterOption();
+    updateSubmitPrice();
+    form.querySelector('[data-booking-submit]').disabled = isSubmitting || Boolean(bookingIssue());
   }
   function bookingIssue() {
     const items = [
@@ -92,6 +114,7 @@
     if (missing) return { field: missing[1], message: missing[2] };
     const pickup = selectedPickupInstant();
     if (!pickup || pickup.getTime() < Date.now() + 2 * 60 * 60 * 1000) return { field: form.elements.pickup_date, message: 'Choisissez un créneau au moins deux heures à l’avance.' };
+    if (!payLaterInput?.checked) return { field: payLaterInput, message: 'Sélectionnez « Réserver maintenant, payer plus tard » pour confirmer votre demande.' };
     return null;
   }
   function reportBookingIssue(issue) {
@@ -158,6 +181,7 @@
     const estimate = document.getElementById('myovr-booking-estimate');
     const price = document.getElementById('myovr-route-price');
     if (price) price.textContent = 'Estimation';
+    updateSubmitPrice();
     if (estimate) estimate.textContent = 'Saisissez vos deux adresses';
     if (!chosen.origin || !chosen.destination) { clearRoute(); return; }
     result?.classList.add('is-calculating');
@@ -461,6 +485,7 @@
   form.elements.pickup_date.min = parisDateValue();
   form.elements.pickup_date.addEventListener('change', () => { refreshPickupTimes(); updateSubmitState(); });
   form.elements.pickup_time.addEventListener('change', updateSubmitState);
+  payLaterInput?.addEventListener('change', updateSubmitState);
   form.elements.vehicle_id.addEventListener('change', updateSubmitState);
   form.elements.terms_accepted.addEventListener('change', updateSubmitState);
   form.elements.privacy_accepted.addEventListener('change', updateSubmitState);
@@ -500,7 +525,8 @@
           label: (serverPriceCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac',
         };
         document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif \u00e0 confirmer';
-        note('Le tarif affich\u00e9 a \u00e9t\u00e9 actualis\u00e9 par OVR. V\u00e9rifiez-le puis cliquez de nouveau sur \u00ab Envoyer ma demande \u00bb.', true);
+        updateSubmitPrice();
+        note('Le tarif affich\u00e9 a \u00e9t\u00e9 actualis\u00e9 par OVR. V\u00e9rifiez-le puis cliquez de nouveau sur \u00ab R\u00e9server ma course \u00bb.', true);
         return;
       }
       if (selectedService === 'personal_return') points.quote = serverPriceCents === null ? null : { amountCents: serverPriceCents, label: (serverPriceCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac' };
