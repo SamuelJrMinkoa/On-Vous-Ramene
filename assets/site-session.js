@@ -32,6 +32,45 @@
     if (!force && mountedUserId === user.id && currentNode?.isConnected) return;
 
     const generation = ++renderGeneration;
+    const metadata = user.user_metadata || {};
+
+    // Customer metadata is already part of the authenticated Supabase
+    // session. Show the account control immediately instead of making it wait
+    // for a profiles/user_roles request. Profile fields and the private avatar
+    // URL are hydrated after the control is visible.
+    if (metadata.account_type === 'customer') {
+      const link = document.createElement('a');
+      link.className = 'ovr-account-trigger';
+      link.href = mySpace;
+      link.setAttribute('aria-label', 'Ouvrir mon espace myOVR');
+      link.title = 'Mon espace myOVR';
+      const fallback = document.createElement('span');
+      fallback.className = 'ovr-account-initials';
+      fallback.textContent = initials(metadata.first_name, metadata.last_name);
+      link.append(fallback);
+      if (currentNode?.isConnected) currentNode.replaceWith(link);
+      currentNode = link;
+      mountedUserId = user.id;
+
+      Promise.resolve(client.from('profiles').select('first_name,last_name,avatar_path').eq('id', user.id).maybeSingle())
+        .then(async ({ data: profile, error }) => {
+          if (error || !profile || generation !== renderGeneration) return;
+          fallback.textContent = initials(profile.first_name || metadata.first_name, profile.last_name || metadata.last_name);
+          if (!profile.avatar_path) return;
+          const { data } = await client.storage.from('my-ovr-avatars').createSignedUrl(profile.avatar_path, 86400);
+          if (generation !== renderGeneration || !data?.signedUrl) return;
+          const photo = document.createElement('img');
+          photo.src = data.signedUrl;
+          photo.alt = '';
+          photo.setAttribute('aria-hidden', 'true');
+          photo.addEventListener('load', () => { fallback.hidden = true; }, { once: true });
+          photo.addEventListener('error', () => { photo.remove(); fallback.hidden = false; }, { once: true });
+          link.append(photo);
+        })
+        .catch(() => {});
+      return;
+    }
+
     let profile = null;
     let role = null;
     try {
@@ -46,7 +85,6 @@
     }
 
     if (generation !== renderGeneration) return;
-    const metadata = user.user_metadata || {};
     // An explicit database role remains authoritative. Auth metadata is a
     // fallback for older customer accounts when their self-role row is not
     // available to the public-page session check.
