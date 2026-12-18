@@ -142,3 +142,18 @@
 .myovr-booking-email-status:empty{display:none}
 .myovr-booking-email-status.is-error{color:#9e2635}
 @media(prefers-reduced-motion:reduce){.myovr-pending-dots i{animation:none}}
+
+
+/* Keep every map overlay on one left guide, with a compact estimate card. */
+.myovr-map-stage .myovr-map-welcome{top:16px!important;left:16px!important;right:auto!important;width:min(395px,calc(100% - 32px))!important}
+.myovr-map-stage .myovr-map-addresses{top:150px!important;left:16px!important;right:auto!important;bottom:auto!important;width:min(395px,calc(100% - 32px))!important}
+.myovr-map-stage .myovr-route-result{left:16px!important;right:auto!important;width:min(245px,calc(100% - 32px))!important;padding:11px 14px!important}
+.myovr-map-stage .myovr-route-estimate-label,.myovr-map-stage .myovr-map-estimate-label{font-size:10px!important;line-height:1.2}
+.myovr-map-stage .myovr-route-price{font-size:clamp(25px,2.1vw,29px)!important;line-height:1.05!important}
+.myovr-map-stage .myovr-route-result>span:not(.myovr-route-price){font-size:11px!important;line-height:1.25}
+@media(max-width:720px){
+  .myovr-map-stage .myovr-map-welcome{top:10px!important;left:10px!important;width:calc(100% - 20px)!important}
+  .myovr-map-stage .myovr-map-addresses{top:118px!important;left:10px!important;right:auto!important;width:calc(100% - 20px)!important}
+  .myovr-map-stage .myovr-route-result{left:10px!important;right:auto!important;bottom:34px!important;width:min(230px,calc(100% - 20px))!important;padding:10px 12px!important}
+  .myovr-map-stage .myovr-route-price{font-size:24px!important}
+}

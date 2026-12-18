@@ -39,20 +39,22 @@
         client.from('user_roles').select('role').eq('user_id', user.id).maybeSingle(),
         client.from('profiles').select('first_name,last_name,avatar_path').eq('id', user.id).maybeSingle(),
       ]);
-      role = results[0]?.data?.role || null;
-      profile = results[1]?.data || null;
+      role = results[0]?.error ? null : results[0]?.data?.role || null;
+      profile = results[1]?.error ? null : results[1]?.data || null;
     } catch (_) {
       // If the profile cannot be loaded, still show the signed-in customer with initials.
     }
 
     if (generation !== renderGeneration) return;
-    // The database role is authoritative; user-editable auth metadata must not determine account type.
-    if (role !== 'customer') {
+    // An explicit database role takes precedence. Legacy customers whose role
+    // row is not exposed by RLS can still be recognized through Auth metadata.
+    const metadata = user.user_metadata || {};
+    const isCustomer = role ? role === 'customer' : metadata.account_type === 'customer';
+    if (!isCustomer) {
       restoreCta();
       return;
     }
 
-    const metadata = user.user_metadata || {};
     const link = document.createElement('a');
     link.className = 'ovr-account-trigger';
     link.href = mySpace;

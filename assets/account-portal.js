@@ -535,6 +535,7 @@
     if (!session?.user) return;
     if (finishing?.userId === session.user.id) return finishing.promise;
     const promise = (async () => {
+      const authSource = sessionStorage.getItem('ovr-auth-source');
       const { data: verifiedAuth, error: authVerificationError } = await client.auth.getUser();
       if (authVerificationError) throw authVerificationError;
       const user = verifiedAuth?.user;
@@ -622,6 +623,12 @@
       const { data: profile, error } = await client.from('profiles').select('first_name,last_name,phone,home_address,work_address,additional_info,avatar_path,account_status').eq('id', user.id).single();
       if (error) throw error;
       if (profile.account_status === 'suspended') throw new Error('Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.');
+      if (authSource === 'login') {
+        const { error: otherSessionsError } = await client.auth.signOut({ scope: 'others' });
+        if (otherSessionsError) {
+          say('Connexion réussie. Les autres appareils n’ont pas pu être déconnectés pour le moment.', true);
+        }
+      }
       await initializeDashboard(user, profile);
     })();
     finishing = { userId: session.user.id, promise };
@@ -683,6 +690,7 @@
     if (signupInvite) signupInvite.hidden = true;
     hideUnconfirmedAccount();
     sessionStorage.setItem('ovr-auth-type', 'customer');
+    sessionStorage.setItem('ovr-auth-source', 'login');
     say('Connexion…');
     const submit = loginForm.querySelector('[type="submit"]');
     if (submit) submit.disabled = true;
@@ -690,6 +698,7 @@
       const { error } = await client.auth.signInWithPassword({ email: values.email, password: values.password });
       if (error) {
         sessionStorage.removeItem('ovr-auth-type');
+        sessionStorage.removeItem('ovr-auth-source');
         const isUnconfirmed = error.code === 'email_not_confirmed' || /email.*not.*confirm|email_not_confirmed/i.test(error.message || '');
         if (isUnconfirmed) {
           if (signupInvite) signupInvite.hidden = true;
@@ -702,6 +711,7 @@
       }
     } catch (_) {
       sessionStorage.removeItem('ovr-auth-type');
+      sessionStorage.removeItem('ovr-auth-source');
       say('La connexion n’a pas pu aboutir. Vérifiez votre connexion Internet et réessayez.', true);
     } finally {
       if (submit) submit.disabled = false;
