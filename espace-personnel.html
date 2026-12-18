@@ -12,6 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.runtime.js"></script>
   <script src="assets/supabase-client.js" defer></script>
+  <script src="assets/ovr-idle-timeout.js" defer></script>
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="route-simulator.js" defer></script>
   <script src="assets/my-ovr-booking.js" defer></script>
@@ -115,6 +116,11 @@
         <div class="myovr-content">
           <p class="myovr-notice" id="myovr-notice" role="status" aria-live="polite"></p>
           <section class="myovr-view" data-myovr-panel="overview">
+            <section class="myovr-home-welcome-banner" aria-label="Bienvenue dans myOVR">
+              <p class="myovr-eyebrow">VOTRE ESPACE PERSONNEL</p>
+              <h1>Bienvenue sur myOVR, <span data-myovr-home-first-name>cher client</span> !</h1>
+              <p>Avec myOVR, j’ai le confort de rentrer avec ma voiture sans avoir à la conduire !</p>
+            </section>
             <div id="myovr-booking-mount">
               <div class="myovr-booking-layout" id="myovr-booking-layout">
                 <form id="myovr-booking-form" class="myovr-form myovr-booking-form" novalidate>

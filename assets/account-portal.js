@@ -482,6 +482,8 @@
     const firstName = profile.first_name || user.user_metadata?.first_name || '';
     const firstNameNode = get('[data-sidebar-first-name]');
     if (firstNameNode) firstNameNode.textContent = firstName || 'Mon compte';
+    const homeWelcomeName = get('[data-myovr-home-first-name]');
+    if (homeWelcomeName) homeWelcomeName.textContent = firstName || 'cher client';
     get('#account-welcome').textContent = `Bonjour, ${firstName || 'cher client'} !`;
     get('#account-welcome-copy').textContent = 'Où faut-il venir vous chercher ?';
     get('#customer-first-name').value = profile.first_name || '';
@@ -899,6 +901,8 @@
       if (metadataError) throw metadataError;
       get('#account-welcome').textContent = `Bonjour, ${updatedProfile.first_name || 'cher client'} !`;
       get('[data-sidebar-first-name]').textContent = updatedProfile.first_name || 'Mon compte';
+      const homeWelcomeName = get('[data-myovr-home-first-name]');
+      if (homeWelcomeName) homeWelcomeName.textContent = updatedProfile.first_name || 'cher client';
       markAvatar(activeAvatarPath);
       say('Votre profil a été enregistré.');
       await loadOwnedRecords('address');

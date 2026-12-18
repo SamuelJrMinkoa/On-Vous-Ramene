@@ -143,7 +143,6 @@
 .myovr-booking-email-status.is-error{color:#9e2635}
 @media(prefers-reduced-motion:reduce){.myovr-pending-dots i{animation:none}}
 
-
 /* Keep every map overlay on one left guide, with a compact estimate card. */
 .myovr-map-stage .myovr-map-welcome{top:16px!important;left:16px!important;right:auto!important;width:min(395px,calc(100% - 32px))!important}
 .myovr-map-stage .myovr-map-addresses{top:150px!important;left:16px!important;right:auto!important;bottom:auto!important;width:min(395px,calc(100% - 32px))!important}
@@ -170,3 +169,12 @@
 .myovr-service-option .myovr-service-icons svg:nth-child(2){width:14px;height:14px}
 .myovr-service-option.is-selected .myovr-service-icons{background:linear-gradient(140deg,#7028e8,#35bde6)}
 @media(max-width:720px){.myovr-estimate-booking-cta{min-height:34px}.myovr-service-icons{flex-basis:76px;width:76px}.myovr-service-icons svg{width:20px;height:20px}}
+
+/* Home greeting banner, separate from the map's route controls. */
+.myovr-home-welcome-banner{margin:0 0 16px;padding:20px clamp(18px,3vw,30px);border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line));border-radius:18px;background:linear-gradient(112deg,var(--surface),var(--surface-soft) 64%,var(--tint));box-shadow:var(--shadow)}
+.myovr-home-welcome-banner .myovr-eyebrow{margin:0 0 4px;color:var(--accent);font-size:10px;font-weight:850;letter-spacing:.14em}
+.myovr-home-welcome-banner h1{margin:0;color:var(--text);font-size:clamp(23px,3vw,34px);font-weight:850;letter-spacing:-.035em;line-height:1.15}
+.myovr-home-welcome-banner>p:last-child{margin:7px 0 0;color:var(--muted);font-size:clamp(14px,1.4vw,17px);font-weight:650;line-height:1.45}
+.myovr-app[data-theme="normal"] .myovr-home-welcome-banner{border-color:#7028e833;background:linear-gradient(112deg,#fff,#f8f2ff 64%,#e9fbff)}
+.myovr-app[data-theme="black"] .myovr-home-welcome-banner{border-color:#ad8aff55;background:linear-gradient(112deg,#1b1c25,#20212c 64%,#282333)}
+@media(max-width:720px){.myovr-home-welcome-banner{margin-bottom:12px;padding:16px;border-radius:15px}.myovr-home-welcome-banner h1{font-size:23px}.myovr-home-welcome-banner>p:last-child{font-size:14px}}

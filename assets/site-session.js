@@ -46,10 +46,13 @@
     }
 
     if (generation !== renderGeneration) return;
-    // An explicit database role takes precedence. Legacy customers whose role
-    // row is not exposed by RLS can still be recognized through Auth metadata.
     const metadata = user.user_metadata || {};
-    const isCustomer = role ? role === 'customer' : metadata.account_type === 'customer';
+    // An explicit database role remains authoritative. Auth metadata is a
+    // fallback for older customer accounts when their self-role row is not
+    // available to the public-page session check.
+    const isCustomer = role === 'customer'
+      || (role == null && metadata.account_type === 'customer')
+      || (role == null && !metadata.account_type && Boolean(profile));
     if (!isCustomer) {
       restoreCta();
       return;

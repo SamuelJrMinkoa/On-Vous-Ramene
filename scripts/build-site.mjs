@@ -11,7 +11,7 @@ for (const file of files) {
   const source = await readFile(new URL('../' + file, import.meta.url), 'utf8');
   const isPublicWithHeader = /<header class="site-header"/.test(source) && !/espace-personnel|espace-professionnel|administration/.test(file);
   const injected = isPublicWithHeader
-    ? source.replace('</body>', '<link rel="stylesheet" href="assets/site-session.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/supabase-config.runtime.js"></script><script src="assets/supabase-client.js"></script><script src="assets/site-session.js" defer></script></body>')
+    ? source.replace('</body>', '<link rel="stylesheet" href="assets/site-session.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/supabase-config.runtime.js"></script><script src="assets/supabase-client.js"></script><script src="assets/ovr-idle-timeout.js" defer></script><script src="assets/site-session.js" defer></script></body>')
     : source;
   await writeFile(new URL('../dist/' + file, import.meta.url), injected, 'utf8');
 }
