@@ -803,6 +803,7 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 .press-publication-brand>img{display:block;width:min(380px,85vw);max-width:none;height:96px;object-fit:contain;object-position:left center;filter:drop-shadow(0 2px 9px rgba(0,0,0,.26))}
 .press-publication-brand .press-article-media{margin:0}
 .press-publication-brand img[src*="squarelab-logo-transparent"]{box-sizing:border-box;width:min(340px,78vw);height:145px;padding:9px 13px;border-radius:10px;background:rgba(255,255,255,.97)}
+.press-publication-brand img[src*="logo-le-connecteur"]{box-sizing:border-box;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.97)}
 .press-original-excerpt>p:not(.eyebrow){margin:0 0 16px;color:var(--soft-white);font-size:16px;line-height:1.8}
 .press-original-excerpt blockquote p{margin:0 0 16px;color:var(--white);font-family:var(--font-body);font-size:16px;font-weight:500;line-height:1.8}
 .press-original-excerpt blockquote p:last-child{margin-bottom:0}
