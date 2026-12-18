@@ -7,13 +7,16 @@
   }
   // Keep OVR Club authentication in its own browser storage slot so a
   // professional login never replaces an active myOVR customer session.
-  const pageName = location.pathname.split("/").pop().toLowerCase();
+  // Netlify clean URLs keep the extensionless pathname (for example,
+  // /espace-professionnel) even though they serve the .html file. Normalize
+  // both forms before selecting the isolated OVR Club session store.
+  const pageName = location.pathname.split("/").pop().toLowerCase().replace(/\.html$/, "");
   const isProfessionalAuthPage = [
-    "espace-professionnel.html",
-    "creation-compte-professionnel.html",
-    "mot-de-passe-oublie-professionnel.html",
+    "espace-professionnel",
+    "creation-compte-professionnel",
+    "mot-de-passe-oublie-professionnel",
   ].includes(pageName) || (
-    pageName === "reinitialiser-mot-de-passe.html"
+    pageName === "reinitialiser-mot-de-passe"
     && new URLSearchParams(location.search).get("space") === "professional"
   );
   const projectRef = new URL(config.url).hostname.split(".")[0];
