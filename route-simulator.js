@@ -465,9 +465,9 @@
           }
         : {
             top: Math.ceil(Math.max(24, formRect.bottom - mapRect.top + 18)),
-            right: Math.ceil(Math.max(24, mapRect.right - resultRect.left + 18)),
-            bottom: Math.ceil(Math.max(24, mapRect.bottom - resultRect.top + 18)),
-            left: Math.ceil(Math.max(24, formRect.right - mapRect.left + 18)),
+            right: 24,
+            bottom: 24,
+            left: Math.ceil(Math.max(formRect.right, resultRect.right) - mapRect.left + 18),
           };
       this.map.fitBounds(bounds, { padding, maxZoom: 14, duration: reducedMotion.matches ? 0 : 900 });
       this.setPoint("ovr-start", origin.coordinates, "D", "Départ");

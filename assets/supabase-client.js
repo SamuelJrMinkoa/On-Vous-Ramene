@@ -5,7 +5,41 @@
     window.ovrSupabaseSetupError = !window.supabase ? "La bibliothèque Supabase n’a pas pu être chargée. Vérifiez votre connexion." : "Supabase n’est pas encore configuré. Suivez le guide SUPABASE-SETUP.md.";
     return;
   }
+  // Keep OVR Club authentication in its own browser storage slot so a
+  // professional login never replaces an active myOVR customer session.
+  const pageName = location.pathname.split("/").pop().toLowerCase();
+  const isProfessionalAuthPage = [
+    "espace-professionnel.html",
+    "creation-compte-professionnel.html",
+    "mot-de-passe-oublie-professionnel.html",
+  ].includes(pageName) || (
+    pageName === "reinitialiser-mot-de-passe.html"
+    && new URLSearchParams(location.search).get("space") === "professional"
+  );
+  const projectRef = new URL(config.url).hostname.split(".")[0];
+  const professionalStorageKey = `ovr-professional-${projectRef}-auth-token`;
+  if (isProfessionalAuthPage) {
+    // Preserve an existing OVR Club login created before sessions were split.
+    // Move only a clearly marked professional session, never a myOVR session.
+    try {
+      const standardStorageKey = `sb-${projectRef}-auth-token`;
+      if (!localStorage.getItem(professionalStorageKey)) {
+        const savedSession = JSON.parse(localStorage.getItem(standardStorageKey) || "null");
+        if (savedSession?.user?.user_metadata?.account_type === "professional") {
+          localStorage.setItem(professionalStorageKey, JSON.stringify(savedSession));
+          localStorage.removeItem(standardStorageKey);
+        }
+      }
+    } catch (_) {
+      // Private browsing or storage restrictions should still allow sign-in.
+    }
+  }
   window.ovrSupabase = window.supabase.createClient(config.url, config.anonKey, {
-    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true,
+      ...(isProfessionalAuthPage ? { storageKey: professionalStorageKey } : {}),
+    },
   });
 })();

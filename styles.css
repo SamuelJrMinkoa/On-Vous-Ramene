@@ -655,6 +655,27 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 @media(max-width:700px){ovr-route-simulator.page-wrap{width:calc(100% - 28px);margin-bottom:36px}.route-map-wrap{height:690px;min-height:690px;border-radius:18px}.route-form-floating{top:12px;left:12px;width:calc(100% - 24px);padding:13px}.route-map-logo{top:295px;right:auto;left:14px;width:83px;height:42px}.route-result-floating{right:10px;bottom:39px;width:calc(100% - 20px);padding:13px}.route-result-floating .route-stats{gap:10px 14px}.route-result-floating .route-stat:last-child strong{font-size:23px}.route-attribution-note{right:8px;bottom:6px;font-size:9px}.route-map .maplibregl-ctrl-top-right{top:295px}}
 @media(max-width:390px){.route-map-wrap{height:730px;min-height:730px}.route-map-logo,.route-map .maplibregl-ctrl-top-right{top:305px}.route-result-floating .route-addresses p{grid-template-columns:52px minmax(0,1fr);font-size:11px}}
 @media(prefers-reduced-motion:reduce){.route-map.is-calculating:after{animation:none;border-top-color:rgba(112,40,232,.18)}}
+
+/* OVR Club event information and its dedicated contact page. */
+.professional-theme .pro-how-it-works{max-width:1160px}
+.professional-theme .pro-event-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0 14px;padding:0;list-style:none}
+.professional-theme .pro-event-steps li{display:flex;align-items:flex-start;gap:14px;padding:20px;border:1px solid rgba(220,180,83,.28);border-radius:16px;background:linear-gradient(145deg,rgba(32,29,22,.86),rgba(8,8,8,.95))}
+.professional-theme .pro-event-steps li>span{display:grid;flex:0 0 38px;width:38px;height:38px;place-items:center;border:1px solid rgba(226,191,99,.48);border-radius:12px;background:rgba(199,154,57,.12);color:#e2bf63;font-weight:850}
+.professional-theme .pro-event-steps h3{margin:2px 0 8px;color:#f5dc9a;font-size:17px}
+.professional-theme .pro-event-steps p,.professional-theme .pro-event-note{margin:0;color:rgba(255,255,255,.76);font-size:14px;line-height:1.65}
+.professional-theme .pro-event-note{padding:12px 15px;border-left:3px solid #e2bf63;background:rgba(199,154,57,.08)}
+.professional-theme .pro-contact-card>.button{margin-top:14px}
+.professional-contact-page .pro-contact-page-section{display:flex;justify-content:center}
+.professional-contact-page .pro-contact-card{width:min(720px,100%);padding:clamp(22px,4vw,38px);border:1px solid rgba(220,180,83,.32);border-radius:22px;background:linear-gradient(145deg,rgba(32,29,22,.94),rgba(8,8,8,.98));box-shadow:0 22px 58px rgba(0,0,0,.32)}
+.professional-contact-page .project-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.professional-contact-page .project-form .message-field,.professional-contact-page .project-form button,.professional-contact-page .project-form .form-status{grid-column:1/-1}
+@media(max-width:760px){.professional-theme .pro-event-steps{grid-template-columns:1fr}.professional-contact-page .project-form{grid-template-columns:1fr}.professional-contact-page .project-form>*{grid-column:1}}
+
+/* Keep the public estimator's floating panels on the same side of the map. */
+.route-form-floating,.route-result-floating{background:rgba(255,255,255,.64);backdrop-filter:blur(7px) saturate(120%);-webkit-backdrop-filter:blur(7px) saturate(120%)}
+.route-result-floating{right:auto;left:16px}
+.route-form-floating input{background:rgba(255,255,255,.86)}
+@media(max-width:700px){.route-result-floating{right:auto;left:10px;width:calc(100% - 20px)}}
 .route-form-floating{background:rgba(255,255,255,.87);box-shadow:0 14px 36px rgba(16,23,40,.18);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .route-result-floating{background:rgba(255,255,255,.88);box-shadow:0 16px 40px rgba(16,23,40,.2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 
@@ -665,3 +686,9 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 .route-form-floating input{background:rgba(255,255,255,.78)}
 .route-form-floating .address-suggestions{background:rgba(255,255,255,.96)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.route-form-floating,.route-result-floating{background:rgba(255,255,255,.82)}}
+
+/* Final public-map glass settings and one-column placement. */
+.route-form-floating,.route-result-floating{background:rgba(255,255,255,.64);backdrop-filter:blur(7px) saturate(120%);-webkit-backdrop-filter:blur(7px) saturate(120%)}
+.route-result-floating{right:auto;left:16px}
+.route-form-floating input{background:rgba(255,255,255,.86)}
+@media(max-width:700px){.route-result-floating{right:auto;left:10px;width:calc(100% - 20px)}}

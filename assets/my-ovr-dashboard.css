@@ -178,3 +178,11 @@
 .myovr-app[data-theme="normal"] .myovr-home-welcome-banner{border-color:#7028e833;background:linear-gradient(112deg,#fff,#f8f2ff 64%,#e9fbff)}
 .myovr-app[data-theme="black"] .myovr-home-welcome-banner{border-color:#ad8aff55;background:linear-gradient(112deg,#1b1c25,#20212c 64%,#282333)}
 @media(max-width:720px){.myovr-home-welcome-banner{margin-bottom:12px;padding:16px;border-radius:15px}.myovr-home-welcome-banner h1{font-size:23px}.myovr-home-welcome-banner>p:last-child{font-size:14px}}
+
+/* The route prompt is transparent and shows only the pickup question. */
+.myovr-map-stage .myovr-map-welcome{top:16px!important;left:16px!important;right:auto!important;display:block!important;width:min(395px,calc(100% - 32px))!important;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#24113d!important}
+.myovr-map-stage .myovr-map-welcome>img,.myovr-map-stage .myovr-map-welcome .myovr-eyebrow,.myovr-map-stage #account-welcome{display:none!important}
+.myovr-map-stage .myovr-map-welcome #account-welcome-copy{display:block;margin:0;color:#24113d!important;font-size:clamp(18px,2vw,22px);font-weight:850;line-height:1.25;text-shadow:0 1px 5px rgba(255,255,255,.55)}
+.myovr-map-stage .myovr-map-addresses{top:68px!important;left:16px!important;right:auto!important;bottom:auto!important;width:min(395px,calc(100% - 32px))!important}
+.myovr-map-stage.has-route .myovr-map-welcome{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media(max-width:720px){.myovr-map-stage .myovr-map-welcome{top:10px!important;left:10px!important;width:calc(100% - 20px)!important}.myovr-map-stage .myovr-map-welcome #account-welcome-copy{font-size:17px}.myovr-map-stage .myovr-map-addresses{top:55px!important;left:10px!important;width:calc(100% - 20px)!important}}
