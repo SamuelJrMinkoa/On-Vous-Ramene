@@ -626,7 +626,8 @@
       if (authSource === 'login') {
         const { error: otherSessionsError } = await client.auth.signOut({ scope: 'others' });
         if (otherSessionsError) {
-          say('Connexion réussie. Les autres appareils n’ont pas pu être déconnectés pour le moment.', true);
+          await client.auth.signOut({ scope: 'local' });
+          throw new Error('La connexion a été interrompue car les autres appareils n’ont pas pu être déconnectés. Réessayez.');
         }
       }
       await initializeDashboard(user, profile);
