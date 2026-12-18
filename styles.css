@@ -728,7 +728,6 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 .media-feature-card:hover .media-feature-image img{transform:scale(1.035)}
 .home-press.press-spotlight,.home-logo-section.home-partners{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 .press-spotlight::before{display:none}
-.media-feature-copy{min-height:145px}
 .media-feature-copy .media-read-more{margin-top:auto}
 .partner-marquee-card{border:0;border-radius:0;background:transparent;box-shadow:none}
 .partner-marquee-card img{mix-blend-mode:normal}
@@ -779,3 +778,6 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 @media(max-width:900px){.media-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.media-feature-card:last-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}.media-feature-card:last-child .media-feature-image{height:100%;min-height:210px}}
 @media(max-width:700px){.home-press.press-spotlight{grid-template-columns:minmax(0,1fr);gap:16px;padding:19px}.media-feature-grid{grid-template-columns:minmax(0,1fr);gap:13px}.media-feature-card,.media-feature-card:last-child{display:grid;grid-template-columns:115px minmax(0,1fr);grid-template-rows:minmax(0,1fr);border-radius:14px}.media-feature-card:last-child .media-feature-image{height:auto;min-height:190px}.media-feature-image{height:auto;min-height:190px}.media-feature-source{right:7px;bottom:8px;left:8px;font-size:13px}.media-feature-copy{min-height:190px;padding:14px}.media-feature-copy h3{font-size:15px}.media-feature-copy>p:not(.media-feature-kicker){font-size:11px;line-height:1.5}.media-feature-kicker{font-size:8px}.media-read-more{padding:8px 11px;font-size:11px}.partner-marquee-group{gap:8px;padding-right:8px}.partner-marquee-card{min-height:86px;padding:7px;border-radius:11px}.partner-marquee-card img{height:58px}.partner-marquee-track{animation-duration:22s}.press-article-heading h1{font-size:clamp(34px,10vw,48px)}.press-article-visual{height:260px;margin-bottom:27px;border-radius:15px}.press-article-section p{font-size:15px}.press-source-card .button{width:100%}}
 @media(prefers-reduced-motion:reduce){.partner-marquee-track{animation:none;transform:none}.partner-marquee{overflow-x:auto;mask-image:none}.media-feature-card,.media-feature-image img,.media-read-more{transition:none}}
+/* Compact press cards; article excerpts appear on their dedicated pages. */
+.media-feature-copy{min-height:145px}
+@media(max-width:700px){.media-feature-copy{min-height:145px}}
