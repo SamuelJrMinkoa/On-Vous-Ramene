@@ -152,6 +152,8 @@
     clearTimeout(routeTimer); routeController?.abort(); routeSequence += 1;
     points = null; confirmedQuoteCents = null; updateSubmitState();
     const result = document.getElementById('myovr-route-result');
+    const estimateCta = document.getElementById('myovr-estimate-booking-cta');
+    if (estimateCta) estimateCta.hidden = true;
     result?.classList.remove('is-calculating', 'is-ready');
     const estimate = document.getElementById('myovr-booking-estimate');
     const price = document.getElementById('myovr-route-price');
@@ -248,11 +250,15 @@
       drawRoute(points);
       document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
       document.getElementById('myovr-booking-estimate').textContent = `${(distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km · ${Math.ceil(duration / 60)} min`;
+      const estimateCta = document.getElementById('myovr-estimate-booking-cta');
+      if (estimateCta) estimateCta.hidden = false;
       result?.classList.remove('is-calculating'); result?.classList.add('is-ready');
       note('Itinéraire calculé. Complétez la réservation sous la carte.'); updateSubmitState();
     } catch (error) {
       if (error.name === 'AbortError' || sequence !== routeSequence) return;
       points = null; result?.classList.remove('is-calculating', 'is-ready');
+      const estimateCta = document.getElementById('myovr-estimate-booking-cta');
+      if (estimateCta) estimateCta.hidden = true;
       document.getElementById('myovr-route-price').textContent = 'Estimation indisponible';
       document.getElementById('myovr-booking-estimate').textContent = error.message || 'Impossible de calculer cet itinéraire.';
       note(error.message || 'Impossible de calculer cet itinéraire.', true); updateSubmitState(); clearRoute();
@@ -379,6 +385,8 @@
       drawRoute(points);
       document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
       document.getElementById('myovr-booking-estimate').textContent = `${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km · ${Math.ceil(points.duration / 60)} min`;
+      const estimateCta = document.getElementById('myovr-estimate-booking-cta');
+      if (estimateCta) estimateCta.hidden = false;
       document.getElementById('myovr-route-result')?.classList.add('is-ready');
       note('Votre estimation a été reprise. Choisissez le service, le véhicule et l’horaire pour finaliser la demande.');
       return true;

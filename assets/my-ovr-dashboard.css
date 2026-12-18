@@ -157,3 +157,16 @@
   .myovr-map-stage .myovr-route-result{left:10px!important;right:auto!important;bottom:34px!important;width:min(230px,calc(100% - 20px))!important;padding:10px 12px!important}
   .myovr-map-stage .myovr-route-price{font-size:24px!important}
 }
+
+
+/* The overview is an estimate entry point. Booking details only appear in the booking view. */
+#myovr-booking-mount .myovr-booking-details{display:none!important}
+#myovr-booking-panel-mount .myovr-estimate-booking-cta{display:none!important}
+.myovr-estimate-booking-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:36px;margin-top:3px;padding:8px 11px;border:0;border-radius:10px;background:linear-gradient(105deg,#7028e8,#35bde6);color:#fff;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 5px 13px rgba(72,40,180,.2);transition:transform .18s ease,box-shadow .18s ease}
+.myovr-estimate-booking-cta:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(72,40,180,.28)}
+.myovr-estimate-booking-cta[hidden]{display:none!important}
+.myovr-service-icons{display:flex;flex:0 0 88px;align-items:center;justify-content:center;gap:4px;width:88px;height:38px;border-radius:12px;background:linear-gradient(140deg,var(--accent),var(--cyan));color:#fff}
+.myovr-service-icons svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.myovr-service-option .myovr-service-icons svg:nth-child(2){width:14px;height:14px}
+.myovr-service-option.is-selected .myovr-service-icons{background:linear-gradient(140deg,#7028e8,#35bde6)}
+@media(max-width:720px){.myovr-estimate-booking-cta{min-height:34px}.myovr-service-icons{flex-basis:76px;width:76px}.myovr-service-icons svg{width:20px;height:20px}}
