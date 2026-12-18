@@ -2,8 +2,6 @@
   const client = window.ovrSupabase;
   const form = document.getElementById("signup-form");
   const notice = document.getElementById("portal-notice");
-  const confirmation = document.getElementById("signup-confirmation");
-  const resendConfirmation = document.getElementById("professional-resend-confirmation");
   if (!form || !notice) return;
 
   const say = (text, bad = false) => {
@@ -48,17 +46,6 @@
   }
 
   const workspace = document.getElementById("professional-workspace");
-  if (workspace && !document.getElementById("professional-modules")) {
-    const modules = document.createElement("section");
-    modules.id = "professional-modules";
-    modules.className = "portal-card";
-    modules.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> ESPACE ENTREPRISE</p><h2>Gestion professionnelle</h2></div><img class="enterprise-keys-illustration" src="assets/quokka-remise-cles.png" alt="Le Quokka OVR Entreprise remet les clés au client" loading="lazy"></div><div class="dashboard-grid"><a href="https://onvousramene.simplybook.it/v2/" target="_blank" rel="noopener">Réserver un trajet</a><button type="button" data-pro-coming>Mes réservations</button><button type="button" data-pro-coming>Historique des courses</button><button type="button" data-pro-coming>Mes factures</button><button type="button" data-pro-coming>Collaborateurs · structure à venir</button><a href="#profile-form">Paramètres du compte</a></div><p class="portal-copy">Les rubriques sans données restent en préparation et ne présentent aucun historique ou document fictif.</p>';
-    workspace.prepend(modules);
-    modules.addEventListener("click", (event) => {
-      if (event.target.matches("[data-pro-coming]")) say("Cette rubrique n’est pas encore reliée à une source de données OVR.");
-    });
-  }
-
   const signupGate = document.createElement("p");
   signupGate.className = "account-switch";
   signupGate.innerHTML = 'Le choix du type de compte se fait avant l’inscription. <a href="choix-compte.html">Choisir mon espace</a>';
@@ -75,41 +62,19 @@
     document.getElementById("login-form")?.append(link);
   }
 
-  const oauthConsent = document.createElement("label");
-  oauthConsent.className = "consent-row oauth-consent";
-  oauthConsent.innerHTML = '<input type="checkbox"><span>Pour créer un nouveau compte, j’accepte les CGU et la politique de confidentialité.</span>';
-  document.getElementById("google-login").before(oauthConsent);
-
-  const appleButton = document.createElement("button");
-  appleButton.type = "button";
-  appleButton.id = "apple-login";
-  appleButton.className = "button button-secondary google-auth social-button apple-button";
-  appleButton.innerHTML = '<svg class="brand-auth-mark apple-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.14c.02 2.2 1.93 2.93 1.95 2.94-.02.05-.3 1.02-1 2.02-.6.86-1.22 1.72-2.2 1.74-.96.02-1.27-.56-2.37-.56-1.1 0-1.45.54-2.36.58-.95.04-1.67-.93-2.27-1.78-1.23-1.78-2.17-5.03-.9-7.22.63-1.09 1.76-1.78 2.98-1.8.93-.02 1.8.63 2.37.63.57 0 1.64-.78 2.77-.67.47.02 1.8.19 2.65 1.43-.07.04-1.58.92-1.62 2.69ZM14.55 5.3c.5-.6.84-1.44.75-2.27-.72.03-1.6.48-2.12 1.08-.47.53-.88 1.38-.77 2.2.81.06 1.64-.41 2.14-1.01Z"/></svg> Continuer avec Apple';
-  document.getElementById("google-login").after(appleButton);
   const googleButton = document.getElementById("google-login");
   googleButton.classList.add("social-button");
   googleButton.innerHTML = '<svg class="brand-auth-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.31v2.77h3.57c2.08-1.92 3.27-4.75 3.27-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.15a11 11 0 0 0 0 9.88z"/><path fill="#EA4335" d="M12 5.37c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.1 14.97 1 12 1a11 11 0 0 0-9.85 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37z"/></svg> Continuer avec Google';
 
-  googleButton.addEventListener("click", (event) => {
-    if (!oauthConsent.querySelector("input").checked) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      say("Acceptez les conditions avant de continuer avec Google.", true);
-      return;
-    }
-    sessionStorage.setItem("ovr-auth-type", "professional");
-    sessionStorage.setItem("ovr-oauth-consent", "yes");
-  }, true);
-
-  const oauth = async (provider) => {
+  googleButton.addEventListener("click", async (event) => {
+    event.preventDefault();
     if (!client) return say(window.ovrSupabaseSetupError || "Supabase n’est pas configuré.", true);
-    if (!oauthConsent.querySelector("input").checked) return say("Acceptez les conditions avant de continuer avec un compte externe.", true);
     sessionStorage.setItem("ovr-auth-type", "professional");
+    sessionStorage.setItem("ovr-oauth-flow", "professional");
     sessionStorage.setItem("ovr-oauth-consent", "yes");
-    const { error } = await client.auth.signInWithOAuth({ provider, options: { redirectTo: new URL("espace-professionnel.html", location.href).href } });
-    if (error) say(error.message, true);
-  };
-  appleButton.addEventListener("click", () => oauth("apple"));
+    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: new URL("creation-compte-professionnel.html?oauth=1", location.origin).href } });
+    if (error) say("La connexion Google n’a pas pu démarrer. Réessayez.", true);
+  });
 
   const completeCompany = async (accountData) => {
     const siret = String(accountData.siret || "").replace(/\D/g, "");
@@ -149,7 +114,7 @@
 
     say("Création du compte professionnel…");
     const options = {
-      emailRedirectTo: new URL("espace-professionnel.html", location.href).href,
+      emailRedirectTo: new URL("espace-professionnel.html?email-confirmed=1", location.origin).href,
       data: { account_type: "professional", first_name: data.first_name, last_name: data.last_name, phone: data.phone, business_name: data.business_name, siret, address: data.address, terms_accepted: true, privacy_accepted: true },
     };
     const submit = form.querySelector('[type="submit"]');
@@ -158,15 +123,16 @@
       const { data: result, error } = await client.auth.signUp({ email: data.email.trim(), password: data.password, options });
       if (error) return say(frenchAuthError(error), true);
       if (!result?.user) return say("Supabase n’a pas confirmé la création du compte. Réessayez.", true);
-      sessionStorage.setItem("ovr-pending-professional-email", data.email.trim());
       sessionStorage.removeItem("ovr-signup-type");
-      if (!result.session) {
-        form.hidden = true;
-        document.querySelector(".social-login")?.setAttribute("hidden", "");
-        document.querySelector(".account-divider")?.setAttribute("hidden", "");
-        if (confirmation) confirmation.hidden = false;
-        if (resendConfirmation) resendConfirmation.hidden = false;
-        say("Votre compte a été créé. Vérifiez votre boîte e-mail pour confirmer l’adresse et activer l’accès professionnel.");
+      if (!result.session || !result.user.email_confirmed_at) {
+        const pendingEmail = data.email.trim();
+        let confirmationRequested = Boolean(result.user.confirmation_sent_at);
+        if (!confirmationRequested) {
+          const { error: resendError } = await client.auth.resend({ type: "signup", email: pendingEmail, options: { emailRedirectTo: new URL("/espace-professionnel.html?email-confirmed=1", location.origin).href } });
+          confirmationRequested = !resendError;
+        }
+        const delivery = confirmationRequested ? "requested" : "unknown";
+        location.replace("espace-professionnel.html?signup=confirmation&delivery=" + delivery);
         return;
       }
       say("Compte créé. Ouverture de votre espace professionnel…");
@@ -183,17 +149,6 @@
     if (detail.includes("rate limit") || detail.includes("too many")) return "Trop de tentatives. Patientez quelques minutes avant de réessayer.";
     return "La création du compte a échoué. Vérifiez les informations saisies puis réessayez. Si le problème persiste, contactez OVR.";
   }
-
-  resendConfirmation?.addEventListener("click", async () => {
-    const email = sessionStorage.getItem("ovr-pending-professional-email");
-    if (!email) return say("Recommencez l’inscription ou contactez OVR pour demander un nouveau lien.", true);
-    resendConfirmation.disabled = true;
-    try {
-      const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: new URL("/espace-professionnel.html", location.origin).href } });
-      say(error ? "Le renvoi a échoué. Réessayez plus tard ou contactez OVR." : "Si l’inscription attend une confirmation, un nouvel e-mail va être envoyé.", !!error);
-    } catch (_) { say("Le renvoi a échoué. Vérifiez votre connexion puis réessayez.", true); }
-    finally { resendConfirmation.disabled = false; }
-  });
 
   const prepareOAuthCompany = async (session) => {
     if (!session?.user || sessionStorage.getItem("ovr-auth-type") !== "professional" || sessionStorage.getItem("ovr-oauth-consent") !== "yes") return;

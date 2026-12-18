@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   color-scheme: dark;
   --violet-deep: #210B4D;
   --violet-brand: #351078;
@@ -809,3 +809,13 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 .press-original-excerpt blockquote p:last-child{margin-bottom:0}
 .press-original-excerpt h2{margin-bottom:16px}
 @media(max-width:700px){.media-feature-brand{bottom:8px;left:8px;gap:7px}.media-feature-image .media-feature-publication-logo{width:90px;height:35px}.media-feature-card:nth-child(2) .media-feature-image .media-feature-publication-logo{width:94px;height:68px}.media-feature-card:nth-child(3) .media-feature-image .media-feature-publication-logo{width:100px;height:35px}.media-feature-source{font-size:12px}.press-publication-brand>img{width:min(330px,85vw);height:76px}.press-publication-brand img[src*="squarelab-logo-transparent"]{height:120px}}
+
+/* Keep hidden OVR Club signup states hidden despite grid layout rules. */
+.professional-theme [hidden] { display: none !important; }
+.ovrclub-dashboard-header{padding:clamp(22px,4vw,36px);border:1px solid rgba(220,180,83,.38);border-radius:20px;background:radial-gradient(ellipse at 85% 0,rgba(220,180,83,.14),transparent 52%),linear-gradient(145deg,#211e17,#0b0b0a);box-shadow:0 18px 48px rgba(0,0,0,.24)}
+.ovrclub-dashboard-header h2{margin:5px 0 8px;font-size:clamp(27px,4vw,38px)}
+.ovrclub-dashboard-header>p:last-child{margin:0;color:rgba(255,255,255,.72);line-height:1.6}
+.ovrclub-dashboard-nav{display:flex;flex-wrap:wrap;gap:10px}
+.ovrclub-dashboard-nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid rgba(220,180,83,.34);border-radius:999px;color:#f1d47f;background:rgba(199,154,57,.08);font-weight:700;text-decoration:none;transition:background .18s ease,border-color .18s ease}
+.ovrclub-dashboard-nav a:hover,.ovrclub-dashboard-nav a:focus-visible{border-color:#e2bf63;background:rgba(199,154,57,.18)}
+@media(max-width:700px){.ovrclub-dashboard-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ovrclub-dashboard-nav a{justify-content:center;padding:0 8px;text-align:center;font-size:13px}}

@@ -40,6 +40,8 @@
     }
     setFormValues(document.getElementById("profile-form"), profile);
     setFormValues(document.getElementById("business-form"), business || {});
+    const workspaceNav = document.getElementById("ovrclub-dashboard-nav");
+    if (workspaceNav) workspaceNav.hidden = false;
     document.getElementById("welcome-title").textContent = "Bienvenue" + (profile.first_name ? ", " + profile.first_name : "");
     const badge = document.getElementById("business-status");
     badge.textContent = business ? statusName(business.status) : "Entreprise à renseigner";
@@ -60,7 +62,26 @@
   async function renderSession(session) {
     if (passwordRecoveryMode) return;
     currentUser = session && session.user;
-    if (!currentUser) { workspace.hidden = true; authPanel.hidden = false; const updated = new URLSearchParams(location.search).get("password-updated") === "1"; message(updated ? "Votre mot de passe a été mis à jour. Vous pouvez vous connecter." : (window.ovrSupabaseSetupError || "Connectez-vous ou créez votre compte entreprise."), !!window.ovrSupabaseSetupError && !updated); return; }
+    if (!currentUser) {
+      workspace.hidden = true; authPanel.hidden = false;
+      const params = new URLSearchParams(location.search);
+      const updated = params.get("password-updated") === "1";
+      if (params.get("signup") === "confirmation") {
+        message(params.get("delivery") === "requested"
+          ? "Compte créé. Consultez la boîte de réception de l’adresse professionnelle et les courriers indésirables, puis confirmez l’adresse avant de vous connecter."
+          : "Compte créé. La confirmation est nécessaire avant l’accès. Si l’e-mail n’arrive pas, vérifiez les spams et contactez OVR pour obtenir de l’aide.", false);
+      } else if (params.get("email-confirmed") === "1") {
+        message("Adresse e-mail confirmée. Connectez-vous pour ouvrir OVR Club.", false);
+      } else {
+        message(updated ? "Votre mot de passe a été mis à jour. Vous pouvez vous connecter." : (window.ovrSupabaseSetupError || "Connectez-vous ou créez votre compte OVR Club."), !!window.ovrSupabaseSetupError && !updated);
+      }
+      return;
+    }
+    if (!currentUser.email_confirmed_at) {
+      workspace.hidden = true; authPanel.hidden = false;
+      message("Votre adresse e-mail doit être confirmée avant l’accès à OVR Club. Consultez le lien reçu et vos courriers indésirables.", true);
+      return;
+    }
     let { data: accountRole, error: roleError } = await client.from("user_roles").select("role").eq("user_id", currentUser.id).maybeSingle();
     const pendingProfessionalOAuth = sessionStorage.getItem("ovr-auth-type") === "professional" && sessionStorage.getItem("ovr-oauth-flow") === "professional";
     if (!roleError && !accountRole && currentUser.user_metadata?.account_type === "customer") { location.replace("espace-personnel.html"); return; }
@@ -100,6 +121,22 @@
     }
     if (!roleError && accountRole?.role === "customer") { location.replace("espace-personnel.html"); return; }
     if (!roleError && accountRole?.role === "admin") { location.replace("administration.html"); return; }
+    if (!roleError && accountRole?.role === "professional") {
+      const { data: business, error: businessError } = await client.from("businesses").select("id").eq("owner_id", currentUser.id).maybeSingle();
+      if (businessError) { message("Nous n’avons pas pu charger le profil de votre entreprise. Réessayez.", true); return; }
+      if (!business) {
+        const metadata = currentUser.user_metadata || {};
+        if (metadata.account_type === "professional" && metadata.terms_accepted === true && metadata.privacy_accepted === true && metadata.business_name && metadata.siret && metadata.address) {
+          const { error: completionError } = await client.rpc("complete_ovr_registration", {
+            account_type: "professional",
+            account_data: { business_name: metadata.business_name, first_name: metadata.first_name || "", last_name: metadata.last_name || "", phone: metadata.phone || "", business_phone: metadata.phone || "", address: metadata.address, siret: metadata.siret, terms_accepted: true, privacy_accepted: true },
+          });
+          if (completionError) { authPanel.hidden = false; workspace.hidden = true; message("Votre adresse est confirmée, mais la création du profil entreprise n’a pas abouti. Contactez OVR pour finaliser l’accès.", true); return; }
+        } else if (metadata.account_type === "professional") {
+          location.replace("creation-compte-professionnel.html?oauth=1"); return;
+        }
+      }
+    }
     if (roleError || !accountRole || !["professional", "admin"].includes(accountRole.role)) { workspace.hidden = true; authPanel.hidden = true; message(roleError ? roleError.message : "Ce compte n’est pas encore finalisé pour l’espace professionnel.", true); return; }
     const { data: profileStatus, error: statusError } = await client.from("profiles").select("account_status").eq("id", currentUser.id).single();
     if (statusError) { workspace.hidden = true; authPanel.hidden = true; message(statusError.message, true); return; }
