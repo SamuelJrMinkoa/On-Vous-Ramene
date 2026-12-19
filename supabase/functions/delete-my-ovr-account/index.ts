@@ -79,7 +79,6 @@ Deno.serve(async (request) => {
     const { data: profile } = await adminClient.from("profiles").select("avatar_path").eq("id", userData.user.id).maybeSingle();
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const sender = Deno.env.get("RESEND_FROM_EMAIL");
-    if (!resendKey || !sender) return response({ error: "L’e-mail de confirmation de suppression n’est pas configuré. Contactez OVR avant de réessayer." }, 503, origin);
     const { error: deleteError } = await adminClient.rpc("delete_ovr_customer_account", { target_user_id: userData.user.id });
     if (deleteError) {
       if (deleteError.code === "23503") return response({ error: deleteError.message }, 409, origin);
@@ -88,18 +87,36 @@ Deno.serve(async (request) => {
     }
 
     if (typeof profile?.avatar_path === "string" && profile.avatar_path.startsWith(`${userData.user.id}/`)) {
-      const { error: avatarError } = await adminClient.storage.from("my-ovr-avatars").remove([profile.avatar_path]);
-      if (avatarError) console.error("An orphaned private OVR avatar requires cleanup.");
+      try {
+        const { error: avatarError } = await adminClient.storage.from("my-ovr-avatars").remove([profile.avatar_path]);
+        if (avatarError) console.error("An orphaned private OVR avatar requires cleanup.");
+      } catch {
+        console.error("An orphaned private OVR avatar requires cleanup.");
+      }
     }
     const reasonLabels: Record<string, string> = { not_using: "Je n’utilise plus le service", price: "Tarifs trop élevés", coverage: "Zone non couverte", technical: "Problème technique", unsatisfied: "Insatisfaction", privacy: "Préoccupation liée aux données", other: "Autre raison", no_answer: "Ne préfère pas répondre" };
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char] || char));
     const emailHtml = `<div style="font-family:Arial,sans-serif;color:#24113d"><div style="background:#351078;padding:24px;color:#fff;text-align:center"><strong style="font-size:24px">OVR</strong><div style="color:#35e7f2">On Vous Ramène</div></div><main style="padding:28px"><h1 style="color:#351078">Confirmation de suppression</h1><p>Votre compte My OVR et ses données personnelles ont été supprimés.</p><p>Si vous n’êtes pas à l’origine de cette demande, contactez <a href="mailto:contact@onvousramene.fr">contact@onvousramene.fr</a>.</p></main></div>`;
-    const sent = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: sender, to: [userData.user.email], subject: "Confirmation de suppression de votre compte My OVR", html: emailHtml }) });
-    if (!sent.ok) console.error("My OVR deletion confirmation email could not be delivered.");
     const adminHtml = `<p>Suppression d’un compte My OVR</p><p>E-mail : ${escapeHtml(userData.user.email)}</p><p>Motif : ${escapeHtml(reasonLabels[reason] || reason)}</p><p>Commentaire : ${escapeHtml(comment || "Aucun")}</p>`;
-    const adminSent = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: sender, to: ["contact@onvousramene.fr"], subject: "Suppression d’un compte My OVR", html: adminHtml }) });
-    if (!adminSent.ok) console.error("My OVR deletion notice could not be delivered to OVR.");
-    return response({ deleted: true, confirmationEmailSent: sent.ok, adminNoticeSent: adminSent.ok }, 200, origin);
+    let confirmationEmailSent = false;
+    let adminNoticeSent = false;
+    if (resendKey && sender) {
+      try {
+        const sent = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: sender, to: [userData.user.email], subject: "Confirmation de suppression de votre compte My OVR", html: emailHtml }) });
+        confirmationEmailSent = sent.ok;
+      } catch {
+        console.error("My OVR deletion confirmation email could not be delivered.");
+      }
+      try {
+        const adminSent = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: sender, to: ["contact@onvousramene.fr"], subject: "Suppression d’un compte My OVR", html: adminHtml }) });
+        adminNoticeSent = adminSent.ok;
+      } catch {
+        console.error("My OVR deletion notice could not be delivered to OVR.");
+      }
+    } else {
+      console.error("My OVR deletion emails are missing their server configuration.");
+    }
+    return response({ deleted: true, confirmationEmailSent, adminNoticeSent }, 200, origin);
   } catch (error) {
     console.error("My OVR account deletion failed", error instanceof Error ? error.message : "unknown error");
     return response({ error: "Une erreur est survenue pendant la suppression. Contactez OVR." }, 500, origin);
