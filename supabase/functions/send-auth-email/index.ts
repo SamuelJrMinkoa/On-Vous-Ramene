@@ -13,7 +13,8 @@ const ALLOWED_ACTIONS = new Set([
 function reply(body: unknown, status: number) {
   return new Response(body === null ? null : JSON.stringify(body), {
     status,
-    headers: body === null ? undefined : { "Content-Type": "application/json; charset=utf-8" },
+    // Supabase Auth requires a Content-Type header even for an empty success response.
+    headers: { "Content-Type": "application/json; charset=utf-8" },
   });
 }
 

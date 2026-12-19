@@ -189,8 +189,10 @@
     form.hidden = false;
     signupGate.hidden = true;
     document.getElementById("auth-panel").hidden = false;
-    workspace.hidden = true;
-    form.querySelector("h3").textContent = "Compléter le compte professionnel";
+    // The signup page does not include the workspace dashboard.
+    if (workspace) workspace.hidden = true;
+    const completionHeading = form.querySelector("h3");
+    if (completionHeading) completionHeading.textContent = "Compléter le compte professionnel";
     say("Complétez les informations de votre entreprise pour finaliser votre inscription.");
   };
   if (client) {

@@ -19,7 +19,7 @@
   if (space === "professional") {
     document.body.classList.add("professional-theme");
     const logo = document.querySelector("#reset-brand img");
-    if (logo) { logo.src = "assets/logo-ovr-entreprise-official.png"; logo.alt = "OVR Professionnel"; }
+    if (logo) { logo.src = "assets/ovrclub_logo_entreprise-dark.png"; logo.alt = "OVR Club"; }
   }
   if (!client) {
     form.hidden = true;
