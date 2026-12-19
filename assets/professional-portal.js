@@ -196,7 +196,7 @@
     }
   });
   document.getElementById("login-form").addEventListener("submit", async (event) => {
-    event.preventDefault(); const form = event.currentTarget; const data = formObject(form); if (signupInvite) signupInvite.hidden = true; message("Connexion…", false);
+    event.preventDefault(); const form = event.currentTarget; const data = formObject(form); message("Connexion…", false);
     sessionStorage.setItem("ovr-auth-type", "professional");
     sessionStorage.setItem("ovr-oauth-flow", "professional");
     const submit = form.querySelector('[type="submit"]'); if (submit) submit.disabled = true;

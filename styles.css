@@ -819,3 +819,10 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 .ovrclub-dashboard-nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid rgba(220,180,83,.34);border-radius:999px;color:#f1d47f;background:rgba(199,154,57,.08);font-weight:700;text-decoration:none;transition:background .18s ease,border-color .18s ease}
 .ovrclub-dashboard-nav a:hover,.ovrclub-dashboard-nav a:focus-visible{border-color:#e2bf63;background:rgba(199,154,57,.18)}
 @media(max-width:700px){.ovrclub-dashboard-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ovrclub-dashboard-nav a{justify-content:center;padding:0 8px;text-align:center;font-size:13px}}
+.professional-auth-columns{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(250px,.8fr);align-items:stretch;gap:24px;max-width:none!important}
+.professional-auth-main{min-width:0;max-width:none!important}
+.professional-register-card{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:13px;padding:clamp(20px,3vw,30px);border:1px solid rgba(220,180,83,.34);border-radius:16px;background:linear-gradient(145deg,rgba(199,154,57,.1),rgba(8,8,8,.35))}
+.professional-register-card h2{margin:0;color:#fff;font-size:clamp(21px,2.4vw,27px)}
+.professional-register-card p{margin:0;color:rgba(255,255,255,.72);line-height:1.55}
+.professional-register-card .button{margin-top:5px;text-align:center}
+@media(max-width:760px){.professional-auth-columns{grid-template-columns:minmax(0,1fr)}.professional-register-card{align-items:center;text-align:center}}
