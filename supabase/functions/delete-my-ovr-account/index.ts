@@ -19,6 +19,11 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char] || char));
 }
 
+function myOvrSender(sender: string) {
+  const address = sender.match(/<([^>]+)>/)?.[1]?.trim() || sender.trim();
+  return `myOVR <${address}>`;
+}
+
 async function codeDigest(serviceKey: string, userId: string, email: string, code: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(serviceKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${userId}:${email.toLowerCase()}:${code}`)));
@@ -41,7 +46,7 @@ async function sendDeletionCode(email: string, firstName: string, code: string, 
   const sent = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `myovr-delete-code/${crypto.randomUUID()}` },
-    body: JSON.stringify({ from: sender, to: [email], subject: "myOVR — votre code de vérification pour supprimer votre compte", html, text }),
+    body: JSON.stringify({ from: myOvrSender(sender), to: [email], subject: "myOVR — votre code de vérification pour supprimer votre compte", html, text }),
     signal: AbortSignal.timeout(10000),
   });
   if (!sent.ok) {
@@ -155,7 +160,7 @@ Deno.serve(async (request) => {
     if (resendKey && sender) {
       const sendNotice = async (to: string, subject: string, html: string) => {
         try {
-          const sent = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json", "Idempotency-Key": `myovr-account-deleted/${user.id}/${to}` }, body: JSON.stringify({ from: sender, to: [to], subject, html }) });
+          const sent = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json", "Idempotency-Key": `myovr-account-deleted/${user.id}/${to}` }, body: JSON.stringify({ from: myOvrSender(sender), to: [to], subject, html }) });
           return sent.ok;
         } catch { return false; }
       };
