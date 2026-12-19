@@ -1064,16 +1064,11 @@
     try {
       const email = activeUser?.email;
       if (!email) throw new Error('Reconnectez-vous avant de demander la suppression de votre compte.');
-      const { error } = await client.auth.signInWithOtp({
-        email,
-        options: {
-          shouldCreateUser: false,
-          emailRedirectTo: 'https://onvousramene.com/espace-personnel.html?account-delete-verification=1',
-        },
-      });
+      const { data, error } = await client.functions.invoke('delete-my-ovr-account', { body: { action: 'request_code' } });
       if (error) throw error;
-      get('#delete-account-error').textContent = 'Un code de vérification vient d’être envoyé à votre adresse e-mail.';
-    } catch (error) { get('#delete-account-error').textContent = error.message || 'Le code n’a pas pu être envoyé. Réessayez.'; }
+      if (data?.sent !== true) throw new Error('Le code n’a pas pu être envoyé. Réessayez.');
+      get('#delete-account-error').textContent = 'Un code de vérification à 8 chiffres vient d’être envoyé à votre adresse e-mail. Il ne vous connecte pas à votre compte.';
+    } catch (error) { get('#delete-account-error').textContent = await getAccountDeletionError(error); }
     finally { button.disabled = false; }
   });
   async function getAccountDeletionError(error) {
@@ -1094,17 +1089,12 @@
       get('#delete-account-error').textContent = 'Saisissez SUPPRIMER pour confirmer.';
       return;
     }
-    const identityCode = String(form.elements.identity_code.value || '').replace(/\D/g, '').slice(0, 10);
-    if (!/^\d{6,10}$/.test(identityCode)) { get('#delete-account-error').textContent = 'Saisissez le code de vérification reçu par e-mail.'; return; }
+    const identityCode = String(form.elements.identity_code.value || '').replace(/\D/g, '');
+    if (!/^\d{8}$/.test(identityCode)) { get('#delete-account-error').textContent = 'Saisissez les 8 chiffres du code de vérification reçu par e-mail.'; return; }
     button.disabled = true;
     get('#delete-account-error').textContent = 'Vérification de votre identité…';
     try {
-      const email = activeUser?.email;
-      if (!email) throw new Error('Reconnectez-vous avant de demander la suppression de votre compte.');
-      const { data: verification, error: verificationError } = await client.auth.verifyOtp({ email, token: identityCode, type: 'email' });
-      if (verificationError) throw verificationError;
-      if (verification.user?.id !== activeUser.id || !verification.session?.access_token) throw new Error('Le code est invalide ou expiré. Demandez-en un nouveau.');
-      const { data, error } = await client.functions.invoke('delete-my-ovr-account', { body: { confirmation: 'SUPPRIMER', reason: form.elements.reason.value, comment: form.elements.comment.value.trim() } });
+      const { data, error } = await client.functions.invoke('delete-my-ovr-account', { body: { identityCode, confirmation: 'SUPPRIMER', reason: form.elements.reason.value, comment: form.elements.comment.value.trim() } });
       if (error) throw error;
       if (data?.deleted !== true) throw new Error('La suppression du compte n’a pas été confirmée par le serveur.');
       location.replace(`index.html?account-deleted=1&email=${data?.confirmationEmailSent ? 'sent' : 'failed'}`);
