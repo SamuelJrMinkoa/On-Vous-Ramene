@@ -98,21 +98,23 @@ export function resolveRedirect(space, action, requested = "") {
   return url.href;
 }
 
-export function renderAuthEmail({ space, action, firstName, email, confirmationUrl = "", token = "", newEmail = "" }) {
+export function renderAuthEmail({ space, action, firstName, email, confirmationUrl = "", token = "", newEmail = "", verificationOnly = false }) {
   const brand = getBrand(space);
   if (!brand) throw new Error("Un espace OVR valide est requis.");
-  const copy = ACTIONS[action] || { subject: "Information de sécurité OVR", title: "Information de sécurité", message: "Une action de sécurité liée à votre compte OVR vient d’être effectuée." };
+  const copy = verificationOnly
+    ? { subject: "Code de vérification pour supprimer votre compte", title: "Vérification de votre identité", message: "Saisissez ce code dans la fenêtre de suppression de compte My OVR. Ce code ne vous connecte pas à votre espace.", button: "" }
+    : ACTIONS[action] || { subject: "Information de sécurité OVR", title: "Information de sécurité", message: "Une action de sécurité liée à votre compte OVR vient d’être effectuée." };
   const name = String(firstName || "").trim();
   const greeting = name ? `Bonjour ${escapeHtml(name)},` : "Bonjour,";
   const safeEmail = escapeHtml(email || "");
   const safeNewEmail = escapeHtml(newEmail || "");
   const safeUrl = confirmationUrl ? escapeHtml(confirmationUrl) : "";
-  const button = safeUrl && copy.button
+  const button = !verificationOnly && safeUrl && copy.button
     ? `<p style="margin:28px 0;text-align:center"><a href="${safeUrl}" style="display:inline-block;padding:15px 24px;border-radius:999px;background:${brand.accent};color:${space === "professional" ? "#11100d" : "#ffffff"};font:bold 15px Arial,sans-serif;text-decoration:none">${escapeHtml(copy.button)}</a></p>`
     : "";
   const code = token ? `<div style="margin:24px auto;padding:18px 22px;max-width:260px;border:1px dashed ${brand.accent};border-radius:14px;text-align:center;font:bold 30px monospace;letter-spacing:7px;color:${brand.text}">${escapeHtml(token)}</div>` : "";
   const info = action === "email_change" && safeNewEmail ? `<p>Nouvelle adresse concernée : <strong>${safeNewEmail}</strong></p>` : "";
   const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:28px 12px;background:${brand.background};font-family:Arial,Helvetica,sans-serif;color:${brand.text}"><div style="max-width:600px;margin:0 auto;border-radius:20px;overflow:hidden;background:${brand.card};box-shadow:0 12px 35px rgba(20,20,30,.12)"><div style="padding:24px 28px;text-align:center;border-bottom:3px solid ${brand.accent}"><img src="${brand.logo}" alt="${escapeHtml(brand.name)}" width="180" style="display:block;width:180px;max-width:70%;height:auto;margin:0 auto"></div><main style="padding:30px 32px 26px"><p style="margin:0 0 12px;color:${brand.accent};font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase">${escapeHtml(brand.name)}</p><h1 style="margin:0 0 18px;font-size:26px;line-height:1.25;color:${brand.text}">${escapeHtml(copy.title)}</h1><p>${greeting}</p><p style="line-height:1.65">${escapeHtml(copy.message)}</p>${info}${action === "email_change" && safeEmail ? `<p>Adresse actuelle : <strong>${safeEmail}</strong></p>` : ""}${button}${code}<p style="font-size:13px;line-height:1.6;opacity:.78">Si vous n’êtes pas à l’origine de cette demande, ignorez ce message ou contactez-nous à <a href="mailto:contact@onvousramene.fr" style="color:${brand.accent}">contact@onvousramene.fr</a>.</p><p style="margin-top:26px">${escapeHtml(brand.signature)}</p></main><footer style="padding:16px 28px;background:rgba(127,127,127,.08);font-size:11px;line-height:1.5;text-align:center">OVR — On Vous Ramène · Ce message est lié à la sécurité de votre compte.</footer></div></body></html>`;
-  const text = `${copy.title}\n\n${name ? `Bonjour ${name},` : "Bonjour,"}\n\n${copy.message}${newEmail ? `\nNouvelle adresse concernée : ${newEmail}` : ""}${confirmationUrl ? `\n\n${copy.button}: ${confirmationUrl}` : ""}${token ? `\n\nCode de vérification : ${token}` : ""}\n\n${brand.signature}\nOVR — On Vous Ramène`;
+  const text = `${copy.title}\n\n${name ? `Bonjour ${name},` : "Bonjour,"}\n\n${copy.message}${newEmail ? `\nNouvelle adresse concernée : ${newEmail}` : ""}${!verificationOnly && confirmationUrl ? `\n\n${copy.button}: ${confirmationUrl}` : ""}${token ? `\n\n${verificationOnly ? "Votre code de vérification" : "Code de vérification"} : ${token}` : ""}\n\n${brand.signature}\nOVR — On Vous Ramène`;
   return { subject: `${brand.name} — ${copy.subject}`, html, text };
 }

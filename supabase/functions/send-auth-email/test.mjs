@@ -37,6 +37,25 @@ test("the selected public portal controls email branding without granting privil
   assert.equal(resolveSpace({ account_type: "customer" }, "", "https://evil.example/espace-professionnel.html"), "customer");
 });
 
+test("account-deletion magic links send a verification code without a login link", () => {
+  const email = renderAuthEmail({
+    space: "customer",
+    action: "magiclink",
+    firstName: "Élodie",
+    email: "elodie@example.fr",
+    confirmationUrl: "https://example.test/auth/verify?token=secret",
+    token: "12345678",
+    verificationOnly: true,
+  });
+  assert.match(email.subject, /Code de vérification/);
+  assert.match(email.html, /12345678/);
+  assert.match(email.html, /ne vous connecte pas/);
+  assert.doesNotMatch(email.html, /href="https:\/\/example\.test\/auth\/verify/);
+  assert.match(email.text, /Votre code de vérification : 12345678/);
+  assert.doesNotMatch(email.text, /Votre lien de connexion/);
+  assert.doesNotMatch(email.text, /https:\/\/example\.test\/auth\/verify/);
+});
+
 test("redirects stay within the account's own domain and portal", () => {
   assert.equal(resolveRedirect("professional", "signup", "https://onvousramene.com/espace-professionnel.html?email-confirmed=1"), "https://onvousramene.com/espace-professionnel.html?email-confirmed=1");
   assert.equal(resolveRedirect("customer", "recovery", "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer"), "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer");

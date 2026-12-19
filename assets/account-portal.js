@@ -1064,7 +1064,13 @@
     try {
       const email = activeUser?.email;
       if (!email) throw new Error('Reconnectez-vous avant de demander la suppression de votre compte.');
-      const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+      const { error } = await client.auth.signInWithOtp({
+        email,
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: 'https://onvousramene.com/espace-personnel.html?account-delete-verification=1',
+        },
+      });
       if (error) throw error;
       get('#delete-account-error').textContent = 'Un code de vérification vient d’être envoyé à votre adresse e-mail.';
     } catch (error) { get('#delete-account-error').textContent = error.message || 'Le code n’a pas pu être envoyé. Réessayez.'; }

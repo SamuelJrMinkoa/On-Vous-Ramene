@@ -101,6 +101,14 @@ Deno.serve(async (request) => {
 
     const metadata = user.user_metadata || {};
     const requestedRedirect = String(emailData.redirect_to || "");
+    let accountDeletionCodeOnly = false;
+    try {
+      const redirectUrl = new URL(requestedRedirect);
+      accountDeletionCodeOnly = action === "magiclink"
+        && ["https://onvousramene.com", "https://www.onvousramene.com"].includes(redirectUrl.origin)
+        && redirectUrl.pathname === "/espace-personnel.html"
+        && redirectUrl.searchParams.get("account-delete-verification") === "1";
+    } catch { /* An invalid redirect is handled by the normal redirect resolver. */ }
     const isAdminRedirect = (() => {
       try { return new URL(requestedRedirect).origin === ADMIN_ORIGIN; } catch { return false; }
     })();
@@ -139,7 +147,7 @@ Deno.serve(async (request) => {
 
     for (const job of jobs) {
       const url = confirmationUrl(projectRef, job.hash || "", action, redirect);
-      const rendered = renderAuthEmail({ space, action, firstName, email: user.email, newEmail: user.new_email, confirmationUrl: url, token: job.token || "" });
+      const rendered = renderAuthEmail({ space, action, firstName, email: user.email, newEmail: user.new_email, confirmationUrl: url, token: job.token || "", verificationOnly: accountDeletionCodeOnly });
       await sendEmail({ ...rendered, from: sender, to: job.to, key: `supabase-auth/${eventId}/${job.suffix}` });
     }
     return reply(null, 200);

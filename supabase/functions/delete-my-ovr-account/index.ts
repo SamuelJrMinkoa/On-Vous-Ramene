@@ -49,8 +49,10 @@ Deno.serve(async (request) => {
     return response({ error: "La suppression sécurisée est temporairement indisponible. Contactez OVR." }, 503, origin);
   }
 
+  let stage = "session";
   try {
     const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    stage = "identity_verification";
     const { data: claimsData, error: claimsError } = await authClient.auth.getClaims(token);
     const claims = claimsData?.claims as Record<string, unknown> | undefined;
     const amr = Array.isArray(claims?.amr) ? claims.amr : [];
@@ -62,23 +64,29 @@ Deno.serve(async (request) => {
     if (claimsError || !claims?.sub || !recentlyVerifiedByEmail) {
       return response({ error: "Confirmez votre identité avec le code envoyé à votre adresse e-mail, puis réessayez." }, 401, origin);
     }
+    stage = "session_check";
     const { data: userData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !userData.user) return response({ error: "Votre session n’est plus valide. Reconnectez-vous." }, 401, origin);
     if (claims.sub !== userData.user.id) return response({ error: "Votre session n’est plus valide. Reconnectez-vous." }, 401, origin);
     if (!userData.user.email) return response({ error: "Aucune adresse e-mail vérifiable n’est associée au compte." }, 400, origin);
 
     const adminClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    stage = "account_permission_check";
     const { data: role, error: roleError } = await adminClient
       .from("user_roles")
       .select("role")
       .eq("user_id", userData.user.id)
       .maybeSingle();
-    if (roleError) throw roleError;
+    if (roleError) {
+      console.error("My OVR account deletion role lookup failed", String((roleError as { code?: unknown }).code || "unknown"));
+      return response({ error: "Impossible de vérifier les droits de ce compte pour le moment. Réessayez ultérieurement ou contactez OVR." }, 503, origin);
+    }
     if (role?.role !== "customer") return response({ error: "Cette action est réservée au compte client My OVR." }, 403, origin);
 
     const { data: profile } = await adminClient.from("profiles").select("avatar_path").eq("id", userData.user.id).maybeSingle();
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const sender = Deno.env.get("RESEND_FROM_EMAIL");
+    stage = "account_deletion";
     const { error: deleteError } = await adminClient.rpc("delete_ovr_customer_account", { target_user_id: userData.user.id });
     if (deleteError) {
       if (deleteError.code === "23503") return response({ error: deleteError.message }, 409, origin);
@@ -118,7 +126,19 @@ Deno.serve(async (request) => {
     }
     return response({ deleted: true, confirmationEmailSent, adminNoticeSent }, 200, origin);
   } catch (error) {
-    console.error("My OVR account deletion failed", error instanceof Error ? error.message : "unknown error");
-    return response({ error: "Une erreur est survenue pendant la suppression. Contactez OVR." }, 500, origin);
+    const detail = error instanceof Error ? `${error.name}: ${error.message}` : (() => {
+      try { return JSON.stringify(error); } catch { return String(error); }
+    })();
+    console.error("My OVR account deletion failed at", stage, detail.slice(0, 500));
+    const message = stage === "identity_verification"
+      ? "Le code de vérification n’a pas pu être contrôlé. Demandez un nouveau code et réessayez."
+      : stage === "session_check"
+        ? "Votre session a expiré. Reconnectez-vous, puis demandez un nouveau code."
+        : stage === "account_permission_check"
+          ? "Impossible de vérifier les droits de ce compte pour le moment. Réessayez ultérieurement ou contactez OVR."
+          : stage === "account_deletion"
+            ? "La suppression n’a pas abouti. Vos données n’ont pas été confirmées comme supprimées. Réessayez ou contactez OVR."
+            : "Une erreur technique empêche la suppression pour le moment. Réessayez ultérieurement ou contactez OVR.";
+    return response({ error: message }, 500, origin);
   }
 });
