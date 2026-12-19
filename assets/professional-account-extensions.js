@@ -126,6 +126,7 @@
       sessionStorage.removeItem("ovr-signup-type");
       if (!result.session || !result.user.email_confirmed_at) {
         const pendingEmail = data.email.trim();
+        sessionStorage.setItem("ovr-professional-pending-email", pendingEmail);
         let confirmationRequested = Boolean(result.user.confirmation_sent_at);
         if (!confirmationRequested) {
           const { error: resendError } = await client.auth.resend({ type: "signup", email: pendingEmail, options: { emailRedirectTo: new URL("/espace-professionnel.html?email-confirmed=1", location.origin).href } });

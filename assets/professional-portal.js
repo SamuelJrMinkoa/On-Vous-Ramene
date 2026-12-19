@@ -67,9 +67,14 @@
       const params = new URLSearchParams(location.search);
       const updated = params.get("password-updated") === "1";
       if (params.get("signup") === "confirmation") {
+        const resendButton = document.getElementById("professional-login-resend-confirmation");
+        if (resendButton) resendButton.hidden = false;
+        const pendingEmail = sessionStorage.getItem("ovr-professional-pending-email");
+        const emailField = document.querySelector('#login-form input[name="email"]');
+        if (pendingEmail && emailField && !emailField.value) emailField.value = pendingEmail;
         message(params.get("delivery") === "requested"
-          ? "Compte créé. Consultez la boîte de réception de l’adresse professionnelle et les courriers indésirables, puis confirmez l’adresse avant de vous connecter."
-          : "Compte créé. La confirmation est nécessaire avant l’accès. Si l’e-mail n’arrive pas, vérifiez les spams et contactez OVR pour obtenir de l’aide.", false);
+          ? "La demande de création a été acceptée. Supabase a accepté la demande d’envoi du lien, sans pouvoir confirmer sa livraison. Vérifiez la boîte de réception et les courriers indésirables."
+          : "La demande de création a été acceptée, mais l’envoi du lien n’a pas pu être confirmé. Vérifiez les spams, puis demandez un nouvel envoi ci-dessous.", params.get("delivery") !== "requested");
       } else if (params.get("email-confirmed") === "1") {
         message("Adresse e-mail confirmée. Connectez-vous pour ouvrir OVR Club.", false);
       } else {
@@ -223,7 +228,7 @@
     message("Vérification de la demande…", false);
     try {
       const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: new URL("/espace-professionnel.html", location.origin).href } });
-      message(error ? "La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR." : "Si cette adresse attend une confirmation, un nouveau lien va être envoyé. Vérifiez aussi vos courriers indésirables.", !!error);
+      message(error ? "Supabase n’a pas accepté le renvoi. Réessayez plus tard ou contactez OVR." : "Supabase a accepté la demande de renvoi. Cela ne confirme pas la livraison. Vérifiez aussi les courriers indésirables.", !!error);
     } catch (_) { message("La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR.", true); }
     finally { resendConfirmation.disabled = false; }
   });
