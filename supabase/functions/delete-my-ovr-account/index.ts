@@ -40,7 +40,8 @@ Deno.serve(async (request) => {
     return response({ error: "Requête invalide." }, 400, origin);
   }
   if (confirmation !== "SUPPRIMER") return response({ error: "Confirmez la suppression dans votre espace." }, 400, origin);
-  if (!/^\d{6}$/.test(identityCode)) return response({ error: "Le code de vérification doit contenir 6 chiffres." }, 400, origin);
+  // Supabase's email OTP length is configurable from 6 to 10 digits.
+  if (!/^\d{6,10}$/.test(identityCode)) return response({ error: "Le code de vérification reçu par e-mail est invalide." }, 400, origin);
   const allowedReasons = new Set(["not_using", "price", "coverage", "technical", "unsatisfied", "privacy", "other", "no_answer"]);
   if (!allowedReasons.has(reason)) return response({ error: "Choisissez un motif de suppression." }, 400, origin);
 
