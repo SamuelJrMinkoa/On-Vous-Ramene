@@ -87,13 +87,6 @@ Deno.serve(async (request) => {
     if (!user.email) return response({ error: "Aucune adresse e-mail vérifiable n’est associée au compte." }, 400, origin);
 
     const adminClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: role, error: roleError } = await adminClient.from("user_roles").select("role").eq("user_id", user.id).maybeSingle();
-    if (roleError) {
-      console.error("My OVR account deletion role lookup failed", String(roleError.code || "unknown"));
-      return response({ error: "Impossible de vérifier les droits de ce compte pour le moment. Réessayez ultérieurement ou contactez OVR." }, 503, origin);
-    }
-    if (role?.role !== "customer") return response({ error: "Cette action est réservée au compte client myOVR." }, 403, origin);
-
     const { data: adminUserData, error: adminUserError } = await adminClient.auth.admin.getUserById(user.id);
     if (adminUserError || !adminUserData.user) return response({ error: "Le compte n’a pas pu être vérifié. Réessayez." }, 503, origin);
     const appMetadata = adminUserData.user.app_metadata || {};
@@ -141,6 +134,7 @@ Deno.serve(async (request) => {
     const { data: profile } = await adminClient.from("profiles").select("avatar_path").eq("id", user.id).maybeSingle();
     const { error: deleteError } = await adminClient.rpc("delete_ovr_customer_account", { target_user_id: user.id });
     if (deleteError) {
+      if (deleteError.code === "P0002") return response({ error: "Cette suppression est réservée à un compte client myOVR actif." }, 403, origin);
       if (deleteError.code === "23503") return response({ error: "Ce compte est lié à des données professionnelles ou administratives qui nécessitent une vérification par OVR. Contactez l’assistance." }, 409, origin);
       console.error("My OVR account deletion RPC failed", String(deleteError.code || "unknown"));
       return response({ error: "La suppression n’a pas abouti. Vos données n’ont pas été supprimées. Demandez un nouveau code et réessayez." }, 500, origin);
