@@ -44,6 +44,50 @@ async function trustedRole(userId: string): Promise<string> {
   return Array.isArray(rows) && rows[0] ? String(rows[0].role || "") : "";
 }
 
+async function professionalAccountDetails(userId: string, metadata: Record<string, unknown>, email: string) {
+  const details = {
+    businessName: String(metadata.business_name || metadata.company_name || "").trim(),
+    legalName: String(metadata.business_legal_name || metadata.legal_name || "").trim(),
+    siret: String(metadata.siret || "").trim(),
+    representative: [metadata.first_name, metadata.last_name].map((part) => String(part || "").trim()).filter(Boolean).join(" "),
+    email,
+  };
+  const url = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return details;
+
+  const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
+  const queryRows = async (table: string, select: string, userColumn: string) => {
+    const query = new URL(`${url}/rest/v1/${table}`);
+    query.searchParams.set("select", select);
+    query.searchParams.set(userColumn, `eq.${userId}`);
+    query.searchParams.set("limit", "1");
+    const response = await fetch(query, { headers, signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return null;
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows[0] || null : null;
+  };
+  try {
+    const [business, profile] = await Promise.all([
+      queryRows("businesses", "name,legal_name,siret", "owner_id"),
+      queryRows("profiles", "first_name,last_name,email", "id"),
+    ]);
+    if (business) {
+      details.businessName ||= String(business.name || "").trim();
+      details.legalName ||= String(business.legal_name || "").trim();
+      details.siret ||= String(business.siret || "").trim();
+    }
+    if (profile) {
+      details.representative ||= [profile.first_name, profile.last_name].map((part) => String(part || "").trim()).filter(Boolean).join(" ");
+      details.email = String(profile.email || email).trim() || email;
+    }
+  } catch {
+    // At signup the profile/business rows may not exist yet. User metadata
+    // contains the actual submitted fields, and missing values stay explicit.
+  }
+  return details;
+}
+
 function validEmail(value: unknown): value is string {
   return typeof value === "string" && value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
@@ -123,6 +167,9 @@ Deno.serve(async (request) => {
     const firstName = String(user.user_metadata?.first_name || user.user_metadata?.given_name || "").slice(0, 100);
     const sender = configuredSender(space);
     if (!sender || !projectRef) return reply({ error: "Expéditeur ou URL Supabase manquant." }, 503);
+    const professional = space === "professional"
+      ? await professionalAccountDetails(String(user.id), metadata, String(user.email))
+      : undefined;
     const eventId = request.headers.get("webhook-id") || crypto.randomUUID();
 
     const jobs: Array<{ to: string; token?: string; hash?: string; suffix: string }> = [];
@@ -139,7 +186,7 @@ Deno.serve(async (request) => {
 
     for (const job of jobs) {
       const url = confirmationUrl(projectRef, job.hash || "", action, redirect);
-      const rendered = renderAuthEmail({ space, action, firstName, email: user.email, newEmail: user.new_email, confirmationUrl: url, token: job.token || "" });
+      const rendered = renderAuthEmail({ space, action, firstName, email: user.email, newEmail: user.new_email, confirmationUrl: url, token: job.token || "", professional });
       await sendEmail({ ...rendered, from: sender, to: job.to, key: `supabase-auth/${eventId}/${job.suffix}` });
     }
     return reply(null, 200);

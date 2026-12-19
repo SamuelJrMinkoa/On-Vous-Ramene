@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderAuthEmail, resolveRedirect, resolveSpace } from "./templates.js";
+import { renderAuthEmail, resolveRedirect, resolveSpace, SUPPORTED_AUTH_ACTIONS } from "./templates.js";
 
-const actions = [
-  "signup", "invite", "recovery", "magiclink", "email_change", "reauthentication",
-  "password_changed_notification", "email_changed_notification", "phone_changed_notification",
-  "identity_linked_notification", "identity_unlinked_notification",
-  "mfa_factor_enrolled_notification", "mfa_factor_unenrolled_notification",
-];
+const actions = SUPPORTED_AUTH_ACTIONS;
 
 test("renders each supported authentication email in French for the three OVR spaces", () => {
   for (const space of ["customer", "professional", "admin"]) {
@@ -21,6 +16,37 @@ test("renders each supported authentication email in French for the three OVR sp
       assert.match(email.text, /L’équipe/);
     }
   }
+});
+
+test("the 13 authentication operations have distinct myOVR and OVR Club copy", () => {
+  assert.equal(actions.length, 13);
+  const professionalSubjects = new Set();
+  const customerSubjects = new Set();
+  for (const action of actions) {
+    const customer = renderAuthEmail({ space: "customer", action, firstName: "Élodie", email: "elodie@example.fr", confirmationUrl: "https://example.test/secure", token: "123456" });
+    const professional = renderAuthEmail({ space: "professional", action, firstName: "Élodie", email: "elodie@example.fr", confirmationUrl: "https://example.test/secure", token: "123456", professional: { businessName: "Cabinet Démo", siret: "12345678901234", representative: "Élodie Martin" } });
+    assert.notEqual(customer.subject, professional.subject, action);
+    professionalSubjects.add(professional.subject);
+    customerSubjects.add(customer.subject);
+    assert.match(professional.html, /Informations relatives à votre compte professionnel/);
+    assert.match(professional.html, /Cabinet Démo/);
+    assert.match(professional.html, /12345678901234/);
+    assert.match(professional.html, /Élodie Martin/);
+    assert.match(professional.html, /elodie@example\.fr/);
+    assert.match(professional.html, /<td[^>]*>Opération<\/td>/);
+    assert.match(professional.html, /ovrclub_logo_entreprise-dark\.png/);
+    assert.match(professional.text, /L’équipe OVR Club – On Vous Ramène/);
+    assert.match(customer.html, /myovr_logo_grandpublic\.png/);
+    assert.match(customer.text, /L’équipe myOVR/);
+  }
+  assert.equal(professionalSubjects.size, 13);
+  assert.equal(customerSubjects.size, 13);
+});
+
+test("professional emails do not invent missing company information", () => {
+  const email = renderAuthEmail({ space: "professional", action: "signup", email: "inscription@example.fr" });
+  assert.equal((email.html.match(/Non renseigné/g) || []).length, 3);
+  assert.match(email.html, /inscription@example\.fr/);
 });
 
 test("admin appearance can only come from the trusted database role", () => {
