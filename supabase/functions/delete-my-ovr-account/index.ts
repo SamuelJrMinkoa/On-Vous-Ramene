@@ -27,21 +27,17 @@ Deno.serve(async (request) => {
   if (!token) return response({ error: "Votre session a expiré. Reconnectez-vous." }, 401, origin);
 
   let confirmation = "";
-  let identityCode = "";
   let reason = "";
   let comment = "";
   try {
     const body = await request.json();
     confirmation = typeof body?.confirmation === "string" ? body.confirmation.trim() : "";
-    identityCode = typeof body?.identityCode === "string" ? body.identityCode.trim() : "";
     reason = typeof body?.reason === "string" ? body.reason.trim() : "";
     comment = typeof body?.comment === "string" ? body.comment.trim().slice(0, 1000) : "";
   } catch {
     return response({ error: "Requête invalide." }, 400, origin);
   }
   if (confirmation !== "SUPPRIMER") return response({ error: "Confirmez la suppression dans votre espace." }, 400, origin);
-  // Supabase's email OTP length is configurable from 6 to 10 digits.
-  if (!/^\d{6,10}$/.test(identityCode)) return response({ error: "Le code de vérification reçu par e-mail est invalide." }, 400, origin);
   const allowedReasons = new Set(["not_using", "price", "coverage", "technical", "unsatisfied", "privacy", "other", "no_answer"]);
   if (!allowedReasons.has(reason)) return response({ error: "Choisissez un motif de suppression." }, 400, origin);
 
@@ -55,17 +51,21 @@ Deno.serve(async (request) => {
 
   try {
     const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: claimsData, error: claimsError } = await authClient.auth.getClaims(token);
+    const claims = claimsData?.claims as Record<string, unknown> | undefined;
+    const amr = Array.isArray(claims?.amr) ? claims.amr : [];
+    const methods = amr.map((item) => typeof item === "string" ? item : (item && typeof item === "object" && "method" in item ? String((item as { method?: unknown }).method || "") : ""));
+    const authTime = Number(claims?.auth_time ?? claims?.iat ?? 0);
+    const recentlyVerifiedByEmail = methods.some((method) => method === "otp" || method === "magiclink")
+      && authTime > 0
+      && Math.floor(Date.now() / 1000) - authTime <= 600;
+    if (claimsError || !claims?.sub || !recentlyVerifiedByEmail) {
+      return response({ error: "Confirmez votre identité avec le code envoyé à votre adresse e-mail, puis réessayez." }, 401, origin);
+    }
     const { data: userData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !userData.user) return response({ error: "Votre session n’est plus valide. Reconnectez-vous." }, 401, origin);
+    if (claims.sub !== userData.user.id) return response({ error: "Votre session n’est plus valide. Reconnectez-vous." }, 401, origin);
     if (!userData.user.email) return response({ error: "Aucune adresse e-mail vérifiable n’est associée au compte." }, 400, origin);
-    const { data: verification, error: verificationError } = await authClient.auth.verifyOtp({
-      email: userData.user.email,
-      token: identityCode,
-      type: "reauthentication",
-    });
-    if (verificationError || verification.user?.id !== userData.user.id) {
-      return response({ error: "Le code est invalide ou expiré. Demandez un nouveau code." }, 401, origin);
-    }
 
     const adminClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: role, error: roleError } = await adminClient

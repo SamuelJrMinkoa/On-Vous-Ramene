@@ -1062,12 +1062,26 @@
   get('[data-request-delete-otp]')?.addEventListener('click', async (event) => {
     const button = event.currentTarget; button.disabled = true;
     try {
-      const { error } = await client.auth.reauthenticate();
+      const email = activeUser?.email;
+      if (!email) throw new Error('Reconnectez-vous avant de demander la suppression de votre compte.');
+      const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
       if (error) throw error;
       get('#delete-account-error').textContent = 'Un code de vérification vient d’être envoyé à votre adresse e-mail.';
     } catch (error) { get('#delete-account-error').textContent = error.message || 'Le code n’a pas pu être envoyé. Réessayez.'; }
     finally { button.disabled = false; }
   });
+  async function getAccountDeletionError(error) {
+    const context = error?.context;
+    if (context && typeof context.clone === 'function') {
+      try {
+        const payload = await context.clone().json();
+        if (typeof payload?.error === 'string' && payload.error.trim()) return payload.error;
+      } catch (_) { /* La réponse peut ne pas contenir de JSON. */ }
+    }
+    return error?.message && error.message !== 'Edge Function returned a non-2xx status code'
+      ? error.message
+      : 'La suppression sécurisée n’a pas abouti. Vérifiez le code reçu et réessayez.';
+  }
   get('#customer-delete-form')?.addEventListener('submit', async (event) => {
     event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('[type="submit"]');
     if (form.elements.confirmation.value.trim() !== 'SUPPRIMER') {
@@ -1077,14 +1091,19 @@
     const identityCode = String(form.elements.identity_code.value || '').replace(/\D/g, '').slice(0, 10);
     if (!/^\d{6,10}$/.test(identityCode)) { get('#delete-account-error').textContent = 'Saisissez le code de vérification reçu par e-mail.'; return; }
     button.disabled = true;
-    get('#delete-account-error').textContent = 'Suppression sécurisée en cours…';
+    get('#delete-account-error').textContent = 'Vérification de votre identité…';
     try {
-      const { data, error } = await client.functions.invoke('delete-my-ovr-account', { body: { confirmation: 'SUPPRIMER', identityCode, reason: form.elements.reason.value, comment: form.elements.comment.value.trim() } });
+      const email = activeUser?.email;
+      if (!email) throw new Error('Reconnectez-vous avant de demander la suppression de votre compte.');
+      const { data: verification, error: verificationError } = await client.auth.verifyOtp({ email, token: identityCode, type: 'email' });
+      if (verificationError) throw verificationError;
+      if (verification.user?.id !== activeUser.id || !verification.session?.access_token) throw new Error('Le code est invalide ou expiré. Demandez-en un nouveau.');
+      const { data, error } = await client.functions.invoke('delete-my-ovr-account', { body: { confirmation: 'SUPPRIMER', reason: form.elements.reason.value, comment: form.elements.comment.value.trim() } });
       if (error) throw error;
       if (data?.deleted !== true) throw new Error('La suppression du compte n’a pas été confirmée par le serveur.');
       location.replace(`index.html?account-deleted=1&email=${data?.confirmationEmailSent ? 'sent' : 'failed'}`);
     } catch (error) {
-      get('#delete-account-error').textContent = error.message || 'La suppression a échoué. Contactez OVR pour obtenir de l’aide.';
+      get('#delete-account-error').textContent = await getAccountDeletionError(error);
       button.disabled = false;
     }
   });
