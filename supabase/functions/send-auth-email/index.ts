@@ -189,7 +189,10 @@ Deno.serve(async (request) => {
       const rendered = renderAuthEmail({ space, action, firstName, email: user.email, newEmail: user.new_email, confirmationUrl: url, token: job.token || "", professional });
       await sendEmail({ ...rendered, from: sender, to: job.to, key: `supabase-auth/${eventId}/${job.suffix}` });
     }
-    return reply(null, 200);
+    // Supabase Auth validates the hook response Content-Type even though the
+    // Send Email hook does not consume a response payload. Return an empty JSON
+    // object so Auth records the send as successful after Resend accepts it.
+    return reply({}, 200);
   } catch (error) {
     console.error("Send Email Hook failed", error instanceof Error ? error.message : "unexpected_error");
     return reply({ error: "L’e-mail d’authentification n’a pas pu être envoyé." }, 502);
