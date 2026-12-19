@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { renderAuthEmail, resolveRedirect, resolveSpace } from "./templates.js";
+
+const actions = [
+  "signup", "invite", "recovery", "magiclink", "email_change", "reauthentication",
+  "password_changed_notification", "email_changed_notification", "phone_changed_notification",
+  "identity_linked_notification", "identity_unlinked_notification",
+  "mfa_factor_enrolled_notification", "mfa_factor_unenrolled_notification",
+];
+
+test("renders each supported authentication email in French for the three OVR spaces", () => {
+  for (const space of ["customer", "professional", "admin"]) {
+    for (const action of actions) {
+      const email = renderAuthEmail({ space, action, firstName: "Élodie <script>", email: "elodie@example.fr", confirmationUrl: "https://example.test/confirm?a=1&b=2", token: "123456", newEmail: "nouveau@example.fr" });
+      assert.match(email.subject, space === "customer" ? /^myOVR —/ : space === "professional" ? /^OVR Club —/ : /^OVR Admin —/);
+      assert.match(email.html, /lang="fr"/);
+      assert.match(email.html, /Élodie &lt;script&gt;/);
+      assert.doesNotMatch(email.html, /<script>/);
+      assert.match(email.html, /onvousramene\.com\/assets\//);
+      assert.match(email.text, /L’équipe/);
+    }
+  }
+});
+
+test("admin appearance can only come from the trusted database role", () => {
+  assert.equal(resolveSpace({ account_type: "admin" }, ""), null);
+  assert.equal(resolveSpace({ account_type: "customer" }, "admin"), "admin");
+  assert.equal(resolveSpace({ account_type: "professional" }, "professional"), "professional");
+  assert.equal(resolveSpace({}, "customer"), "customer");
+});
+
+test("redirects stay within the account's own domain and portal", () => {
+  assert.equal(resolveRedirect("professional", "signup", "https://onvousramene.com/espace-professionnel.html?email-confirmed=1"), "https://onvousramene.com/espace-professionnel.html?email-confirmed=1");
+  assert.equal(resolveRedirect("customer", "recovery", "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer"), "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer");
+  assert.equal(resolveRedirect("professional", "signup", "https://evil.example/steal"), "https://onvousramene.com/espace-professionnel.html");
+  assert.equal(resolveRedirect("admin", "invite", "https://onvousramene.com/espace-personnel.html"), "https://admin.onvousramene.com/");
+});
