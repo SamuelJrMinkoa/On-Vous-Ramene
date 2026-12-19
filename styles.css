@@ -855,3 +855,24 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 .professional-login-body .professional-register-card .button{width:100%}
 @media(max-width:900px){.professional-login-layout{grid-template-columns:minmax(280px,40%) minmax(0,1fr)}.professional-login-body{padding-right:26px;padding-left:26px}.professional-login-body .professional-auth-columns{grid-template-columns:1fr}.professional-login-body .professional-register-card{align-items:center;text-align:center}}
 @media(max-width:680px){.professional-login-layout{grid-template-columns:1fr;min-height:100vh;min-height:100svh}.professional-login-visual{min-height:250px;height:30vh;height:30svh;max-height:340px}.professional-login-visual>img{object-position:center 42%}.professional-login-visual-copy{padding:24px 22px}.professional-login-visual-copy>p{margin-bottom:8px;font-size:10px}.professional-login-visual-copy h2{max-width:440px;margin-bottom:8px;font-size:clamp(24px,7vw,34px)}.professional-login-visual-copy>span{max-width:440px;font-size:13px;line-height:1.45}.professional-login-content{min-height:auto;overflow:visible}.professional-login-brand{min-height:74px;padding:13px 20px 0}.professional-login-brand a{width:138px}.professional-login-body{padding:20px 18px 34px}.professional-login-body .portal-heading{margin-bottom:16px}.professional-login-body .portal-heading h1{font-size:clamp(31px,9vw,42px)}.professional-login-body .account-panel{padding:20px;border-radius:18px}}
+
+/* myOVR sign-in split layout. Scoped to the personal portal only. */
+.account-page.portal-account-page{width:100%;min-height:100vh;min-height:100svh;margin:0;padding:0}
+.myovr-login-layout{display:grid;grid-template-columns:minmax(320px,38%) minmax(0,1fr);width:100%;min-height:100vh;min-height:100svh;background:#160b34}
+.myovr-login-visual{position:relative;display:flex;align-items:flex-end;min-height:100vh;min-height:100svh;overflow:hidden;background:#241044}
+.myovr-login-visual>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% center}
+.myovr-login-visual-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,7,43,.03) 3%,rgba(18,7,43,.08) 36%,rgba(18,7,43,.94) 100%),linear-gradient(90deg,rgba(18,7,43,.12),transparent 52%,rgba(18,7,43,.12))}
+.myovr-login-visual-copy{position:relative;z-index:1;width:100%;padding:clamp(28px,4vw,58px);color:#fff}
+.myovr-login-visual-copy>p{margin:0 0 15px;color:#35e7f2;font-size:11px;font-weight:800;letter-spacing:.18em}
+.myovr-login-visual-copy h2{max-width:510px;margin:0 0 14px;color:#fff;font-size:clamp(28px,3vw,44px);line-height:1.08;letter-spacing:-.04em}
+.myovr-login-visual-copy>span{display:block;max-width:460px;color:rgba(255,255,255,.86);font-size:15px;line-height:1.65}
+.myovr-login-content{display:flex;min-width:0;min-height:100vh;min-height:100svh;flex-direction:column;justify-content:center;overflow:auto;padding:28px clamp(22px,5vw,76px) 42px;background:radial-gradient(ellipse at 75% 4%,rgba(112,40,232,.16),transparent 36%),linear-gradient(145deg,#211246,#130b27 72%)}
+.myovr-login-content .account-brand{width:158px;margin:0 auto 25px}
+.myovr-login-content>.eyebrow,.myovr-login-content>h1,.myovr-login-content>.account-intro{text-align:center}
+.myovr-login-content>h1{max-width:800px;margin:12px auto;font-size:clamp(36px,4.2vw,58px)}
+.myovr-login-content>.account-intro{margin:0 auto 24px}
+.myovr-login-content>.portal-notice{width:min(100%,760px)}
+.myovr-login-content .account-panel{width:min(100%,760px);margin:18px auto 0}
+.portal-account-page:has(#account-dashboard:not([hidden]))>.myovr-login-layout{display:none}
+@media(max-width:900px){.myovr-login-layout{grid-template-columns:minmax(270px,40%) minmax(0,1fr)}.myovr-login-content{padding-right:26px;padding-left:26px}}
+@media(max-width:680px){.myovr-login-layout{grid-template-columns:1fr;min-height:100vh;min-height:100svh}.myovr-login-visual{min-height:250px;height:30vh;height:30svh;max-height:340px}.myovr-login-visual>img{object-position:center 43%}.myovr-login-visual-copy{padding:24px 22px}.myovr-login-visual-copy>p{margin-bottom:8px;font-size:10px}.myovr-login-visual-copy h2{max-width:440px;margin-bottom:8px;font-size:clamp(24px,7vw,34px)}.myovr-login-visual-copy>span{max-width:440px;font-size:13px;line-height:1.45}.myovr-login-content{min-height:auto;overflow:visible;padding:18px 18px 34px}.myovr-login-content .account-brand{width:138px;margin-bottom:20px}.myovr-login-content>h1{font-size:clamp(31px,9vw,42px)}.myovr-login-content .account-panel{padding:20px;border-radius:18px}}
