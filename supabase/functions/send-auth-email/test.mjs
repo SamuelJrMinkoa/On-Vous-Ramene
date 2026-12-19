@@ -30,6 +30,13 @@ test("admin appearance can only come from the trusted database role", () => {
   assert.equal(resolveSpace({}, "customer"), "customer");
 });
 
+test("the selected public portal controls email branding without granting privileges", () => {
+  assert.equal(resolveSpace({ account_type: "customer" }, "", "https://onvousramene.com/mot-de-passe-oublie-professionnel.html"), "professional");
+  assert.equal(resolveSpace({ account_type: "professional" }, "", "https://onvousramene.com/mot-de-passe-oublie.html"), "customer");
+  assert.equal(resolveSpace({ account_type: "admin" }, "", "https://admin.onvousramene.com/"), null);
+  assert.equal(resolveSpace({ account_type: "customer" }, "", "https://evil.example/espace-professionnel.html"), "customer");
+});
+
 test("redirects stay within the account's own domain and portal", () => {
   assert.equal(resolveRedirect("professional", "signup", "https://onvousramene.com/espace-professionnel.html?email-confirmed=1"), "https://onvousramene.com/espace-professionnel.html?email-confirmed=1");
   assert.equal(resolveRedirect("customer", "recovery", "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer"), "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer");

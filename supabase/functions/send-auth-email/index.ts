@@ -2,6 +2,7 @@ import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { renderAuthEmail, resolveRedirect, resolveSpace } from "./templates.js";
 
 const MAX_BODY_BYTES = 20 * 1024;
+const ADMIN_ORIGIN = "https://admin.onvousramene.com";
 const ALLOWED_ACTIONS = new Set([
   "signup", "invite", "recovery", "magiclink", "email_change", "reauthentication",
   "password_changed_notification", "email_changed_notification", "phone_changed_notification",
@@ -98,13 +99,26 @@ Deno.serve(async (request) => {
     const action = String(emailData.email_action_type || "");
     if (!ALLOWED_ACTIONS.has(action)) return reply({ error: "Type d’e-mail d’authentification non pris en charge." }, 400);
 
-    const role = await trustedRole(String(user.id));
-    const space = resolveSpace(user.user_metadata || {}, role);
+    const metadata = user.user_metadata || {};
+    const requestedRedirect = String(emailData.redirect_to || "");
+    const isAdminRedirect = (() => {
+      try { return new URL(requestedRedirect).origin === ADMIN_ORIGIN; } catch { return false; }
+    })();
+    // Public account_type metadata selects only the email's visual identity. It
+    // never grants access. Avoid a needless role-table lookup for normal signup
+    // and recovery, since Auth may invoke this hook before profile rows exist.
+    // Admin-branded messages always require a server-verified role.
+    let space = isAdminRedirect ? null : resolveSpace(metadata, "", requestedRedirect);
+    if (isAdminRedirect || !space) {
+      const role = await trustedRole(String(user.id));
+      if (role === "admin") space = "admin";
+      else if (!space) space = resolveSpace(metadata, role, requestedRedirect);
+    }
     if (!space) {
       console.error("Auth email rejected because account space could not be resolved");
       return reply({ error: "Espace du compte non déterminé." }, 422);
     }
-    const redirect = resolveRedirect(space, action, String(emailData.redirect_to || ""));
+    const redirect = resolveRedirect(space, action, requestedRedirect);
     const projectRef = new URL(Deno.env.get("SUPABASE_URL") || "").hostname.split(".")[0];
     const firstName = String(user.user_metadata?.first_name || user.user_metadata?.given_name || "").slice(0, 100);
     const sender = configuredSender(space);

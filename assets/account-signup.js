@@ -11,6 +11,7 @@
   if (!form || !panel || !confirmation || !notice) return;
 
   const say = (message, isError = false) => {
+    if (/supabase|postgrest|postgres|schema cache|row-level security|jwt|permission denied|relation .* does not exist/i.test(String(message))) message = 'La demande n’a pas abouti. Réessayez dans quelques instants.';
     notice.textContent = message;
     notice.classList.toggle('is-error', isError);
     notice.classList.toggle('is-success', !isError);
@@ -36,7 +37,7 @@
     return 'L’opération n’a pas abouti. Vérifiez les informations saisies puis réessayez. Si le problème persiste, contactez OVR.';
   };
   if (!client) {
-    say(window.ovrSupabaseSetupError || 'Supabase n\u2019est pas configur\u00e9.', true);
+    say('Le service est temporairement indisponible. Réessayez dans quelques instants.', true);
     return;
   }
 
@@ -64,25 +65,25 @@
       }));
     } catch (_) {
       if (submit) submit.disabled = false;
-      return say('La création n’a pas pu être confirmée par le service. Réessayez dans quelques instants.', true);
+      return say('La création n’a pas abouti. Réessayez dans quelques instants.', true);
     }
     if (submit) submit.disabled = false;
     if (error) return say(friendlyError(error), true);
-    if (!result?.user) return say('Supabase n’a pas confirmé la création du compte. Réessayez dans quelques instants.', true);
+    if (!result?.user) return say('La création n’a pas abouti. Réessayez dans quelques instants.', true);
     sessionStorage.setItem('ovr-pending-confirmation-email', data.email.trim());
     if (result.session) {
       await client.auth.signOut();
       panel.hidden = true;
       confirmation.hidden = false;
-      confirmation.querySelector('h2').textContent = 'La confirmation par e-mail est d\u00e9sactiv\u00e9e';
-      confirmation.querySelector('p:not(.eyebrow)').textContent = 'Supabase a cr\u00e9\u00e9 une session sans attendre la validation de votre adresse. Pour appliquer le parcours demand\u00e9, l\u2019option Confirm email doit \u00eatre activ\u00e9e dans Supabase Auth avant les inscriptions suivantes.';
-      return say('Configuration Supabase \u00e0 corriger : les confirmations par e-mail doivent \u00eatre obligatoires.', true);
+      confirmation.querySelector('h2').textContent = 'Confirmation requise';
+      confirmation.querySelector('p:not(.eyebrow)').textContent = 'La création n’a pas abouti. Réessayez dans quelques instants.';
+      return say('La création n’a pas abouti. Réessayez dans quelques instants.', true);
     }
     form.reset();
     panel.hidden = true;
     confirmation.hidden = false;
     if (resendConfirmation) resendConfirmation.hidden = false;
-    say('Votre demande a été prise en compte. Vérifiez votre boîte e-mail et les courriers indésirables. Si rien n’arrive, utilisez le bouton de renvoi.');
+    say('Bienvenue ! Consultez votre boîte mail pour activer votre compte.');
   });
 
   if (resendConfirmation) resendConfirmation.addEventListener('click', async () => {
@@ -92,7 +93,7 @@
     say('Demande de renvoi en cours...');
     try {
       const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: customerPortalUrl() } });
-      say(error ? 'Le renvoi a \u00e9chou\u00e9. R\u00e9essayez plus tard ou contactez OVR.' : 'Si le compte attend une confirmation, un nouvel e-mail va \u00eatre envoy\u00e9. V\u00e9rifiez aussi vos courriers ind\u00e9sirables.', !!error);
+      say(error ? 'Le renvoi n’a pas abouti. Réessayez dans quelques instants.' : 'Si votre compte attend une confirmation, un e-mail va être renvoyé. Consultez aussi vos courriers indésirables.', !!error);
     } catch (_) { say('Le renvoi a \u00e9chou\u00e9. R\u00e9essayez plus tard ou contactez OVR.', true); }
     finally { resendConfirmation.disabled = false; }
   });

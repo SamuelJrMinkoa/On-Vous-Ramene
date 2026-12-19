@@ -58,8 +58,18 @@ export function getBrand(space) {
   return BRANDS[space] || null;
 }
 
-export function resolveSpace(metadata = {}, trustedRole = "") {
+export function resolveSpace(metadata = {}, trustedRole = "", requestedRedirect = "") {
   if (trustedRole === "admin") return "admin";
+  // The explicitly selected public portal determines the message branding for
+  // shared email addresses. This affects presentation only, never permissions.
+  try {
+    const url = new URL(requestedRedirect);
+    if ([ORIGIN, "https://www.onvousramene.com"].includes(url.origin)) {
+      if (["/espace-professionnel.html", "/mot-de-passe-oublie-professionnel.html"].includes(url.pathname)) return "professional";
+      if (["/espace-personnel.html", "/mot-de-passe-oublie.html"].includes(url.pathname)) return "customer";
+      if (url.pathname === "/reinitialiser-mot-de-passe.html" && ["customer", "professional"].includes(url.searchParams.get("space"))) return url.searchParams.get("space");
+    }
+  } catch { /* use trusted account metadata below */ }
   const claimed = metadata.account_type;
   if (claimed === "customer" || claimed === "professional") return claimed;
   if (trustedRole === "customer" || trustedRole === "professional") return trustedRole;

@@ -5,6 +5,7 @@
   if (!form || !notice) return;
 
   const say = (text, bad = false) => {
+    if (/supabase|postgrest|postgres|schema cache|row-level security|jwt|permission denied|relation .* does not exist/i.test(String(text))) text = "La demande n’a pas abouti. Réessayez dans quelques instants.";
     notice.textContent = text;
     notice.classList.toggle("is-error", bad);
     notice.classList.toggle("is-success", !bad);
@@ -68,7 +69,7 @@
 
   googleButton.addEventListener("click", async (event) => {
     event.preventDefault();
-    if (!client) return say(window.ovrSupabaseSetupError || "Supabase n’est pas configuré.", true);
+    if (!client) return say("Le service est temporairement indisponible. Réessayez dans quelques instants.", true);
     sessionStorage.setItem("ovr-auth-type", "professional");
     sessionStorage.setItem("ovr-oauth-flow", "professional");
     sessionStorage.setItem("ovr-oauth-consent", "yes");
@@ -96,7 +97,7 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!client) return say(window.ovrSupabaseSetupError || "Supabase n’est pas configuré.", true);
+    if (!client) return say("Le service est temporairement indisponible. Réessayez dans quelques instants.", true);
     const data = Object.fromEntries(new FormData(form));
     if (data.password !== data.password_confirm) return say("Les deux mots de passe ne correspondent pas.", true);
     const siret = data.siret.replace(/\D/g, "");
@@ -122,7 +123,7 @@
     try {
       const { data: result, error } = await client.auth.signUp({ email: data.email.trim(), password: data.password, options });
       if (error) return say(frenchAuthError(error), true);
-      if (!result?.user) return say("Supabase n’a pas confirmé la création du compte. Réessayez.", true);
+      if (!result?.user) return say("La création n’a pas abouti. Réessayez dans quelques instants.", true);
       sessionStorage.removeItem("ovr-signup-type");
       if (!result.session || !result.user.email_confirmed_at) {
         const pendingEmail = data.email.trim();

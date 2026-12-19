@@ -16,7 +16,7 @@
   let businessChannelUser = null;
   let passwordRecoveryMode = false;
   const txt = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-  function message(text, error) { notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
+  function message(text, error) { if (/supabase|postgrest|postgres|schema cache|row-level security|jwt|permission denied|relation .* does not exist/i.test(String(text))) text = "Une erreur temporaire est survenue. Réessayez dans quelques instants."; notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
   function friendlyLoginError(error) {
     return "Connexion impossible. Vérifiez vos identifiants et réessayez. Si vous n’avez pas encore de compte professionnel, vous pouvez en créer un.";
   }
@@ -72,13 +72,11 @@
         const pendingEmail = sessionStorage.getItem("ovr-professional-pending-email");
         const emailField = document.querySelector('#login-form input[name="email"]');
         if (pendingEmail && emailField && !emailField.value) emailField.value = pendingEmail;
-        message(params.get("delivery") === "requested"
-          ? "La demande de création a été acceptée. Supabase a accepté la demande d’envoi du lien, sans pouvoir confirmer sa livraison. Vérifiez la boîte de réception et les courriers indésirables."
-          : "La demande de création a été acceptée, mais l’envoi du lien n’a pas pu être confirmé. Vérifiez les spams, puis demandez un nouvel envoi ci-dessous.", params.get("delivery") !== "requested");
+        message("Bienvenue ! Consultez votre boîte mail pour activer votre compte.", false);
       } else if (params.get("email-confirmed") === "1") {
         message("Adresse e-mail confirmée. Connectez-vous pour ouvrir OVR Club.", false);
       } else {
-        message(updated ? "Votre mot de passe a été mis à jour. Vous pouvez vous connecter." : (window.ovrSupabaseSetupError || "Connectez-vous ou créez votre compte OVR Club."), !!window.ovrSupabaseSetupError && !updated);
+      message(updated ? "Votre mot de passe a été mis à jour. Vous pouvez vous connecter." : "Connectez-vous ou créez votre compte OVR Club.", false);
       }
       return;
     }
@@ -147,11 +145,11 @@
     if (statusError) { workspace.hidden = true; authPanel.hidden = true; message(statusError.message, true); return; }
     if (profileStatus.account_status === "suspended") { workspace.hidden = true; authPanel.hidden = true; message("Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.", true); return; }
     try { await loadDashboard(); }
-    catch (error) { workspace.hidden = true; message(error.message || "Impossible de charger votre espace. Vérifiez le schéma Supabase.", true); }
+    catch (_) { workspace.hidden = true; message("Votre espace n’a pas pu être chargé. Réessayez dans quelques instants.", true); }
   }
 
-  if (!client) { authPanel.hidden = false; document.getElementById("professional-workspace").hidden = true; message(window.ovrSupabaseSetupError, true); return; }
-  client.auth.getSession().then(({ data, error }) => error ? message(error.message, true) : renderSession(data.session));
+  if (!client) { authPanel.hidden = false; document.getElementById("professional-workspace").hidden = true; message("Le service est temporairement indisponible. Réessayez dans quelques instants.", true); return; }
+  client.auth.getSession().then(({ data, error }) => error ? message("La connexion n’a pas pu être vérifiée. Rechargez la page et réessayez.", true) : renderSession(data.session));
   client.auth.onAuthStateChange((event, session) => {
     if (event === "PASSWORD_RECOVERY") { passwordRecoveryMode = true; sessionStorage.setItem("ovr-password-recovery-space", "professional"); location.replace("reinitialiser-mot-de-passe.html"); }
     else if (event === "SIGNED_OUT") { clearAuthFlowState(); workspace.hidden = true; authPanel.hidden = false; currentUser = null; currentBusiness = null; }
@@ -228,7 +226,7 @@
     message("Vérification de la demande…", false);
     try {
       const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: new URL("/espace-professionnel.html", location.origin).href } });
-      message(error ? "Supabase n’a pas accepté le renvoi. Réessayez plus tard ou contactez OVR." : "Supabase a accepté la demande de renvoi. Cela ne confirme pas la livraison. Vérifiez aussi les courriers indésirables.", !!error);
+      message(error ? "Le renvoi n’a pas abouti. Réessayez dans quelques instants." : "Si votre compte attend une confirmation, un e-mail va être renvoyé. Consultez aussi vos courriers indésirables.", !!error);
     } catch (_) { message("La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR.", true); }
     finally { resendConfirmation.disabled = false; }
   });

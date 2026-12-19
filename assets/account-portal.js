@@ -21,6 +21,7 @@
   const resendConfirmation = document.getElementById('account-login-resend-confirmation');
   const dashboardNotice = document.getElementById('myovr-notice');
   const say = (message, isError = false) => {
+    if (/supabase|postgrest|postgres|schema cache|row-level security|jwt|permission denied|relation .* does not exist/i.test(String(message))) message = 'Une erreur temporaire est survenue. Réessayez dans quelques instants.';
     notice.textContent = message;
     notice.classList.toggle('is-error', isError);
     notice.classList.toggle('is-success', !isError);
@@ -75,7 +76,7 @@
   };
 
   if (!client) {
-    say(window.ovrSupabaseSetupError || 'Supabase n’est pas configuré.', true);
+    say('Le service est temporairement indisponible. Réessayez dans quelques instants.', true);
     return;
   }
 
