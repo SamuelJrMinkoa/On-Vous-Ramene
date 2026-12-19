@@ -137,7 +137,7 @@
         location.replace("espace-professionnel.html?signup=confirmation&delivery=" + delivery);
         return;
       }
-      say("Compte créé. Ouverture de votre espace professionnel…");
+      say("Compte créé. Ouverture de votre OVR Club…");
       location.replace("espace-professionnel.html");
     } catch (_) {
       say("La création n’a pas abouti. Vérifiez votre connexion Internet puis réessayez.", true);
@@ -156,7 +156,16 @@
     if (!session?.user || sessionStorage.getItem("ovr-auth-type") !== "professional" || sessionStorage.getItem("ovr-oauth-consent") !== "yes") return;
     const { data: roleRow, error } = await client.from("user_roles").select("role").eq("user_id", session.user.id).maybeSingle();
     if (error) return say("Nous n’avons pas pu vérifier le type de ce compte. Réessayez.", true);
-    if (roleRow?.role === "customer") { location.replace("espace-personnel.html"); return; }
+    if (roleRow?.role === "customer") {
+      await client.auth.signOut({ scope: "local" });
+      sessionStorage.removeItem("ovr-auth-type");
+      sessionStorage.removeItem("ovr-oauth-consent");
+      form.hidden = true;
+      signupGate.hidden = false;
+      document.getElementById("auth-panel").hidden = false;
+      say("Ce compte est rattaché à myOVR. Utilisez un compte professionnel pour rejoindre OVR Club. Votre session myOVR reste séparée.", true);
+      return;
+    }
     if (roleRow?.role === "admin") { location.replace("administration.html"); return; }
     if (roleRow?.role === "professional") {
       const { data: existingBusiness, error: businessError } = await client.from("businesses").select("id").eq("owner_id", session.user.id).maybeSingle();
