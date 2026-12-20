@@ -97,6 +97,16 @@
       badge.textContent = business ? statusText(business.status) : "Entreprise à renseigner";
       badge.className = "ovrclub-status " + (business ? "status-" + business.status : "status-pending");
       const locked = !business || business.status !== "approved";
+      const approvalBanner = document.getElementById("club-approval-banner");
+      if (approvalBanner) {
+        const showPending = !business || business.status === "pending";
+        const showRejected = business?.status === "rejected";
+        approvalBanner.hidden = !showPending && !showRejected;
+        if (showRejected) {
+          approvalBanner.querySelector("strong").textContent = "Votre compte professionnel n’a pas été validé.";
+          approvalBanner.querySelector("p").innerHTML = "Votre demande ne permet pas encore d’accéder aux prestations professionnelles. Contactez l’équipe OVR pour connaître la suite à donner à votre dossier.";
+        }
+      }
       document.getElementById("approval-lock").hidden = !locked;
       document.getElementById("event-request-fields").disabled = locked;
       document.querySelector('#event-request-form button[type="submit"]').disabled = locked;
@@ -104,10 +114,19 @@
       const { data: requests, error: requestError } = await client.from("event_requests").select("id,request_type,event_name,event_date,status,created_at").order("created_at", { ascending: false });
       if (requestError) throw requestError;
       const rows = Array.isArray(requests) ? requests : [];
+      const currentDate = new Date();
+      const today = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(currentDate.getDate()).padStart(2, "0")}`;
+      const pendingCount = rows.filter((row) => row.status === "submitted" || row.status === "under_review").length;
+      const acceptedRows = rows.filter((row) => row.status === "accepted");
+      const upcomingCount = acceptedRows.filter((row) => row.event_date >= today).length;
+      const prebookingCount = rows.filter((row) => row.request_type === "prebooking").length;
+      document.querySelector("[data-club-pending-count]").textContent = String(pendingCount);
+      document.querySelector("[data-club-accepted-count]").textContent = String(acceptedRows.length);
+      document.querySelector("[data-club-prebooking-count]").textContent = String(prebookingCount);
+      document.querySelector("[data-club-upcoming-count]").textContent = String(upcomingCount);
       const renderRows = (items) => items.length ? items.map((row) => `<tr><td>${safe(row.event_name)}</td><td>${row.request_type === "prebooking" ? "Pré-réservation" : "Événement"}</td><td>${new Date(row.event_date + "T12:00:00").toLocaleDateString("fr-FR")}</td><td>${safe(({ submitted: "Transmise à OVR", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" })[row.status] || row.status)}</td></tr>`).join("") : '<tr><td colspan="4">Aucune demande transmise.</td></tr>';
       document.getElementById("own-requests").innerHTML = renderRows(rows);
       document.getElementById("overview-requests").innerHTML = renderRows(rows.slice(0, 4));
-      document.querySelector("[data-club-request-count]").textContent = String(rows.length);
       gate.hidden = true;
       workspace.hidden = false;
       showView("overview");
