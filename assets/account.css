@@ -62,3 +62,4 @@
 .account-confirmation-resend:disabled{opacity:.6;cursor:wait}
 .account-confirmation-alert-content small{color:#39220b;font-size:12px;line-height:1.5}
 @media(max-width:600px){.account-confirmation-alert{padding:14px;gap:10px}.account-confirmation-alert-content strong{font-size:15px}.account-confirmation-alert-content p{font-size:13px}}
+.admin-business-reason{display:grid;gap:6px;margin-top:8px;color:#742b35;font-size:12px;font-weight:800}.admin-business-reason[hidden]{display:none}.admin-business-reason textarea{width:min(280px,100%);min-height:58px;padding:8px;border:1px solid #d59ba4;border-radius:8px;background:#fff;color:#24152f;font:inherit}.admin-details ol{display:grid;gap:10px;padding-left:22px}.admin-details ol li{padding-left:4px}.admin-details ol small{display:block;color:#716b77}.admin-details ol p{margin:4px 0;color:#3b3440;overflow-wrap:anywhere}

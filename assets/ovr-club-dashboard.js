@@ -13,7 +13,7 @@
   const safe = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const formValues = (form) => Object.fromEntries(new FormData(form).entries());
   const setValues = (form, values) => Object.entries(values || {}).forEach(([key, value]) => { const field = form?.elements.namedItem(key); if (field) field.value = value || ""; });
-  const statusText = (value) => ({ pending: "En attente de validation", approved: "Compte validé", rejected: "Compte refusé", suspended: "Compte suspendu" })[value] || value;
+  const statusText = (value) => ({ pending: "En attente de validation", approved: "Compte validé", rejected: "Compte refusé", suspended: "Compte suspendu", needs_information: "Informations complémentaires demandées" })[value] || value;
 
   function showGate(text, isError = false) {
     gate.hidden = false;
@@ -65,7 +65,10 @@
       if (profile.account_status === "suspended") { showGate("Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.", true); return; }
       business = currentBusiness;
       if (channel) client.removeChannel(channel);
-      channel = client.channel("ovr-business-status-" + user.id).on("postgres_changes", { event: "UPDATE", schema: "public", table: "businesses", filter: "owner_id=eq." + user.id }, () => loadDashboard()).subscribe();
+      channel = client.channel("ovr-business-status-" + user.id)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "businesses", filter: "owner_id=eq." + user.id }, () => loadDashboard())
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "professional_notifications", filter: "user_id=eq." + user.id }, () => loadDashboard())
+        .subscribe();
 
       setValues(document.getElementById("profile-form"), profile);
       setValues(document.getElementById("business-form"), business || {});
@@ -114,6 +117,25 @@
       const { data: requests, error: requestError } = await client.from("event_requests").select("id,request_type,event_name,event_date,status,created_at").order("created_at", { ascending: false });
       if (requestError) throw requestError;
       const rows = Array.isArray(requests) ? requests : [];
+      const { data: notifications, error: notificationError } = await client.from("professional_notifications").select("id,notification_type,title,body,created_at,read_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50);
+      if (notificationError && !["42P01", "PGRST205"].includes(notificationError.code)) console.error("[OVR Club] Notifications unavailable", notificationError);
+      const notificationRows = notificationError ? [] : (notifications || []);
+      const unreadCount = notificationRows.filter((item) => !item.read_at).length;
+      const unreadBadge = document.querySelector("[data-club-unread-count]");
+      if (unreadBadge) { unreadBadge.textContent = unreadCount > 99 ? "99+" : String(unreadCount); unreadBadge.hidden = unreadCount === 0; }
+      const notificationList = document.getElementById("club-notifications-list");
+      if (notificationList) notificationList.innerHTML = notificationRows.length ? notificationRows.map((item) => `<li class="${item.read_at ? "" : "is-unread"}"><strong>${safe(item.title)}</strong><span>${safe(item.body)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}</small>${item.read_at ? "" : `<button class="button button-secondary" type="button" data-notification-read="${safe(item.id)}">Marquer comme lu</button>`}</li>`).join("") : '<li>Aucune notification professionnelle pour le moment.</li>';
+      notificationList?.querySelectorAll("[data-notification-read]").forEach((button) => button.addEventListener("click", async () => {
+        const { error } = await client.from("professional_notifications").update({ read_at: new Date().toISOString() }).eq("id", button.dataset.notificationRead).eq("user_id", user.id).is("read_at", null);
+        if (error) { console.error("[OVR Club] Could not mark notification read", error); showMessage("La notification n’a pas pu être mise à jour.", true); return; }
+        await loadDashboard();
+      }));
+      document.querySelector("[data-club-mark-all-read]")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget; button.disabled = true;
+        const { error } = await client.from("professional_notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null);
+        if (error) { console.error("[OVR Club] Could not mark all notifications read", error); showMessage("Les notifications n’ont pas pu être mises à jour.", true); button.disabled = false; return; }
+        await loadDashboard();
+      });
       const currentDate = new Date();
       const today = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(currentDate.getDate()).padStart(2, "0")}`;
       const pendingCount = rows.filter((row) => row.status === "submitted" || row.status === "under_review").length;

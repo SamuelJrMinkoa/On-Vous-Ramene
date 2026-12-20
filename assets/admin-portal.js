@@ -7,7 +7,7 @@
   let notificationChannel = null;
   const txt = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   function message(text, error) { notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
-  const businessStatuses = { pending: "En attente", approved: "Validé", rejected: "Refusé", suspended: "Suspendu" };
+  const businessStatuses = { pending: "En attente", approved: "Validé", rejected: "Refusé", suspended: "Suspendu", needs_information: "Demander des informations" };
   const requestStatuses = { submitted: "Transmise", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" };
   function statusSelect(current, values, attr, id) { return `<select class="admin-status-select" aria-label="Modifier le statut" data-${attr}="${txt(id)}">${Object.entries(values).map(([key, name]) => `<option value="${key}" ${key === current ? "selected" : ""}>${name}</option>`).join("")}</select>`; }
   const bookingLabels = { pending_validation: "En attente de validation", under_review: "En cours d’étude", accepted: "Acceptée", refused: "Refusée", in_progress: "En cours", completed: "Terminée", cancelled: "Annulée" };
@@ -93,11 +93,15 @@
       client.from("admin_notifications").select("id,notification_type,account_type,payload,created_at,read_at").order("created_at", { ascending: false }).limit(25),
     ]);
     if (businessError) throw businessError; if (requestError) throw requestError; if (rolesError) throw rolesError; if (profilesError) throw profilesError; if (notificationsError) throw notificationsError;
+    const { data: reviewHistory, error: reviewHistoryError } = await client.from("business_status_history").select("business_id,previous_status,action,reason,admin_id,created_at").order("created_at", { ascending: false }).limit(500);
+    if (reviewHistoryError) throw reviewHistoryError;
     const [qualificationResult, securityResult] = await Promise.all([
       client.from("professional_onboarding").select("user_id,business_id,questionnaire_version,current_step,answers,company_info_confirmed,status,completed_at,created_at,updated_at").order("updated_at", { ascending: false }),
       client.from("professional_security_settings").select("user_id,mfa_required"),
     ]);
     const qualificationRows = qualificationResult.error ? [] : (qualificationResult.data || []);
+    const reviewHistoryByBusiness = new Map();
+    (reviewHistory || []).forEach((item) => { const entries = reviewHistoryByBusiness.get(item.business_id) || []; entries.push(item); reviewHistoryByBusiness.set(item.business_id, entries); });
     const securityRows = securityResult.error ? [] : (securityResult.data || []);
     if (qualificationResult.error && !["42P01", "PGRST205"].includes(qualificationResult.error.code)) console.error("[OVR Admin] Professional qualifications unavailable", qualificationResult.error);
     if (securityResult.error && !["42P01", "PGRST205"].includes(securityResult.error.code)) console.error("[OVR Admin] Professional security status unavailable", securityResult.error);
@@ -116,10 +120,13 @@
     const roleList = document.getElementById("admin-role-list");
     if (roleList) roleList.innerHTML = profiles.filter((item) => roleById.has(item.id)).map((item) => { const current = roleById.get(item.id); const name = [item.first_name,item.last_name].filter(Boolean).join(" ") || item.email; return `<tr><td>${txt(name)}</td><td>${txt(item.email)}</td><td>${txt(current)}</td><td><select class="admin-status-select" data-role-user="${txt(item.id)}" ${item.id === currentAdminId ? "disabled" : ""}><option value="customer" ${current === "customer" ? "selected" : ""}>Particulier</option><option value="professional" ${current === "professional" ? "selected" : ""}>Professionnel</option><option value="admin" ${current === "admin" ? "selected" : ""}>Administrateur</option></select></td></tr>`; }).join("");
     if (roleList) document.querySelectorAll("[data-role-user]").forEach((select) => select.addEventListener("change", async (event) => { const { error } = await client.rpc("admin_set_user_role", { target_user_id: event.currentTarget.dataset.roleUser, new_role: event.currentTarget.value }); if (error) { message(error.message, true); return; } message("Rôle du compte mis à jour.", false); await loadData(); }));
+    const businessReviewerById = new Map(profiles.map((profile) => [profile.id, profile]));
     document.getElementById("business-list").innerHTML = businesses.length ? businesses.map((business) => {
       const owner = Array.isArray(business.owner) ? business.owner[0] : business.owner;
       const ownerName = owner ? [owner.first_name, owner.last_name].filter(Boolean).join(" ") : "";
-      return `<tr><td><strong>${txt(business.name)}</strong><small>${txt(ownerName)}${business.legal_name ? " · " + txt(business.legal_name) : ""}</small><small>SIRET ${txt(business.siret || "À vérifier")}</small></td><td><a href="mailto:${txt(owner?.email)}">${txt(owner?.email)}</a><small>${txt(owner?.phone || business.phone)}</small></td><td>${new Date(business.created_at).toLocaleDateString("fr-FR")}</td><td><span class="status-badge ${"status-" + business.status}">${businessStatuses[business.status] || business.status}</span></td><td>${statusSelect(business.status, businessStatuses, "business-id", business.id)}</td></tr>`;
+      const history = reviewHistoryByBusiness.get(business.id) || [];
+      const historyMarkup = history.length ? `<details class="admin-details"><summary>Historique des décisions (${history.length})</summary><ol>${history.map((item) => { const reviewer = businessReviewerById.get(item.admin_id); const reviewerName = [reviewer?.first_name, reviewer?.last_name].filter(Boolean).join(" ") || reviewer?.email || "Administrateur OVR"; return `<li><strong>${txt(businessStatuses[item.action] || (item.action === "needs_information" ? "Informations demandées" : item.action))}</strong><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(reviewerName)}</small>${item.reason ? `<p>${txt(item.reason)}</p>` : ""}</li>`; }).join("")}</ol></details>` : "<small>Aucune décision enregistrée.</small>";
+      return `<tr><td><strong>${txt(business.name)}</strong><small>${txt(ownerName)}${business.legal_name ? " · " + txt(business.legal_name) : ""}</small><small>SIRET ${txt(business.siret || "À vérifier")}</small></td><td><a href="mailto:${txt(owner?.email)}">${txt(owner?.email)}</a><small>${txt(owner?.phone || business.phone)}</small></td><td>${new Date(business.created_at).toLocaleDateString("fr-FR")}</td><td><span class="status-badge ${"status-" + business.status}">${businessStatuses[business.status] || business.status}</span></td><td>${historyMarkup}${statusSelect(business.status, businessStatuses, "business-id", business.id)}<label class="admin-business-reason" data-business-reason-wrap="${txt(business.id)}" hidden>Motif obligatoire<textarea data-business-reason="${txt(business.id)}" rows="2" maxlength="1200" placeholder="Indiquez le motif communiqué à l’entreprise."></textarea></label></td></tr>`;
     }).join("") : '<tr><td colspan="5">Aucun compte professionnel pour le moment.</td></tr>';
     const qualificationList = document.getElementById("admin-professional-onboarding-list");
     if (qualificationList) {
@@ -148,14 +155,17 @@
     }).join("") : '<tr><td colspan="5">Aucune demande transmise.</td></tr>';
     document.querySelectorAll("[data-business-id]").forEach((select) => select.addEventListener("change", async (event) => {
       const id = event.currentTarget.dataset.businessId; const next = event.currentTarget.value;
-      const { data, error } = await client.rpc("admin_set_business_status", { target_business_id: id, new_status: next });
+      const reasonField = document.querySelector(`[data-business-reason="${CSS.escape(id)}"]`);
+      const reasonWrap = document.querySelector(`[data-business-reason-wrap="${CSS.escape(id)}"]`);
+      const reasonRequired = ["rejected", "suspended", "needs_information"].includes(next);
+      if (reasonWrap) reasonWrap.hidden = !reasonRequired;
+      const reason = reasonField?.value.trim() || "";
+      if (reasonRequired && reason.length < 3) { message("Indiquez un motif avant de confirmer cette décision.", true); reasonField?.focus(); await loadData(); return; }
+      const { data, error } = await client.rpc("admin_review_business", { target_business_id: id, requested_action: next, decision_reason: reason });
       if (error) { message(error.message, true); await loadData(); return; }
-      let emailMessage = "";
-      if (next === "approved") {
-        const { error: emailError } = await client.functions.invoke("notify-business-status", { body: { businessId: id } });
-        emailMessage = emailError ? " Statut enregistré, mais la notification e-mail a échoué : " + emailError.message : " E-mail de validation envoyé.";
-      }
-      message("Statut du compte mis à jour." + emailMessage, false); await loadData();
+      const { data: emailResult, error: emailError } = await client.functions.invoke("notify-business-status", { body: { businessId: id, action: next, reason } });
+      const emailMessage = emailError || emailResult?.emailSent === false ? " La notification est enregistrée dans OVR Club, mais l’e-mail n’a pas été confirmé comme accepté." : " Notification transmise par e-mail.";
+      message((next === "needs_information" ? "Demande d’informations enregistrée." : "Statut du compte mis à jour.") + emailMessage, false); await loadData();
     }));
     document.querySelectorAll("[data-request-id]").forEach((select) => select.addEventListener("change", async (event) => {
       const id = event.currentTarget.dataset.requestId; const row = requests.find((item) => item.id === id); const note = document.querySelector(`[data-note="${CSS.escape(id)}"]`)?.value || "";
