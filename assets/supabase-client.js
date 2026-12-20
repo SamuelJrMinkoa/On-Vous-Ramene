@@ -13,6 +13,7 @@
   const pageName = location.pathname.split("/").pop().toLowerCase().replace(/\.html$/, "");
   const isProfessionalAuthPage = [
     "espace-professionnel",
+    "espace-club",
     "creation-compte-professionnel",
     "mot-de-passe-oublie-professionnel",
   ].includes(pageName) || (
