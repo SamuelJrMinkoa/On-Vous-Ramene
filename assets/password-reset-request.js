@@ -2,6 +2,7 @@
   const form = document.getElementById("password-reset-request");
   const notice = document.getElementById("reset-notice");
   const client = window.ovrSupabase;
+  const authFeedback = window.ovrAuthFeedback;
   if (!form || !notice) return;
   const space = document.body.dataset.recoverySpace;
   const say = (text, error = false) => {
@@ -10,29 +11,29 @@
     notice.classList.toggle("is-success", !error);
   };
   if (!client) {
-    say(window.ovrSupabaseSetupError || "Le service de connexion n’est pas disponible.", true);
+    authFeedback?.show(form, "Une erreur est survenue. Veuillez réessayer dans quelques instants.");
     return;
   }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!form.reportValidity()) return;
+    if (!form.reportValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
     const email = form.elements.email.value.trim();
     const submit = form.querySelector('[type="submit"]');
     if (submit) submit.disabled = true;
-    say("Envoi du lien sécurisé…");
+    authFeedback?.show(form, "");
     try {
       const targetSpace = space === "professional" ? "professional" : "customer";
       const redirectTo = new URL("/reinitialiser-mot-de-passe.html?space=" + targetSpace, location.origin).href;
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
       if (error) {
-        say(/rate limit|too many|429/i.test(error.message || "")
-          ? "Trop de demandes ont été effectuées. Attendez quelques minutes avant de réessayer."
-          : "L’envoi du lien a échoué. Vérifiez votre connexion puis réessayez.", true);
+        console.error("[OVR] Password reset request failed", error);
+        authFeedback?.show(form, authFeedback?.normalize(error));
       } else {
         say("Si cette adresse est associée à un compte, un lien de réinitialisation vient de lui être envoyé.");
       }
     } catch (_) {
-      say("L’envoi du lien a échoué. Vérifiez votre connexion puis réessayez.", true);
+      console.error("[OVR] Password reset request failed", "unexpected exception");
+      authFeedback?.show(form, "Une erreur est survenue. Veuillez réessayer dans quelques instants.");
     } finally {
       if (submit) submit.disabled = false;
     }

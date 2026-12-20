@@ -2,6 +2,7 @@
   const client = window.ovrSupabase;
   const form = document.getElementById("signup-form");
   const notice = document.getElementById("portal-notice");
+  const authFeedback = window.ovrAuthFeedback;
   if (!form || !notice) return;
 
   const say = (text, bad = false) => {
@@ -97,19 +98,21 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!client) return say("Le service est temporairement indisponible. Réessayez dans quelques instants.", true);
+    if (!client) return authFeedback?.show(form, "Une erreur est survenue. Veuillez réessayer dans quelques instants.");
     const data = Object.fromEntries(new FormData(form));
-    if (data.password !== data.password_confirm) return say("Les deux mots de passe ne correspondent pas.", true);
+    if (!form.reportValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
+    if (data.password !== data.password_confirm) return authFeedback?.show(form, "Les mots de passe ne correspondent pas.");
     const siret = data.siret.replace(/\D/g, "");
-    if (siret.length !== 14) return say("Le SIRET doit contenir 14 chiffres.", true);
-    if (!form.elements.namedItem("terms_accepted").checked || !form.elements.namedItem("privacy_accepted").checked) return say("Les deux consentements sont requis.", true);
+    if (siret.length !== 14) return authFeedback?.show(form, "Veuillez saisir un numéro SIRET composé de 14 chiffres.");
+    if (!form.elements.namedItem("terms_accepted").checked || !form.elements.namedItem("privacy_accepted").checked) return authFeedback?.show(form, "Veuillez accepter les conditions et la politique de confidentialité.");
+    authFeedback?.show(form, "");
 
     if (form.dataset.oauthCompletion === "yes") {
       try {
         say("Finalisation du compte professionnel…");
         await completeCompany({ first_name: data.first_name, last_name: data.last_name, phone: data.phone, business_name: data.business_name, siret, address: data.address });
         location.replace("espace-professionnel.html");
-      } catch (error) { say(error.message, true); }
+      } catch (error) { console.error("[OVR Club] Registration completion failed", error); authFeedback?.show(form, authFeedback?.normalize(error)); }
       return;
     }
 
@@ -122,8 +125,8 @@
     if (submit) submit.disabled = true;
     try {
       const { data: result, error } = await client.auth.signUp({ email: data.email.trim(), password: data.password, options });
-      if (error) return say(frenchAuthError(error), true);
-      if (!result?.user) return say("La création n’a pas abouti. Réessayez dans quelques instants.", true);
+      if (error) { console.error("[OVR Club] Signup rejected", error); return authFeedback?.show(form, frenchAuthError(error)); }
+      if (!result?.user) return authFeedback?.show(form, "Une erreur est survenue. Veuillez réessayer dans quelques instants.");
       sessionStorage.removeItem("ovr-signup-type");
       if (!result.session || !result.user.email_confirmed_at) {
         const pendingEmail = data.email.trim();
@@ -139,8 +142,9 @@
       }
       say("Compte créé. Ouverture de votre OVR Club…");
       location.replace("espace-professionnel.html");
-    } catch (_) {
-      say("La création n’a pas abouti. Vérifiez votre connexion Internet puis réessayez.", true);
+    } catch (error) {
+      console.error("[OVR Club] Signup request failed", error);
+      authFeedback?.show(form, authFeedback?.normalize(error));
     } finally { if (submit) submit.disabled = false; }
   }, true);
 
@@ -149,7 +153,7 @@
     if (detail.includes("already registered") || detail.includes("already been registered")) return "Cette adresse ne peut pas être inscrite. Essayez de vous connecter ou de réinitialiser votre mot de passe.";
     if (detail.includes("password") && (detail.includes("weak") || detail.includes("least"))) return "Choisissez un mot de passe plus robuste (12 caractères minimum).";
     if (detail.includes("rate limit") || detail.includes("too many")) return "Trop de tentatives. Patientez quelques minutes avant de réessayer.";
-    return "La création du compte a échoué. Vérifiez les informations saisies puis réessayez. Si le problème persiste, contactez OVR.";
+    return authFeedback?.normalize(error) || "Une erreur est survenue. Veuillez réessayer dans quelques instants.";
   }
 
   const prepareOAuthCompany = async (session) => {
@@ -197,7 +201,7 @@
   };
   if (client) {
     client.auth.getSession().then(({ data, error }) => {
-      if (error) return say(error.message, true);
+      if (error) { console.error("[OVR Club] OAuth session check failed", error); return authFeedback?.show(form, authFeedback?.normalize(error)); }
       prepareOAuthCompany(data.session);
     });
     client.auth.onAuthStateChange((event, session) => {

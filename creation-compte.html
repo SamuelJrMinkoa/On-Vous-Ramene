@@ -11,6 +11,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.runtime.js"></script>
   <script src="assets/supabase-client.js" defer></script>
+  <script src="assets/auth-feedback.js" defer></script>
   <script src="assets/account-signup.js" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 </head>
@@ -36,6 +37,7 @@
         <label class="consent-row"><input name="terms_accepted" type="checkbox" required><span>J’accepte les <a href="mentions-legales.html" target="_blank" rel="noopener">CGU</a>.</span></label>
         <label class="consent-row"><input name="privacy_accepted" type="checkbox" required><span>J’accepte la <a href="mentions-legales.html#donnees-personnelles" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>
         <button class="button button-primary" type="submit">Créer mon compte personnel</button>
+        <div class="auth-form-feedback" data-auth-feedback hidden role="alert" aria-live="assertive"></div>
       </form>
       <p class="account-switch">Déjà inscrit·e&nbsp;? <a href="espace-personnel.html">Se connecter</a></p>
     </section>

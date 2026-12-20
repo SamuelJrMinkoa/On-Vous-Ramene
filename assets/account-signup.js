@@ -4,6 +4,7 @@
   const panel = document.getElementById('customer-signup-panel');
   const confirmation = document.getElementById('signup-confirmation');
   const notice = document.getElementById('signup-notice');
+  const authFeedback = window.ovrAuthFeedback;
   const oauthPanel = document.getElementById('customer-oauth-panel');
   const oauthForm = document.getElementById('customer-oauth-completion');
   const resendConfirmation = document.getElementById('customer-resend-confirmation');
@@ -34,18 +35,19 @@
     if (message.includes('password') && (message.includes('weak') || message.includes('least'))) return 'Choisissez un mot de passe plus robuste (12 caractères minimum).';
     if (message.includes('rate limit') || message.includes('too many')) return 'Trop de tentatives. Patientez quelques minutes avant de réessayer.';
     if (message.includes('email') && message.includes('invalid')) return 'Saisissez une adresse e-mail valide.';
-    return 'L’opération n’a pas abouti. Vérifiez les informations saisies puis réessayez. Si le problème persiste, contactez OVR.';
+    return authFeedback?.normalize(error) || 'Une erreur est survenue. Veuillez réessayer dans quelques instants.';
   };
   if (!client) {
-    say('Le service est temporairement indisponible. Réessayez dans quelques instants.', true);
+    authFeedback?.show(form, 'Une erreur est survenue. Veuillez réessayer dans quelques instants.');
     return;
   }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!form.reportValidity()) return;
+    if (!form.reportValidity()) return authFeedback?.show(form, 'Veuillez compléter tous les champs obligatoires.');
     const data = Object.fromEntries(new FormData(form).entries());
-    if (data.password !== data.password_confirm) return say('Les deux mots de passe ne correspondent pas.', true);
+    if (data.password !== data.password_confirm) return authFeedback?.show(form, 'Les mots de passe ne correspondent pas.');
+    authFeedback?.show(form, '');
     say('Cr\u00e9ation de votre compte\u2026');
     let result;
     let error;
@@ -64,20 +66,21 @@
         },
       }));
     } catch (_) {
+      console.error('[myOVR] Signup request failed');
       if (submit) submit.disabled = false;
-      return say('La création n’a pas abouti. Réessayez dans quelques instants.', true);
+      return authFeedback?.show(form, 'Une erreur est survenue. Veuillez réessayer dans quelques instants.');
     }
     if (submit) submit.disabled = false;
-    if (error) return say(friendlyError(error), true);
-    if (!result?.user) return say('La création n’a pas abouti. Réessayez dans quelques instants.', true);
+    if (error) { console.error('[myOVR] Signup rejected', error); return authFeedback?.show(form, friendlyError(error)); }
+    if (!result?.user) return authFeedback?.show(form, 'Une erreur est survenue. Veuillez réessayer dans quelques instants.');
     sessionStorage.setItem('ovr-pending-confirmation-email', data.email.trim());
     if (result.session) {
       await client.auth.signOut();
       panel.hidden = true;
       confirmation.hidden = false;
       confirmation.querySelector('h2').textContent = 'Confirmation requise';
-      confirmation.querySelector('p:not(.eyebrow)').textContent = 'La création n’a pas abouti. Réessayez dans quelques instants.';
-      return say('La création n’a pas abouti. Réessayez dans quelques instants.', true);
+      confirmation.querySelector('p:not(.eyebrow)').textContent = 'Bienvenue ! Consultez votre boîte mail pour activer votre compte.';
+      return authFeedback?.show(form, 'Une erreur est survenue. Veuillez réessayer dans quelques instants.');
     }
     form.reset();
     panel.hidden = true;
@@ -144,24 +147,24 @@
         : 'Terminez la cr\u00e9ation de votre compte en confirmant vos informations et les documents l\u00e9gaux.');
     })();
     try { await oauthWork; }
-    catch (error) { say(error.message || 'Impossible de finaliser votre connexion Google.', true); }
+    catch (error) { console.error('[myOVR] OAuth completion failed', error); authFeedback?.show(oauthForm || form, authFeedback?.normalize(error)); }
     finally { oauthWork = null; }
   }
 
   client.auth.getSession().then(({ data, error }) => {
-    if (error) return say(error.message, true);
+    if (error) { console.error('[myOVR] Session check failed', error); return authFeedback?.show(form, authFeedback?.normalize(error)); }
     if (data.session) handleOAuthSession(data.session);
-  }).catch((error) => say(error.message, true));
+  }).catch((error) => { console.error('[myOVR] Session check failed', error); authFeedback?.show(form, authFeedback?.normalize(error)); });
   client.auth.onAuthStateChange((event, session) => {
     if (event !== 'INITIAL_SESSION' && session) setTimeout(() => handleOAuthSession(session), 0);
   });
 
   oauthForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!oauthForm.reportValidity()) return;
+    if (!oauthForm.reportValidity()) return authFeedback?.show(oauthForm, 'Veuillez compléter tous les champs obligatoires.');
     const values = Object.fromEntries(new FormData(oauthForm).entries());
     const { data: userData, error: userError } = await client.auth.getUser();
-    if (userError || !userData.user) return say(userError?.message || 'Session Google expir\u00e9e. Recommencez.', true);
+    if (userError || !userData.user) return authFeedback?.show(oauthForm, 'Votre session a expiré. Veuillez vous reconnecter.');
     const user = userData.user;
     const originalMetadata = user.user_metadata || {};
     const details = {
@@ -170,11 +173,12 @@
     };
     say('Finalisation s\u00e9curis\u00e9e de votre compte\u2026');
     const { data: updated, error: updateError } = await client.auth.updateUser({ data: { account_type: 'customer', ...details } });
-    if (updateError) return say(updateError.message, true);
+    if (updateError) { console.error('[myOVR] OAuth profile update failed', updateError); return authFeedback?.show(oauthForm, authFeedback?.normalize(updateError)); }
     const { error } = await client.rpc('complete_ovr_registration', { account_type: 'customer', account_data: details });
     if (error) {
       if (originalMetadata.account_type !== 'customer') await client.auth.updateUser({ data: { account_type: null, terms_accepted: false, privacy_accepted: false } });
-      return say(error.message, true);
+      console.error('[myOVR] OAuth registration RPC failed', error);
+      return authFeedback?.show(oauthForm, authFeedback?.normalize(error));
     }
     clearOAuthState();
     location.replace(`espace-personnel.html${bookingIntent ? '?intent=booking' : ''}`);
@@ -193,6 +197,6 @@
       provider,
       options: { redirectTo: customerPortalUrl() },
     });
-    if (error) { clearOAuthState(); say(error.message, true); }
+    if (error) { clearOAuthState(); console.error('[myOVR] OAuth sign-in failed', error); authFeedback?.show(form, authFeedback?.normalize(error)); }
   }));
 })();

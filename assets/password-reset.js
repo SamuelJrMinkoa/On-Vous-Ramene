@@ -2,6 +2,7 @@
   const form = document.getElementById("password-reset-form");
   const notice = document.getElementById("reset-notice");
   const client = window.ovrSupabase;
+  const authFeedback = window.ovrAuthFeedback;
   if (!form || !notice) return;
 
   const loginPages = { customer: "espace-personnel.html", professional: "espace-professionnel.html" };
@@ -23,7 +24,7 @@
   }
   if (!client) {
     form.hidden = true;
-    say(window.ovrSupabaseSetupError || "Le service de connexion n’est pas disponible.", true);
+    say("Une erreur est survenue. Veuillez réessayer dans quelques instants.", true);
     return;
   }
   if (!loginPages[space]) {
@@ -68,21 +69,21 @@
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!recoverySession || !form.reportValidity()) return;
+    if (!recoverySession) return authFeedback?.show(form, "Votre session a expiré. Veuillez demander un nouveau lien de réinitialisation.");
+    if (!form.reportValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
     const password = form.elements.password.value;
     if (password !== form.elements.password_confirm.value) {
-      say("Les deux mots de passe ne correspondent pas.", true);
+      authFeedback?.show(form, "Les mots de passe ne correspondent pas.");
       return;
     }
     const submit = form.querySelector('[type="submit"]');
     if (submit) submit.disabled = true;
-    say("Mise à jour sécurisée du mot de passe…");
+    authFeedback?.show(form, "");
     try {
       const { error } = await client.auth.updateUser({ password });
       if (error) {
-        say(/password.*(weak|short|least)|weak password/i.test(error.message || "")
-          ? "Choisissez un mot de passe plus long et plus difficile à deviner."
-          : "Le mot de passe n’a pas pu être modifié. Le lien a peut-être expiré ; demandez-en un nouveau.", true);
+        console.error("[OVR] Password update failed", error);
+        authFeedback?.show(form, authFeedback?.normalize(error));
         return;
       }
       completed = true;
@@ -91,8 +92,9 @@
       sessionStorage.removeItem("ovr-password-recovery-space");
       say("Votre mot de passe a bien été modifié. Redirection vers la connexion…");
       setTimeout(() => location.replace(loginPages[space] + "?password-updated=1"), 1200);
-    } catch (_) {
-      say("Une erreur est survenue. Le lien est peut-être expiré ; demandez-en un nouveau.", true);
+    } catch (error) {
+      console.error("[OVR] Password update failed", error);
+      authFeedback?.show(form, authFeedback?.normalize(error));
     } finally {
       if (submit && !completed) submit.disabled = false;
     }

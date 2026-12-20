@@ -19,6 +19,7 @@
   const signupSuccess = document.getElementById('account-signup-success');
   const signupInvite = document.getElementById('account-signup-invite');
   const resendConfirmation = document.getElementById('account-login-resend-confirmation');
+  const authFeedback = window.ovrAuthFeedback;
   const dashboardNotice = document.getElementById('myovr-notice');
   const say = (message, isError = false) => {
     if (/supabase|postgrest|postgres|schema cache|row-level security|jwt|permission denied|relation .* does not exist/i.test(String(message))) message = 'Une erreur temporaire est survenue. Réessayez dans quelques instants.';
@@ -32,7 +33,7 @@
     }
   };
   const friendlyLoginError = (error) => {
-    return 'Connexion impossible. Vérifiez vos identifiants et réessayez. Si vous n’avez pas encore de compte, vous pouvez en créer un.';
+    return authFeedback?.normalize(error, 'Adresse e-mail ou mot de passe incorrect.') || 'Adresse e-mail ou mot de passe incorrect.';
   };
   const readForm = (form) => Object.fromEntries(new FormData(form).entries());
   function showUnconfirmedAccount(email) {
@@ -41,7 +42,8 @@
     const status = document.getElementById('account-confirmation-resend-status');
     if (alert) alert.hidden = false;
     if (status) status.textContent = '';
-    say('Votre adresse e-mail n\u2019a pas encore \u00e9t\u00e9 confirm\u00e9e. Consultez votre bo\u00eete de r\u00e9ception et vos courriers ind\u00e9sirables.', true);
+    authFeedback?.show(loginForm, 'Veuillez confirmer votre adresse e-mail pour accéder à votre compte.');
+    say('Veuillez confirmer votre adresse e-mail pour accéder à votre compte.', true);
   }
   function hideUnconfirmedAccount() {
     const alert = document.getElementById('account-confirmation-alert');
@@ -76,7 +78,7 @@
   };
 
   if (!client) {
-    say('Le service est temporairement indisponible. Réessayez dans quelques instants.', true);
+    authFeedback?.show(loginForm, 'Une erreur est survenue. Veuillez réessayer dans quelques instants.');
     return;
   }
 
@@ -648,10 +650,10 @@
   setView('login');
   if (new URLSearchParams(location.search).get('password-updated') === '1') say('Votre mot de passe a été mis à jour. Vous pouvez vous connecter.');
   client.auth.getSession().then(({ data, error }) => {
-    if (error) say(error.message, true);
+    if (error) { console.error('[myOVR] Session check failed', error); authFeedback?.show(loginForm, authFeedback?.normalize(error)); }
     else if (data.session) finish(data.session);
     else say('Connectez-vous ou créez votre compte personnel.');
-  }).catch((error) => say(error.message, true));
+  }).catch((error) => { console.error('[myOVR] Session check failed', error); authFeedback?.show(loginForm, authFeedback?.normalize(error)); });
 
   client.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') {
@@ -690,12 +692,13 @@
 
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!loginForm.elements.email.value.trim() || !loginForm.elements.password.value) return authFeedback?.show(loginForm, 'Veuillez compléter tous les champs obligatoires.');
     const values = readForm(loginForm);
     if (signupInvite) signupInvite.hidden = true;
     hideUnconfirmedAccount();
     sessionStorage.setItem('ovr-auth-type', 'customer');
     sessionStorage.setItem('ovr-auth-source', 'login');
-    say('Connexion…');
+    authFeedback?.show(loginForm, '');
     const submit = loginForm.querySelector('[type="submit"]');
     if (submit) submit.disabled = true;
     try {
@@ -709,6 +712,7 @@
           showUnconfirmedAccount(values.email);
         } else {
           hideUnconfirmedAccount();
+          authFeedback?.show(loginForm, friendlyLoginError(error));
           say(friendlyLoginError(error), true);
           if (signupInvite) signupInvite.hidden = false;
         }
@@ -716,7 +720,7 @@
     } catch (_) {
       sessionStorage.removeItem('ovr-auth-type');
       sessionStorage.removeItem('ovr-auth-source');
-      say('La connexion n’a pas pu aboutir. Vérifiez votre connexion Internet et réessayez.', true);
+      authFeedback?.show(loginForm, 'La connexion est temporairement indisponible. Veuillez réessayer dans quelques instants.');
     } finally {
       if (submit) submit.disabled = false;
     }
@@ -740,12 +744,12 @@
       if (error) {
         sessionStorage.removeItem('ovr-auth-type');
         sessionStorage.removeItem('ovr-auth-source');
-        say(error.message || 'La connexion Google n’a pas pu démarrer.', true);
+        authFeedback?.show(loginForm, authFeedback?.normalize(error));
       }
     } catch (_) {
       sessionStorage.removeItem('ovr-auth-type');
       sessionStorage.removeItem('ovr-auth-source');
-      say('La connexion Google n’a pas pu démarrer. Réessayez.', true);
+      authFeedback?.show(loginForm, 'La connexion est temporairement indisponible. Veuillez réessayer dans quelques instants.');
     }
   }));
 
@@ -753,15 +757,17 @@
     const email = String(loginForm.elements.email.value || '').trim();
     if (!email || !loginForm.elements.email.checkValidity()) {
       loginForm.elements.email.reportValidity();
-      say('Saisissez une adresse e-mail valide pour demander un nouveau lien.', true);
+      authFeedback?.show(loginForm, 'Veuillez saisir une adresse e-mail valide pour renvoyer le lien de confirmation.');
       return;
     }
     resendConfirmation.disabled = true;
     say('Vérification de la demande…');
     try {
       const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: new URL('/espace-personnel.html', location.origin).href } });
-      say(error ? 'La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR.' : 'Si cette adresse attend une confirmation, un nouveau lien va être envoyé. Vérifiez aussi vos courriers indésirables.', !!error);
-    } catch (_) { say('La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR.', true); }
+      const text = error ? authFeedback?.normalize(error) : 'Si cette adresse attend une confirmation, un nouveau lien va être envoyé. Vérifiez aussi vos courriers indésirables.';
+      authFeedback?.show(loginForm, text, !!error);
+      if (error) console.error('[myOVR] Confirmation resend failed', error);
+    } catch (error) { console.error('[myOVR] Confirmation resend failed', error); authFeedback?.show(loginForm, authFeedback?.normalize(error)); }
     finally { resendConfirmation.disabled = false; }
   });
 
@@ -971,7 +977,7 @@
     event.preventDefault();
     const form = event.currentTarget;
     const password = form.elements.password.value;
-    if (password !== form.elements.password_confirm.value) return say('Les deux mots de passe ne correspondent pas.', true);
+    if (password !== form.elements.password_confirm.value) return authFeedback?.show(form, 'Les mots de passe ne correspondent pas.');
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
@@ -979,7 +985,7 @@
       if (error) throw error;
       form.reset();
       say('Votre mot de passe a été modifié.');
-    } catch (error) { say(error.message || 'Le mot de passe n’a pas pu être modifié.', true); }
+    } catch (error) { console.error('[myOVR] Password update failed', error); authFeedback?.show(form, authFeedback?.normalize(error)); }
     finally { submit.disabled = false; }
   });
 

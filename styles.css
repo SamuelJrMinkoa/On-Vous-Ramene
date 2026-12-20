@@ -876,3 +876,10 @@ ovr-route-simulator.page-wrap{width:min(1280px,calc(100% - 40px));margin:0 auto 
 .portal-account-page:has(#account-dashboard:not([hidden]))>.myovr-login-layout{display:none}
 @media(max-width:900px){.myovr-login-layout{grid-template-columns:minmax(270px,40%) minmax(0,1fr)}.myovr-login-content{padding-right:26px;padding-left:26px}}
 @media(max-width:680px){.myovr-login-layout{grid-template-columns:1fr;min-height:100vh;min-height:100svh}.myovr-login-visual{min-height:250px;height:30vh;height:30svh;max-height:340px}.myovr-login-visual>img{object-position:center 43%}.myovr-login-visual-copy{padding:24px 22px}.myovr-login-visual-copy>p{margin-bottom:8px;font-size:10px}.myovr-login-visual-copy h2{max-width:440px;margin-bottom:8px;font-size:clamp(24px,7vw,34px)}.myovr-login-visual-copy>span{max-width:440px;font-size:13px;line-height:1.45}.myovr-login-content{min-height:auto;overflow:visible;padding:18px 18px 34px}.myovr-login-content .account-brand{width:138px;margin-bottom:20px}.myovr-login-content>h1{font-size:clamp(31px,9vw,42px)}.myovr-login-content .account-panel{padding:20px;border-radius:18px}}
+/* Auth feedback stays beside the control the visitor needs to correct. */
+.auth-form-feedback[hidden],.auth-form-action[hidden]{display:none!important}
+.auth-form-feedback{width:100%;box-sizing:border-box;margin:2px 0 4px;padding:12px 14px;border:1px solid #d97482;border-radius:10px;background:#fff0f2;color:#8f1d2c;font-size:clamp(14px,3.8vw,16px);font-weight:800;line-height:1.5;text-align:left;overflow-wrap:anywhere;scroll-margin-block:16px}
+.auth-form-feedback.is-success{border-color:#16866e;background:#e8faf5;color:#075b4a}
+.professional-theme .auth-form-feedback{border-color:#d97482;background:#fff0f2;color:#8f1d2c}
+.auth-form-action{justify-self:start;width:auto;max-width:100%;min-height:42px;margin:2px 0 4px}
+@media(max-width:600px){.auth-form-feedback{padding:12px;font-size:15px;line-height:1.45}.auth-form-action{white-space:normal;text-align:left}}

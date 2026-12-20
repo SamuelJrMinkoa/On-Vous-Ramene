@@ -5,6 +5,7 @@
   const signupInvite = document.getElementById("professional-signup-invite");
   const workspace = document.getElementById("professional-workspace");
   const workspaceNotice = document.getElementById("club-notice");
+  const authFeedback = window.ovrAuthFeedback;
   if (!notice) return;
   const clearAuthFlowState = () => {
     for (const key of ["ovr-auth-type", "ovr-auth-source", "ovr-oauth-flow", "ovr-oauth-consent", "ovr-password-recovery-space", "ovr-customer-oauth-details"]) sessionStorage.removeItem(key);
@@ -19,7 +20,7 @@
   const txt = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   function message(text, error) { if (/supabase|postgrest|postgres|schema cache|row-level security|jwt|permission denied|relation .* does not exist/i.test(String(text))) text = "Une erreur temporaire est survenue. Réessayez dans quelques instants."; const target = workspace && !workspace.hidden && workspaceNotice ? workspaceNotice : notice; target.textContent = text; target.classList.toggle("is-error", !!error); target.classList.toggle("is-success", !error); }
   function friendlyLoginError(error) {
-    return "Connexion impossible. Vérifiez vos identifiants et réessayez. Si vous n’avez pas encore de compte professionnel, vous pouvez en créer un.";
+    return authFeedback?.normalize(error, "Adresse e-mail ou mot de passe incorrect.") || "Adresse e-mail ou mot de passe incorrect.";
   }
   function formObject(form) { return Object.fromEntries(new FormData(form).entries()); }
   function setFormValues(form, values) { Object.keys(values).forEach((key) => { const field = form.elements.namedItem(key); if (field) field.value = values[key] || ""; }); }
@@ -109,7 +110,7 @@
     if (passwordRecoveryMode) return;
     currentUser = session && session.user;
     if (!currentUser) { workspace.hidden = true; authPanel.hidden = false; const params = new URLSearchParams(location.search); const updated = params.get("password-updated") === "1"; const resend = document.getElementById("professional-login-resend-confirmation"); if (params.get("signup") === "confirmation") { if (resend) resend.hidden = false; const pendingEmail = sessionStorage.getItem("ovr-professional-pending-email"); const emailField = document.querySelector('#login-form input[name="email"]'); if (pendingEmail && emailField && !emailField.value) emailField.value = pendingEmail; message("Bienvenue ! Consultez votre boîte mail pour activer votre compte.", false); } else if (params.get("email-confirmed") === "1") { message("Adresse e-mail confirmée. Connectez-vous pour ouvrir OVR Club.", false); } else { message(updated ? "Votre mot de passe a été mis à jour. Vous pouvez vous connecter." : "Connectez-vous ou créez votre compte OVR Club.", false); } return; }
-    if (!currentUser.email_confirmed_at && !currentUser.confirmed_at) { workspace.hidden = true; authPanel.hidden = false; const resend = document.getElementById("professional-login-resend-confirmation"); if (resend) resend.hidden = false; message("Votre adresse e-mail doit être confirmée avant l’accès à OVR Club. Consultez le lien reçu et vos courriers indésirables.", true); return; }
+      if (!currentUser.email_confirmed_at && !currentUser.confirmed_at) { workspace.hidden = true; authPanel.hidden = false; const resend = document.getElementById("professional-login-resend-confirmation"); if (resend) resend.hidden = false; authFeedback?.show(document.getElementById("login-form"), "Veuillez confirmer votre adresse e-mail pour accéder à votre compte."); return; }
     let { data: accountRole, error: roleError } = await client.from("user_roles").select("role").eq("user_id", currentUser.id).maybeSingle();
     const pendingProfessionalOAuth = sessionStorage.getItem("ovr-auth-type") === "professional" && sessionStorage.getItem("ovr-oauth-flow") === "professional";
     if (!roleError && !accountRole && currentUser.user_metadata?.account_type === "customer") { await client.auth.signOut({ scope: "local" }); currentUser = null; workspace.hidden = true; authPanel.hidden = false; message("Ce compte est rattaché à myOVR. Connectez-vous avec un compte OVR Club. Votre session myOVR reste séparée.", true); return; }
@@ -158,11 +159,11 @@
     if (statusError) { workspace.hidden = true; authPanel.hidden = true; message(statusError.message, true); return; }
     if (profileStatus.account_status === "suspended") { workspace.hidden = true; authPanel.hidden = true; message("Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.", true); return; }
     try { await loadDashboard(); }
-    catch (error) { workspace.hidden = true; message(error.message || "Impossible de charger votre espace. Vérifiez le schéma Supabase.", true); }
+    catch (error) { console.error("[OVR Club] Dashboard loading failed", error); workspace.hidden = true; authPanel.hidden = false; authFeedback?.show(document.getElementById("login-form"), "Une erreur est survenue. Veuillez réessayer dans quelques instants."); }
   }
 
-  if (!client) { authPanel.hidden = false; document.getElementById("professional-workspace").hidden = true; message(window.ovrSupabaseSetupError, true); return; }
-  client.auth.getSession().then(({ data, error }) => error ? message(error.message, true) : renderSession(data.session));
+  if (!client) { authPanel.hidden = false; document.getElementById("professional-workspace").hidden = true; authFeedback?.show(document.getElementById("login-form"), "Une erreur est survenue. Veuillez réessayer dans quelques instants."); return; }
+  client.auth.getSession().then(({ data, error }) => error ? (console.error("[OVR Club] Auth session check failed", error), authFeedback?.show(document.getElementById("login-form"), authFeedback?.normalize(error))) : renderSession(data.session));
   client.auth.onAuthStateChange((event, session) => {
     if (event === "PASSWORD_RECOVERY") { passwordRecoveryMode = true; sessionStorage.setItem("ovr-password-recovery-space", "professional"); location.replace("reinitialiser-mot-de-passe.html?space=professional"); }
     else if (event === "SIGNED_OUT") { clearAuthFlowState(); workspace.hidden = true; authPanel.hidden = false; currentUser = null; currentBusiness = null; }
@@ -212,7 +213,7 @@
     }
   });
   document.getElementById("login-form").addEventListener("submit", async (event) => {
-    event.preventDefault(); const form = event.currentTarget; const data = formObject(form); if (signupInvite) signupInvite.hidden = true; message("Connexion…", false);
+    event.preventDefault(); const form = event.currentTarget; if (!form.elements.email.value.trim() || !form.elements.password.value) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires."); const data = formObject(form); if (signupInvite) signupInvite.hidden = true; authFeedback?.show(form, "");
     sessionStorage.setItem("ovr-auth-type", "professional");
     sessionStorage.setItem("ovr-oauth-flow", "professional");
     const submit = form.querySelector('[type="submit"]'); if (submit) submit.disabled = true;
@@ -221,26 +222,30 @@
       if (error) {
         sessionStorage.removeItem("ovr-auth-type");
         sessionStorage.removeItem("ovr-oauth-flow");
-        message(friendlyLoginError(error), true);
+        const unconfirmed = error.code === "email_not_confirmed" || /email.*not.*confirm/i.test(error.message || "");
+        authFeedback?.show(form, unconfirmed ? "Veuillez confirmer votre adresse e-mail pour accéder à votre compte." : friendlyLoginError(error));
+        if (unconfirmed) { const resend = document.getElementById("professional-login-resend-confirmation"); if (resend) resend.hidden = false; }
         if (signupInvite) signupInvite.hidden = false;
       }
-    } catch (_) {
+    } catch (error) {
       sessionStorage.removeItem("ovr-auth-type");
       sessionStorage.removeItem("ovr-oauth-flow");
-      message("La connexion n’a pas pu aboutir. Vérifiez votre connexion Internet et réessayez.", true);
+      console.error("[OVR Club] Login request failed", error);
+      authFeedback?.show(form, authFeedback?.normalize(error));
     } finally { if (submit) submit.disabled = false; }
   });
   const resendConfirmation = document.getElementById("professional-login-resend-confirmation");
   if (resendConfirmation) resendConfirmation.addEventListener("click", async () => {
     const login = document.getElementById("login-form");
     const email = String(login.elements.email.value || "").trim();
-    if (!email || !login.elements.email.checkValidity()) { login.elements.email.reportValidity(); message("Saisissez une adresse e-mail valide pour demander un nouveau lien.", true); return; }
+    if (!email || !login.elements.email.checkValidity()) { login.elements.email.reportValidity(); authFeedback?.show(login, "Veuillez saisir une adresse e-mail valide pour renvoyer le lien de confirmation."); return; }
     resendConfirmation.disabled = true;
     message("Vérification de la demande…", false);
     try {
       const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: new URL("/espace-professionnel.html", location.origin).href } });
-      message(error ? "La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR." : "Si cette adresse attend une confirmation, un nouveau lien va être envoyé. Vérifiez aussi vos courriers indésirables.", !!error);
-    } catch (_) { message("La demande n’a pas pu être traitée. Réessayez plus tard ou contactez OVR.", true); }
+      if (error) { console.error("[OVR Club] Confirmation resend failed", error); authFeedback?.show(login, authFeedback?.normalize(error)); }
+      else authFeedback?.show(login, "Si cette adresse attend une confirmation, un nouveau lien va être envoyé. Vérifiez aussi vos courriers indésirables.", false);
+    } catch (error) { console.error("[OVR Club] Confirmation resend failed", error); authFeedback?.show(login, authFeedback?.normalize(error)); }
     finally { resendConfirmation.disabled = false; }
   });
   document.getElementById("profile-form").addEventListener("submit", async (event) => {
