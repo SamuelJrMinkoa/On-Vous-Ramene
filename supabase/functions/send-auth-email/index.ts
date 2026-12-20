@@ -11,7 +11,10 @@ const ALLOWED_ACTIONS = new Set([
 ]);
 
 function reply(body: unknown, status: number) {
-  return new Response(body === null ? null : JSON.stringify(body), {
+  // Supabase Auth unmarshals every successful hook response as JSON. An empty
+  // body with a JSON Content-Type can still fail with "Error unmarshaling JSON
+  // output", so return a valid empty JSON object for successful deliveries.
+  return new Response(JSON.stringify(body ?? {}), {
     status,
     // Supabase Auth requires a Content-Type header even for an empty success response.
     headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -151,7 +154,7 @@ Deno.serve(async (request) => {
       const rendered = renderAuthEmail({ space, action, firstName, email: user.email, newEmail: user.new_email, confirmationUrl: url, token: job.token || "", verificationOnly: accountDeletionCodeOnly });
       await sendEmail({ ...rendered, from: sender, to: job.to, key: `supabase-auth/${eventId}/${job.suffix}` });
     }
-    return reply(null, 200);
+    return reply({}, 200);
   } catch (error) {
     console.error("Send Email Hook failed", error instanceof Error ? error.message : "unexpected_error");
     return reply({ error: "L’e-mail d’authentification n’a pas pu être envoyé." }, 502);
