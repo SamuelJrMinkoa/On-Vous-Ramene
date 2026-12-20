@@ -64,6 +64,17 @@
       if (profileError || businessError) throw profileError || businessError;
       if (profile.account_status === "suspended") { showGate("Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.", true); return; }
       business = currentBusiness;
+      const driverCountSelect = document.querySelector('#event-request-form select[name="driver_count"]');
+      if (driverCountSelect && business?.status === "approved") {
+        const { data: versions, error: versionError } = await client.from("ovrclub_tariff_versions").select("id,version_number").lte("effective_from", new Date().toISOString().slice(0, 10)).order("effective_from", { ascending: false }).limit(1);
+        if (versionError) throw versionError;
+        const activeTariff = versions?.[0];
+        const { data: tariffItems, error: itemError } = activeTariff ? await client.from("ovrclub_tariff_items").select("tariff_key,amount_ht_cents").eq("version_id", activeTariff.id) : { data: [], error: null };
+        if (itemError) throw itemError;
+        const packageByKey = new Map((tariffItems || []).map((item) => [item.tariff_key, item.amount_ht_cents]));
+        const euro = (cents) => (Number(cents || 0) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        driverCountSelect.innerHTML = '<option value="">Sélectionnez</option>' + [2, 3, 4, 5].map((count) => `<option value="${count}" ${packageByKey.has("staff_" + count) ? "" : "disabled"}>${count} voituriers · 4 h · ${packageByKey.has("staff_" + count) ? euro(packageByKey.get("staff_" + count)) + " € HT" : "tarif à confirmer"}</option>`).join("") + '<option value="6">Plus de 5 · devis personnalisé</option>';
+      }
       if (channel) client.removeChannel(channel);
       channel = client.channel("ovr-business-status-" + user.id)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "businesses", filter: "owner_id=eq." + user.id }, () => loadDashboard())
@@ -117,6 +128,29 @@
       const { data: requests, error: requestError } = await client.from("event_requests").select("id,request_type,event_name,event_date,status,created_at").order("created_at", { ascending: false });
       if (requestError) throw requestError;
       const rows = Array.isArray(requests) ? requests : [];
+      const { data: quoteData, error: quoteError } = await client.from("professional_quotes").select("id,request_id,quote_number,quote_kind,status,fixed_ht_cents,variable_ht_cents,company_variable_ht_cents,subtotal_ht_cents,snapshot,created_at,event_requests(event_name,event_date)").eq("business_id", business?.id || "00000000-0000-0000-0000-000000000000").order("created_at", { ascending: false });
+      if (quoteError && !["42P01", "PGRST205"].includes(quoteError.code)) throw quoteError;
+      const quotes = quoteError ? [] : (quoteData || []);
+      const quoteList = document.getElementById("club-quotes-list");
+      if (quoteList) quoteList.innerHTML = quotes.length ? quotes.map((quote) => {
+        const request = Array.isArray(quote.event_requests) ? quote.event_requests[0] : quote.event_requests;
+        const snapshot = quote.snapshot || {};
+        const status = quote.status === "estimate_available" ? "Estimation HT disponible · à confirmer par OVR" : "Devis personnalisé en cours d’étude";
+        const unknown = snapshot.unknown_destinations ? "<p>Les destinations ne sont pas encore connues. Les courses variables ne sont pas incluses dans ce montant.</p>" : "";
+        const custom = quote.quote_kind === "custom_quote_required" ? "<p>Une prestation personnalisée ou plus de cinq voituriers nécessite un chiffrage par OVR. Aucun tarif n’a été inventé.</p>" : "";
+        return `<article class="myovr-card ovrclub-quote-card"><div><p class="myovr-eyebrow">${safe(quote.quote_number)} · ${new Date(quote.created_at).toLocaleDateString("fr-FR")}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p>${safe(status)}${request?.event_date ? " · événement le " + new Date(request.event_date + "T12:00:00").toLocaleDateString("fr-FR") : ""}</p></div><dl><div><dt>Forfait voituriers</dt><dd>${money(quote.fixed_ht_cents)} HT</dd></div><div><dt>Courses estimées</dt><dd>${money(quote.variable_ht_cents)} HT</dd></div><div><dt>Part entreprise sur les courses</dt><dd>${money(quote.company_variable_ht_cents)} HT</dd></div><div class="ovrclub-quote-total"><dt>Estimation entreprise</dt><dd>${money(quote.subtotal_ht_cents)} HT</dd></div></dl><p>TVA non calculée : elle doit être confirmée selon le régime fiscal de l’entité facturante.</p>${unknown}${custom}<button class="button button-secondary" type="button" data-print-quote="${safe(quote.id)}">Imprimer / enregistrer en PDF</button></article>`;
+      }).join("") : '<article class="myovr-card"><h2>Aucun devis pour le moment</h2><p>Après l’envoi d’une demande de prestation, une estimation ou une demande de devis personnalisé apparaîtra ici.</p><button class="button button-gold" type="button" data-club-view="bookings">Faire une demande de prestation</button></article>';
+      const money = (cents) => (Number(cents || 0) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+      quoteList?.querySelectorAll("[data-print-quote]").forEach((button) => button.addEventListener("click", () => {
+        const quote = quotes.find((item) => item.id === button.dataset.printQuote);
+        if (!quote) return;
+        const request = Array.isArray(quote.event_requests) ? quote.event_requests[0] : quote.event_requests;
+        const popup = window.open("", "_blank", "width=800,height=900");
+        if (!popup) { showMessage("Autorisez l’ouverture de la fenêtre d’impression pour enregistrer cette estimation.", true); return; }
+        popup.opener = null;
+        popup.document.write(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>${safe(quote.quote_number)}</title><style>body{font:16px Arial;color:#17130a;margin:40px}header{text-align:center;border-bottom:3px solid #c8a342;padding-bottom:24px}img{width:180px}h1{color:#8e6e1d}table{width:100%;border-collapse:collapse;margin:28px 0}td{padding:12px;border-bottom:1px solid #ddd}td:last-child{text-align:right;font-weight:bold}.total{font-size:22px;border-top:2px solid #c8a342}aside{background:#f7f2e3;padding:18px;border-radius:12px}@media print{button{display:none}}</style><body><header><img src="https://onvousramene.com/assets/ovrclub_logo_entreprise-dark.png" alt="OVR Club"><h1>Estimation prévisionnelle OVR Club</h1></header><h2>${safe(quote.quote_number)} · ${safe(request?.event_name || "Demande de prestation")}</h2><p>Établie le ${new Date(quote.created_at).toLocaleDateString("fr-FR")}. Montants hors taxes.</p><table><tr><td>Forfait de mise à disposition</td><td>${money(quote.fixed_ht_cents)} HT</td></tr><tr><td>Courses estimées (total prévisionnel)</td><td>${money(quote.variable_ht_cents)} HT</td></tr><tr><td>Part estimée prise en charge par l’entreprise</td><td>${money(quote.company_variable_ht_cents)} HT</td></tr><tr class="total"><td>Estimation entreprise</td><td>${money(quote.subtotal_ht_cents)} HT</td></tr></table><aside>Document prévisionnel, non contractuel et non payable. La TVA, les prestations sur mesure et les conditions définitives restent à confirmer par OVR. Aucun paiement n’est demandé dans OVR Club à ce stade.</aside><p>OVR Club · On Vous Ramène</p><button onclick="window.print()">Imprimer / enregistrer en PDF</button></body></html>`);
+        popup.document.close(); setTimeout(() => popup.print(), 300);
+      }));
       const { data: notifications, error: notificationError } = await client.from("professional_notifications").select("id,notification_type,title,body,created_at,read_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50);
       if (notificationError && !["42P01", "PGRST205"].includes(notificationError.code)) console.error("[OVR Club] Notifications unavailable", notificationError);
       const notificationRows = notificationError ? [] : (notifications || []);
@@ -213,12 +247,18 @@
   document.getElementById("event-request-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!business || business.status !== "approved") { showMessage("La transmission des demandes est disponible après validation de votre compte.", true); return; }
-    const data = formValues(event.currentTarget);
-    const row = { business_id: business.id, created_by: user.id, request_type: data.request_type, event_name: data.event_name, event_type: data.event_type, event_date: data.event_date, start_time: data.start_time, end_time: data.end_time || null, venue: data.venue, participant_count: Number(data.participant_count), potential_clients: Number(data.potential_clients), potential_drivers: Number(data.potential_drivers), additional_info: data.additional_info || "", contact_name: data.contact_name, contact_email: data.contact_email, contact_phone: data.contact_phone || "" };
-    const { error } = await client.from("event_requests").insert(row);
-    if (error) { console.error("[OVR Club] Event request failed", error); showMessage("Votre demande n’a pas pu être transmise. Réessayez.", true); return; }
-    event.currentTarget.reset();
-    showMessage(data.request_type === "prebooking" ? "Votre pré-réservation a été transmise à OVR pour étude. Elle n’est pas une réservation confirmée." : "Votre demande événementielle a été transmise à OVR.");
+    const form = event.currentTarget;
+    const data = formValues(form);
+    const services = [...form.querySelectorAll('input[name="services"]:checked')].map((input) => input.value);
+    if (!services.length) { showMessage("Sélectionnez au moins une prestation.", true); form.querySelector('input[name="services"]')?.focus(); return; }
+    const moneyCents = (value) => Math.round(Math.max(0, Number(value || 0)) * 100);
+    const requestData = { request_type: data.request_type, event_name: data.event_name, event_type: data.event_type, event_date: data.event_date, start_time: data.start_time, end_time: data.end_time || "", venue: data.venue, participant_count: Number(data.participant_count), potential_clients: Number(data.potential_clients), potential_drivers: Number(data.potential_drivers || 0), additional_info: data.additional_info || "", contact_name: data.contact_name, contact_email: data.contact_email, contact_phone: data.contact_phone || "", services, driver_count: Number(data.driver_count), funding_model: data.funding_model, funding_percent: Number(data.funding_percent || 0), funding_fixed_cents: moneyCents(data.funding_fixed_eur), funding_course_cap_cents: moneyCents(data.funding_course_cap_eur), funding_cap_cents: moneyCents(data.funding_cap_eur), ride_counts: { ride_lt15: Number(data.ride_lt15 || 0), ride_15_19: Number(data.ride_15_19 || 0), ride_20_29: Number(data.ride_20_29 || 0), ride_30_40: Number(data.ride_30_40 || 0), ride_gt40: Number(data.ride_gt40 || 0) } };
+    const { data: result, error } = await client.rpc("submit_ovrclub_service_request", { request_data: requestData });
+    if (error) { console.error("[OVR Club] Service request failed", error); showMessage(error.message?.includes("validée") ? "Votre compte professionnel doit être validé avant de transmettre une demande." : "Votre demande n’a pas pu être transmise. Vérifiez les informations et réessayez.", true); return; }
+    form.reset();
+    const isCustom = result?.quote_kind === "custom_quote_required";
+    showMessage(isCustom ? "Votre demande est enregistrée. OVR prépare un devis personnalisé ; le montant sera affiché dans Mes devis après étude." : "Votre demande est enregistrée. Votre estimation HT est disponible dans Mes devis ; elle devra être confirmée par OVR.");
+    if (!isCustom) showView("quotes");
     await loadDashboard();
   });
   document.getElementById("sign-out")?.addEventListener("click", async (event) => {
