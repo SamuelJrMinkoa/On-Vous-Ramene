@@ -59,6 +59,13 @@
     }
     state.step = step;
   }
+  async function ensureQuestionnaireRecord() {
+    const { error } = await state.client.rpc("ensure_ovr_professional_onboarding");
+    if (error) {
+      console.error("[OVR Club] Could not initialize onboarding for this professional", error);
+      throw new Error("Le parcours de bienvenue n’a pas pu être préparé. Réessayez dans quelques instants.");
+    }
+  }
   function scheduleSave() {
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(() => save().catch((error) => setError(error.message)), 350);
@@ -123,7 +130,7 @@
       primaryLabel = "";
     } else {
       content = `<img class="ovrclub-onboarding-logo" src="assets/ovrclub_logo_entreprise-dark.png" alt="OVR Club"><div class="ovrclub-onboarding-success" aria-hidden="true">✓</div><h1>Votre espace OVR Club est prêt !</h1><p class="ovrclub-onboarding-lead">Nous vous remercions pour votre confiance. Les informations communiquées nous permettront de mieux comprendre vos besoins et de vous proposer un accompagnement adapté à votre entreprise.</p>${state.business?.status && state.business.status !== "approved" ? `<p class="ovrclub-onboarding-status">Votre entreprise est toujours en attente de validation administrative. Les fonctions concernées resteront restreintes jusqu’à la décision d’OVR.</p>` : ""}`;
-      primaryLabel = "Accéder à mon espace professionnel";
+      primaryLabel = "";
     }
     panel.innerHTML = `<div class="ovrclub-onboarding-card">${content}<div class="ovrclub-onboarding-actions"><div data-onboarding-error role="alert" hidden></div>${step > 0 && step < 17 ? '<button class="button button-secondary" type="button" data-onboarding-back>Précédent</button>' : ""}${primaryLabel ? `<button class="button button-gold" type="button" data-onboarding-next>${primaryLabel}</button>` : ""}</div></div>`;
     panel.querySelector("[data-company-reviewed]")?.addEventListener("change", (event) => { state.companyReviewed = event.currentTarget.checked; scheduleSave(); });
@@ -131,7 +138,17 @@
     panel.querySelectorAll("[data-answer-option]").forEach((button) => button.addEventListener("click", () => {
       const definition = questions[Number(state.step) - 2];
       if (button.dataset.answerMultiple === "1") toggleAnswer(definition, button.dataset.answerOption);
-      else { state.answers[definition.key] = button.dataset.answerOption; render(); scheduleSave(); }
+      else {
+        state.answers[definition.key] = button.dataset.answerOption;
+        clearTimeout(state.saveTimer);
+        // A free-text clarification must remain visible long enough to be completed.
+        if (definition.other && (button.dataset.answerOption === "Autre (à préciser)" || button.dataset.answerOption === "Autre besoin")) {
+          render();
+          scheduleSave();
+          return;
+        }
+        advance().catch((error) => setError(error.message));
+      }
     }));
     panel.querySelectorAll("[data-answer]").forEach((field) => field.addEventListener("input", (event) => { setAnswer(event.currentTarget.dataset.answer, event.currentTarget.value); }));
     panel.querySelector("[data-onboarding-back]")?.addEventListener("click", () => { state.step = Math.max(0, state.step - 1); render(); });
@@ -159,10 +176,12 @@
     catch (error) { setError(error.message); return; }
     state.step = 17;
     render();
-    root().querySelector("[data-onboarding-next]")?.addEventListener("click", async () => {
+    const finishAndContinue = async () => {
       root().hidden = true;
       await state.onComplete();
-    }, { once: true });
+    };
+    // Let the confirmation remain readable, then open the professional dashboard.
+    window.setTimeout(finishAndContinue, 1800);
   }
   function enrollmentMarkup(data) {
     const host = root().querySelector("[data-enrollment]");
@@ -301,6 +320,9 @@
   }
   async function start(client, user, onComplete) {
     state = { client, user, onComplete, step: 0, answers: {}, companyReviewed: false, saveTimer: null, target: "onboarding", profile: null, business: null };
+    // Create a persistent record for older professional accounts too. The RPC
+    // validates the professional role server-side and never resets completed rows.
+    await ensureQuestionnaireRecord();
     const [{ data: profile, error: profileError }, { data: business, error: businessError }, { data: record, error: onboardingError }] = await Promise.all([
       client.from("profiles").select("id,email,first_name,last_name,phone").eq("id", user.id).maybeSingle(),
       client.from("businesses").select("id,name,legal_name,siret,phone,address,status").eq("owner_id", user.id).maybeSingle(),
