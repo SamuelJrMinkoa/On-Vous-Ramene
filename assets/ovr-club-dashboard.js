@@ -181,6 +181,7 @@
     await loadDashboard();
   });
   document.getElementById("sign-out")?.addEventListener("click", async (event) => {
+    if (!window.confirm("Voulez-vous vraiment vous déconnecter de votre espace OVR Club ?")) return;
     const button = event.currentTarget;
     button.disabled = true;
     try {
@@ -196,4 +197,61 @@
       button.disabled = false;
     }
   });
+
+  const deleteDialog = document.querySelector("[data-club-delete-dialog]");
+  const deleteForm = document.querySelector("[data-club-delete-form]");
+  const deleteFeedback = document.querySelector("[data-club-delete-feedback]");
+  const deleteCodeButton = document.querySelector("[data-club-delete-code]");
+  const deleteMessage = (text, isError = false) => {
+    if (!deleteFeedback) return;
+    deleteFeedback.textContent = text;
+    deleteFeedback.classList.toggle("is-error", isError);
+    deleteFeedback.classList.toggle("is-success", !isError);
+    deleteFeedback.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  document.querySelector("[data-club-delete-open]")?.addEventListener("click", () => {
+    if (!user?.email) { showMessage("Votre session a expiré. Reconnectez-vous.", true); return; }
+    if (deleteForm) deleteForm.reset();
+    deleteMessage("");
+    if (deleteDialog) deleteDialog.hidden = false;
+    deleteDialog?.querySelector("input,select,button")?.focus();
+  });
+  document.querySelector("[data-club-delete-cancel]")?.addEventListener("click", () => { if (deleteDialog) deleteDialog.hidden = true; });
+  deleteDialog?.addEventListener("click", (event) => { if (event.target === deleteDialog) deleteDialog.hidden = true; });
+  deleteCodeButton?.addEventListener("click", async () => {
+    deleteCodeButton.disabled = true;
+    try {
+      const { error } = await client.functions.invoke("delete-ovr-professional-account", { body: { action: "request_code" } });
+      if (error) throw error;
+      deleteMessage("Si l’envoi est accepté, un code de vérification vient d’être envoyé à l’adresse e-mail du compte. Il ne vous connecte pas à votre compte.");
+    } catch (error) {
+      console.error("[OVR Club] Deletion code request failed", error);
+      deleteMessage("Le code n’a pas pu être envoyé. Vérifiez votre connexion et réessayez dans quelques instants.", true);
+    } finally { deleteCodeButton.disabled = false; }
+  });
+  deleteForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const values = formValues(deleteForm);
+    if (!deleteForm.checkValidity()) { deleteMessage("Veuillez compléter les champs obligatoires.", true); deleteForm.reportValidity(); return; }
+    if (String(values.confirmation || "").trim() !== "SUPPRIMER") { deleteMessage("Pour confirmer, saisissez SUPPRIMER.", true); return; }
+    if (!/^\d{8}$/.test(String(values.identity_code || "").trim())) { deleteMessage("Saisissez les 8 chiffres du code reçu par e-mail.", true); return; }
+    if (!window.confirm("Cette action est définitive. Confirmez-vous la suppression de votre compte OVR Club ?")) return;
+    const submit = deleteForm.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      const { data, error } = await client.functions.invoke("delete-ovr-professional-account", { body: { identityCode: String(values.identity_code).trim(), confirmation: "SUPPRIMER", reason: values.reason, comment: String(values.comment || "").trim() } });
+      if (error) {
+        const detail = await error.context?.json?.().catch(() => null);
+        throw new Error(detail?.error || "La suppression n’a pas abouti. Réessayez ou contactez OVR.");
+      }
+      if (!data?.deleted) throw new Error("La suppression n’a pas abouti. Réessayez ou contactez OVR.");
+      await client.auth.signOut({ scope: "local" });
+      location.replace("/espace-professionnel.html?account-deleted=1");
+    } catch (error) {
+      console.error("[OVR Club] Account deletion failed", error);
+      deleteMessage(error?.message || "La suppression n’a pas abouti. Réessayez ou contactez OVR.", true);
+      if (submit) submit.disabled = false;
+    }
+  });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && deleteDialog && !deleteDialog.hidden) deleteDialog.hidden = true; });
 })();
