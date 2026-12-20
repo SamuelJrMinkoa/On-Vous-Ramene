@@ -3,6 +3,7 @@
   const form = document.getElementById("signup-form");
   const notice = document.getElementById("portal-notice");
   const authFeedback = window.ovrAuthFeedback;
+  if (form) form.noValidate = true;
   if (!form || !notice) return;
 
   const say = (text, bad = false) => {
@@ -100,7 +101,7 @@
     event.stopImmediatePropagation();
     if (!client) return authFeedback?.show(form, "Une erreur est survenue. Veuillez réessayer dans quelques instants.");
     const data = Object.fromEntries(new FormData(form));
-    if (!form.reportValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
+    if (!form.checkValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
     if (data.password !== data.password_confirm) return authFeedback?.show(form, "Les mots de passe ne correspondent pas.");
     const siret = data.siret.replace(/\D/g, "");
     if (siret.length !== 14) return authFeedback?.show(form, "Veuillez saisir un numéro SIRET composé de 14 chiffres.");

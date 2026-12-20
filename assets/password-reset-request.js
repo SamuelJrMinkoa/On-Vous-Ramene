@@ -4,6 +4,7 @@
   const client = window.ovrSupabase;
   const authFeedback = window.ovrAuthFeedback;
   if (!form || !notice) return;
+  form.noValidate = true;
   const space = document.body.dataset.recoverySpace;
   const say = (text, error = false) => {
     notice.textContent = text;
@@ -16,7 +17,7 @@
   }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!form.reportValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
+    if (!form.checkValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
     const email = form.elements.email.value.trim();
     const submit = form.querySelector('[type="submit"]');
     if (submit) submit.disabled = true;

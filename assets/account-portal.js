@@ -16,6 +16,7 @@
 
   const loginView = document.getElementById('account-login-view');
   const loginForm = document.getElementById('account-login');
+  if (loginForm) loginForm.noValidate = true;
   const signupSuccess = document.getElementById('account-signup-success');
   const signupInvite = document.getElementById('account-signup-invite');
   const resendConfirmation = document.getElementById('account-login-resend-confirmation');
@@ -692,7 +693,7 @@
 
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!loginForm.elements.email.value.trim() || !loginForm.elements.password.value) return authFeedback?.show(loginForm, 'Veuillez compléter tous les champs obligatoires.');
+    if (!loginForm.checkValidity()) return authFeedback?.show(loginForm, 'Veuillez compléter tous les champs obligatoires.');
     const values = readForm(loginForm);
     if (signupInvite) signupInvite.hidden = true;
     hideUnconfirmedAccount();
@@ -756,7 +757,6 @@
   if (resendConfirmation) resendConfirmation.addEventListener('click', async () => {
     const email = String(loginForm.elements.email.value || '').trim();
     if (!email || !loginForm.elements.email.checkValidity()) {
-      loginForm.elements.email.reportValidity();
       authFeedback?.show(loginForm, 'Veuillez saisir une adresse e-mail valide pour renvoyer le lien de confirmation.');
       return;
     }

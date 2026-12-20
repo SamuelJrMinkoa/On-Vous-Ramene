@@ -3,6 +3,8 @@
   const notice = document.getElementById("portal-notice");
   const authPanel = document.getElementById("auth-panel");
   const signupInvite = document.getElementById("professional-signup-invite");
+  const loginForm = document.getElementById("login-form");
+  if (loginForm) loginForm.noValidate = true;
   const workspace = document.getElementById("professional-workspace");
   const workspaceNotice = document.getElementById("club-notice");
   const authFeedback = window.ovrAuthFeedback;
@@ -212,7 +214,7 @@
       button.disabled = false;
     }
   });
-  document.getElementById("login-form").addEventListener("submit", async (event) => {
+  loginForm.addEventListener("submit", async (event) => {
     event.preventDefault(); const form = event.currentTarget; if (!form.elements.email.value.trim() || !form.elements.password.value) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires."); const data = formObject(form); if (signupInvite) signupInvite.hidden = true; authFeedback?.show(form, "");
     sessionStorage.setItem("ovr-auth-type", "professional");
     sessionStorage.setItem("ovr-oauth-flow", "professional");
@@ -238,7 +240,7 @@
   if (resendConfirmation) resendConfirmation.addEventListener("click", async () => {
     const login = document.getElementById("login-form");
     const email = String(login.elements.email.value || "").trim();
-    if (!email || !login.elements.email.checkValidity()) { login.elements.email.reportValidity(); authFeedback?.show(login, "Veuillez saisir une adresse e-mail valide pour renvoyer le lien de confirmation."); return; }
+    if (!email || !login.elements.email.checkValidity()) { authFeedback?.show(login, "Veuillez saisir une adresse e-mail valide pour renvoyer le lien de confirmation."); return; }
     resendConfirmation.disabled = true;
     message("Vérification de la demande…", false);
     try {

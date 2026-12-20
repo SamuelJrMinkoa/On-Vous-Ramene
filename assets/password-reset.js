@@ -4,6 +4,7 @@
   const client = window.ovrSupabase;
   const authFeedback = window.ovrAuthFeedback;
   if (!form || !notice) return;
+  form.noValidate = true;
 
   const loginPages = { customer: "espace-personnel.html", professional: "espace-professionnel.html" };
   const params = new URLSearchParams(location.search);
@@ -70,7 +71,7 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!recoverySession) return authFeedback?.show(form, "Votre session a expiré. Veuillez demander un nouveau lien de réinitialisation.");
-    if (!form.reportValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
+    if (!form.checkValidity()) return authFeedback?.show(form, "Veuillez compléter tous les champs obligatoires.");
     const password = form.elements.password.value;
     if (password !== form.elements.password_confirm.value) {
       authFeedback?.show(form, "Les mots de passe ne correspondent pas.");

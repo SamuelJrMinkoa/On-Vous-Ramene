@@ -10,6 +10,8 @@
   const resendConfirmation = document.getElementById('customer-resend-confirmation');
   // OAuth completion is optional; missing OAuth markup must not disable email signup.
   if (!form || !panel || !confirmation || !notice) return;
+  form.noValidate = true;
+  if (oauthForm) oauthForm.noValidate = true;
 
   const say = (message, isError = false) => {
     if (/supabase|postgrest|postgres|schema cache|row-level security|jwt|permission denied|relation .* does not exist/i.test(String(message))) message = 'La demande n’a pas abouti. Réessayez dans quelques instants.';
@@ -44,7 +46,7 @@
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!form.reportValidity()) return authFeedback?.show(form, 'Veuillez compléter tous les champs obligatoires.');
+    if (!form.checkValidity()) return authFeedback?.show(form, 'Veuillez compléter tous les champs obligatoires.');
     const data = Object.fromEntries(new FormData(form).entries());
     if (data.password !== data.password_confirm) return authFeedback?.show(form, 'Les mots de passe ne correspondent pas.');
     authFeedback?.show(form, '');
@@ -161,7 +163,7 @@
 
   oauthForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!oauthForm.reportValidity()) return authFeedback?.show(oauthForm, 'Veuillez compléter tous les champs obligatoires.');
+    if (!oauthForm.checkValidity()) return authFeedback?.show(oauthForm, 'Veuillez compléter tous les champs obligatoires.');
     const values = Object.fromEntries(new FormData(oauthForm).entries());
     const { data: userData, error: userError } = await client.auth.getUser();
     if (userError || !userData.user) return authFeedback?.show(oauthForm, 'Votre session a expiré. Veuillez vous reconnecter.');
