@@ -86,13 +86,21 @@
   async function loadData() {
     const currentAdminId = (await client.auth.getUser()).data.user?.id;
     const [{ data: businesses, error: businessError }, { data: requests, error: requestError }, { data: roles, error: rolesError }, { data: profiles, error: profilesError }, { data: notifications, error: notificationsError }] = await Promise.all([
-      client.from("businesses").select("id,name,legal_name,siret,phone,address,status,created_at,owner:profiles!businesses_owner_id_fkey(id,email,first_name,last_name,phone)").order("created_at", { ascending: false }),
+      client.from("businesses").select("id,owner_id,name,legal_name,siret,phone,address,status,created_at,owner:profiles!businesses_owner_id_fkey(id,email,first_name,last_name,phone)").order("created_at", { ascending: false }),
       client.from("event_requests").select("id,business_id,request_type,event_name,event_type,event_date,start_time,end_time,venue,participant_count,potential_clients,potential_drivers,additional_info,contact_name,contact_email,contact_phone,status,created_at,businesses(name),admin_request_notes(note)").order("created_at", { ascending: false }),
       client.from("user_roles").select("user_id,role"),
       client.from("profiles").select("id,email,first_name,last_name,phone,account_status,created_at").order("created_at", { ascending: false }),
       client.from("admin_notifications").select("id,notification_type,account_type,payload,created_at,read_at").order("created_at", { ascending: false }).limit(25),
     ]);
     if (businessError) throw businessError; if (requestError) throw requestError; if (rolesError) throw rolesError; if (profilesError) throw profilesError; if (notificationsError) throw notificationsError;
+    const [qualificationResult, securityResult] = await Promise.all([
+      client.from("professional_onboarding").select("user_id,business_id,questionnaire_version,current_step,answers,company_info_confirmed,status,completed_at,created_at,updated_at").order("updated_at", { ascending: false }),
+      client.from("professional_security_settings").select("user_id,mfa_required"),
+    ]);
+    const qualificationRows = qualificationResult.error ? [] : (qualificationResult.data || []);
+    const securityRows = securityResult.error ? [] : (securityResult.data || []);
+    if (qualificationResult.error && !["42P01", "PGRST205"].includes(qualificationResult.error.code)) console.error("[OVR Admin] Professional qualifications unavailable", qualificationResult.error);
+    if (securityResult.error && !["42P01", "PGRST205"].includes(securityResult.error.code)) console.error("[OVR Admin] Professional security status unavailable", securityResult.error);
     const roleById = new Map(roles.map((item) => [item.user_id, item.role]));
     const customers = profiles.filter((item) => roleById.get(item.id) === "customer");
     const professionals = profiles.filter((item) => roleById.get(item.id) === "professional");
@@ -113,6 +121,26 @@
       const ownerName = owner ? [owner.first_name, owner.last_name].filter(Boolean).join(" ") : "";
       return `<tr><td><strong>${txt(business.name)}</strong><small>${txt(ownerName)}${business.legal_name ? " · " + txt(business.legal_name) : ""}</small><small>SIRET ${txt(business.siret || "À vérifier")}</small></td><td><a href="mailto:${txt(owner?.email)}">${txt(owner?.email)}</a><small>${txt(owner?.phone || business.phone)}</small></td><td>${new Date(business.created_at).toLocaleDateString("fr-FR")}</td><td><span class="status-badge ${"status-" + business.status}">${businessStatuses[business.status] || business.status}</span></td><td>${statusSelect(business.status, businessStatuses, "business-id", business.id)}</td></tr>`;
     }).join("") : '<tr><td colspan="5">Aucun compte professionnel pour le moment.</td></tr>';
+    const qualificationList = document.getElementById("admin-professional-onboarding-list");
+    if (qualificationList) {
+      const businessByOwner = new Map(businesses.map((item) => [item.owner_id, item]));
+      const profileById = new Map(profiles.map((item) => [item.id, item]));
+      const mfaByUser = new Map(securityRows.map((item) => [item.user_id, Boolean(item.mfa_required)]));
+      const answerLabels = { sector: "Secteur d’activité", workforce: "Effectif", monthly_events: "Événements par mois", event_types: "Types d’événements", services: "Prestations souhaitées", event_attendance: "Participants habituels", service_areas: "Zones géographiques", usage_frequency: "Fréquence d’utilisation", current_provider: "Prestataire actuel", use_cases: "Cadre d’utilisation", monthly_budget: "Budget mensuel", start_timing: "Échéance de démarrage", advisor_contact: "Accompagnement souhaité", special_needs: "Besoins particuliers", company_correction_request: "Correction professionnelle demandée" };
+      const answerText = (value) => Array.isArray(value) ? value.join(" · ") : String(value || "—");
+      const detailHtml = (answers) => Object.entries(answerLabels).filter(([key]) => answers?.[key]).map(([key, label]) => `<div><dt>${label}</dt><dd>${txt(answerText(answers[key]))}</dd></div>`).join("");
+      qualificationList.innerHTML = qualificationRows.length ? qualificationRows.map((row) => {
+        const business = businesses.find((item) => item.id === row.business_id) || businessByOwner.get(row.user_id);
+        const owner = profileById.get(row.user_id);
+        const name = [owner?.first_name, owner?.last_name].filter(Boolean).join(" ") || "Représentant à renseigner";
+        const answers = row.answers || {};
+        const advisor = String(answers.advisor_contact || "");
+        return `<tr data-qualification-search="${txt([business?.name,business?.legal_name,name,owner?.email,answers.sector,answers.services,answers.service_areas,answers.monthly_budget,advisor].join(" ").toLowerCase())}" data-advisor="${advisor.startsWith("Oui") ? "yes" : advisor ? "no" : "unset"}"><td><strong>${txt(business?.legal_name || business?.name || "Entreprise à renseigner")}</strong><small>${txt(name)} · ${txt(owner?.email || "E-mail indisponible")}</small><small>SIRET ${txt(business?.siret || "À renseigner")}</small></td><td>${txt(answers.sector || "—")}<small>${txt(answers.workforce || "Effectif non renseigné")}</small><small>${txt(answers.service_areas || "Zone non renseignée")}</small></td><td>${txt(answerText(answers.services))}<small>${txt(answers.usage_frequency || "Fréquence non renseignée")}</small><small>${txt(answers.monthly_budget || "Budget non renseigné")}</small></td><td>${txt(answers.start_timing || "Échéance non renseignée")}<small>${txt(answers.advisor_contact || "Souhait de contact non renseigné")}</small><small>2FA : ${mfaByUser.get(row.user_id) ? "Activée" : "Non activée"}</small></td><td><span class="status-badge ${row.status === "completed" ? "status-approved" : "status-pending"}">${row.status === "completed" ? "Parcours terminé" : "En cours · étape " + Number(row.current_step || 0)}</span><small>Version ${txt(row.questionnaire_version)}</small><details class="admin-details"><summary>Réponses complètes</summary><dl class="admin-qualification-details">${detailHtml(answers) || "<div><dt>Réponses</dt><dd>Aucune réponse enregistrée.</dd></div>"}</dl><p>Informations professionnelles : ${row.company_info_confirmed ? "vérifiées par le représentant" : "à confirmer"}. Validation administrative : ${businessStatuses[business?.status] || "non renseignée"}.</p></details></td></tr>`;
+      }).join("") : '<tr><td colspan="5">Aucun parcours de bienvenue enregistré depuis son activation.</td></tr>';
+      const search = document.getElementById("admin-professional-onboarding-search")?.value.toLowerCase() || "";
+      const advisorFilter = document.getElementById("admin-professional-advisor-filter")?.value || "all";
+      qualificationList.querySelectorAll("tr[data-qualification-search]").forEach((row) => { row.hidden = !row.dataset.qualificationSearch.includes(search) || (advisorFilter !== "all" && row.dataset.advisor !== advisorFilter); });
+    }
     document.getElementById("admin-request-list").innerHTML = requests.length ? requests.map((row) => {
       const business = Array.isArray(row.businesses) ? row.businesses[0] : row.businesses;
       const privateNote = Array.isArray(row.admin_request_notes) ? row.admin_request_notes[0]?.note : row.admin_request_notes?.note;
@@ -160,6 +188,15 @@
       workspace.prepend(notificationSection);
       const rolesSection = document.createElement("section"); rolesSection.className = "portal-card"; rolesSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> SÉCURITÉ</p><h2>Rôles administrateur</h2></div></div><p class="portal-copy">La modification est validée côté serveur. Un compte ne peut pas se promouvoir lui-même.</p><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Compte</th><th>E-mail</th><th>Rôle actuel</th><th>Gestion</th></tr></thead><tbody id="admin-role-list"></tbody></table></div>';
       workspace.prepend(rolesSection);
+      const qualificationSection = document.createElement("section"); qualificationSection.className = "portal-card"; qualificationSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> OVR CLUB</p><h2>Qualification des entreprises</h2></div></div><p class="portal-copy">Réponses transmises par les représentants. Les secrets MFA ne sont jamais affichés.</p><div class="admin-qualification-filters"><label>Recherche<input id="admin-professional-onboarding-search" type="search" placeholder="Entreprise, besoin, zone, budget…"></label><label>Souhait de contact<select id="admin-professional-advisor-filter"><option value="all">Tous</option><option value="yes">Souhaite être accompagné</option><option value="no">Ne souhaite pas être accompagné</option></select></label></div><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Entreprise / représentant</th><th>Secteur / effectif / zone</th><th>Besoins / budget</th><th>Échéance / contact / sécurité</th><th>Parcours et réponses</th></tr></thead><tbody id="admin-professional-onboarding-list"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>';
+      workspace.append(qualificationSection);
+      const applyQualificationFilters = () => {
+        const search = document.getElementById("admin-professional-onboarding-search").value.toLowerCase();
+        const advisor = document.getElementById("admin-professional-advisor-filter").value;
+        document.querySelectorAll("#admin-professional-onboarding-list tr[data-qualification-search]").forEach((row) => { row.hidden = !row.dataset.qualificationSearch.includes(search) || (advisor !== "all" && row.dataset.advisor !== advisor); });
+      };
+      document.getElementById("admin-professional-onboarding-search").addEventListener("input", applyQualificationFilters);
+      document.getElementById("admin-professional-advisor-filter").addEventListener("change", applyQualificationFilters);
     }
     try { await loadData(); await openBookingFromLink(); } catch (loadError) { message(loadError.message || "Impossible de lire les données administrateur.", true); }
   }

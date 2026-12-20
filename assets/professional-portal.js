@@ -146,7 +146,16 @@
             privacy_accepted: true,
           },
         });
-        if (completionError) { workspace.hidden = true; authPanel.hidden = true; message(completionError.message, true); return; }
+        if (completionError) {
+          workspace.hidden = true; authPanel.hidden = false;
+          const detail = String(completionError.message || "").toLowerCase();
+          const isDuplicateSiret = completionError.code === "23505" || detail.includes("businesses_siret_unique");
+          message(isDuplicateSiret
+            ? "Ce numéro SIRET est déjà associé à une entreprise OVR Club. Connectez-vous avec le compte de cette entreprise ou contactez l’équipe OVR pour demander le rattachement de votre accès."
+            : "La création de votre espace professionnel n’a pas pu être finalisée. Vérifiez les informations saisies ou contactez l’équipe OVR.", true);
+          console.error("[OVR Club] Registration completion failed", completionError);
+          return;
+        }
         ({ data: accountRole, error: roleError } = await client.from("user_roles").select("role").eq("user_id", currentUser.id).maybeSingle());
       }
     }

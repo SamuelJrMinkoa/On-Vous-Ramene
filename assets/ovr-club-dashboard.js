@@ -112,6 +112,7 @@
       workspace.hidden = false;
       showView("overview");
       showMessage(locked ? "Votre espace est ouvert. Les demandes se débloqueront après validation de votre entreprise." : "Votre entreprise est validée. Vous pouvez transmettre vos demandes événementielles.");
+      await window.OVRClubOnboarding?.renderSecurity();
     } finally { loading = false; }
   }
 
@@ -127,7 +128,11 @@
       redirectToLogin("account-type");
       return;
     }
-    try { await loadDashboard(); }
+    try {
+      const access = await window.OVRClubOnboarding?.finishAccess(client, user, () => loadDashboard());
+      if (access === "blocked" || access === "onboarding") return;
+      await loadDashboard();
+    }
     catch (error) {
       console.error("[OVR Club] Dashboard loading failed", error);
       showGate("L’espace professionnel n’a pas pu être chargé. Réessayez dans quelques instants.", true);
@@ -141,6 +146,7 @@
   }).catch((error) => { console.error("[OVR Club] Session check failed", error); redirectToLogin("session-expired"); });
   client.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT") redirectToLogin();
+    else if (event === "MFA_CHALLENGE_VERIFIED") return;
   });
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) client.auth.getSession().then(({ data, error }) => error || !data.session ? redirectToLogin("session-expired") : verifyAccess(data.session));
