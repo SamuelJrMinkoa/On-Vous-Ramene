@@ -44,7 +44,6 @@
     if (alert) alert.hidden = false;
     if (status) status.textContent = '';
     authFeedback?.show(loginForm, 'Veuillez confirmer votre adresse e-mail pour accéder à votre compte.');
-    say('Veuillez confirmer votre adresse e-mail pour accéder à votre compte.', true);
   }
   function hideUnconfirmedAccount() {
     const alert = document.getElementById('account-confirmation-alert');
@@ -714,7 +713,6 @@
         } else {
           hideUnconfirmedAccount();
           authFeedback?.show(loginForm, friendlyLoginError(error));
-          say(friendlyLoginError(error), true);
           if (signupInvite) signupInvite.hidden = false;
         }
       }
@@ -731,7 +729,7 @@
     if (button.disabled) return;
     const provider = button.dataset.provider;
     if (provider === 'google' && /Instagram/i.test(navigator.userAgent)) {
-      say('Pour terminer la connexion Google, ouvrez onvousramene.com dans Safari ou votre navigateur habituel.', true);
+      authFeedback?.show(loginForm, 'Pour terminer la connexion Google, ouvrez onvousramene.com dans Safari ou votre navigateur habituel.');
       return;
     }
     sessionStorage.setItem('ovr-auth-type', 'customer');
