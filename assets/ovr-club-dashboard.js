@@ -78,6 +78,10 @@
       if (channel) client.removeChannel(channel);
       channel = client.channel("ovr-business-status-" + user.id)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "businesses", filter: "owner_id=eq." + user.id }, () => loadDashboard())
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "event_requests", filter: "business_id=eq." + (business?.id || "00000000-0000-0000-0000-000000000000") }, () => loadDashboard())
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "event_requests", filter: "business_id=eq." + (business?.id || "00000000-0000-0000-0000-000000000000") }, () => loadDashboard())
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "professional_quotes", filter: "business_id=eq." + (business?.id || "00000000-0000-0000-0000-000000000000") }, () => loadDashboard())
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "professional_quotes", filter: "business_id=eq." + (business?.id || "00000000-0000-0000-0000-000000000000") }, () => loadDashboard())
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "professional_notifications", filter: "user_id=eq." + user.id }, () => loadDashboard())
         .subscribe();
 
@@ -125,7 +129,7 @@
       document.getElementById("event-request-fields").disabled = locked;
       document.querySelector('#event-request-form button[type="submit"]').disabled = locked;
 
-      const { data: requests, error: requestError } = await client.from("event_requests").select("id,request_type,event_name,event_date,status,created_at").order("created_at", { ascending: false });
+      const { data: requests, error: requestError } = await client.from("event_requests").select("id,request_type,event_name,event_type,event_date,start_time,venue,status,participant_count,potential_clients,potential_drivers,service_codes,requested_driver_count,created_at").order("created_at", { ascending: false });
       if (requestError) throw requestError;
       const rows = Array.isArray(requests) ? requests : [];
       const { data: quoteData, error: quoteError } = await client.from("professional_quotes").select("id,request_id,quote_number,quote_kind,status,fixed_ht_cents,variable_ht_cents,company_variable_ht_cents,subtotal_ht_cents,snapshot,created_at,event_requests(event_name,event_date)").eq("business_id", business?.id || "00000000-0000-0000-0000-000000000000").order("created_at", { ascending: false });
@@ -135,7 +139,7 @@
       if (quoteList) quoteList.innerHTML = quotes.length ? quotes.map((quote) => {
         const request = Array.isArray(quote.event_requests) ? quote.event_requests[0] : quote.event_requests;
         const snapshot = quote.snapshot || {};
-        const status = quote.status === "estimate_available" ? "Estimation HT disponible · à confirmer par OVR" : "Devis personnalisé en cours d’étude";
+        const status = ({ estimate_available: "Estimation HT disponible · à confirmer par OVR", awaiting_ovr_review: "Devis personnalisé en cours d’étude", issued: "Devis mis à disposition", accepted: "Devis accepté · confirmation opérationnelle distincte", declined: "Devis refusé", expired: "Devis expiré", superseded: "Remplacé par une nouvelle version" })[quote.status] || "Statut à confirmer auprès d’OVR";
         const unknown = snapshot.unknown_destinations ? "<p>Les destinations ne sont pas encore connues. Les courses variables ne sont pas incluses dans ce montant.</p>" : "";
         const custom = quote.quote_kind === "custom_quote_required" ? "<p>Une prestation personnalisée ou plus de cinq voituriers nécessite un chiffrage par OVR. Aucun tarif n’a été inventé.</p>" : "";
         return `<article class="myovr-card ovrclub-quote-card"><div><p class="myovr-eyebrow">${safe(quote.quote_number)} · ${new Date(quote.created_at).toLocaleDateString("fr-FR")}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p>${safe(status)}${request?.event_date ? " · événement le " + new Date(request.event_date + "T12:00:00").toLocaleDateString("fr-FR") : ""}</p></div><dl><div><dt>Forfait voituriers</dt><dd>${money(quote.fixed_ht_cents)} HT</dd></div><div><dt>Courses estimées</dt><dd>${money(quote.variable_ht_cents)} HT</dd></div><div><dt>Part entreprise sur les courses</dt><dd>${money(quote.company_variable_ht_cents)} HT</dd></div><div class="ovrclub-quote-total"><dt>Estimation entreprise</dt><dd>${money(quote.subtotal_ht_cents)} HT</dd></div></dl><p>TVA non calculée : elle doit être confirmée selon le régime fiscal de l’entité facturante.</p>${unknown}${custom}<button class="button button-secondary" type="button" data-print-quote="${safe(quote.id)}">Imprimer / enregistrer en PDF</button></article>`;
@@ -180,9 +184,17 @@
       document.querySelector("[data-club-accepted-count]").textContent = String(acceptedRows.length);
       document.querySelector("[data-club-prebooking-count]").textContent = String(prebookingCount);
       document.querySelector("[data-club-upcoming-count]").textContent = String(upcomingCount);
-      const renderRows = (items) => items.length ? items.map((row) => `<tr><td>${safe(row.event_name)}</td><td>${row.request_type === "prebooking" ? "Pré-réservation" : "Événement"}</td><td>${new Date(row.event_date + "T12:00:00").toLocaleDateString("fr-FR")}</td><td>${safe(({ submitted: "Transmise à OVR", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" })[row.status] || row.status)}</td></tr>`).join("") : '<tr><td colspan="4">Aucune demande transmise.</td></tr>';
-      document.getElementById("own-requests").innerHTML = renderRows(rows);
-      document.getElementById("overview-requests").innerHTML = renderRows(rows.slice(0, 4));
+      const requestStatus = (row) => safe(({ submitted: "Transmise à OVR", under_review: "À l’étude", accepted: "Acceptée par OVR", declined: "Refusée", cancelled: "Annulée" })[row.status] || "Statut à confirmer auprès d’OVR");
+      const serviceLabel = (row) => safe((row.service_codes || []).map((code) => ({ customer_drive:"Raccompagnement clients", employee_drive:"Raccompagnement collaborateurs", vehicle_move:"Déplacement de véhicule", shuttle:"Navette", van:"Transport en van", valet_staff:"Mise à disposition de voituriers", key_vestiaire:"Vestiaire de clés sécurisé", custom:"Prestation personnalisée" }[code] || code)).join(" · ") || "À préciser avec OVR");
+      const dateLabel = (row) => row.event_date ? new Date(row.event_date + "T12:00:00").toLocaleDateString("fr-FR") : "Date à confirmer";
+      const acceptedEvents = rows.filter((row) => row.request_type === "event" && row.status === "accepted");
+      const prebookingRows = rows.filter((row) => row.request_type === "prebooking");
+      const eventBody = acceptedEvents.length ? acceptedEvents.map((row) => `<tr><td>${safe(row.event_name)}</td><td>${dateLabel(row)}<small>${safe(row.venue || "")}</small></td><td>${serviceLabel(row)}<small>${Number(row.requested_driver_count || 0)} voituriers demandés</small></td><td>${requestStatus(row)}</td></tr>`).join("") : '<tr><td colspan="4">Aucun événement accepté par OVR. Vos demandes en étude restent visibles dans les notifications et le tableau de bord.</td></tr>';
+      const prebookingBody = prebookingRows.length ? prebookingRows.map((row) => `<tr><td>${safe(row.event_name)}</td><td>${dateLabel(row)}<small>${safe(row.venue || "")}</small></td><td>${Number(row.potential_clients || 0)} bénéficiaires estimés</td><td>${requestStatus(row)}</td></tr>`).join("") : '<tr><td colspan="4">Aucune pré-réservation enregistrée.</td></tr>';
+      const overviewBody = rows.length ? rows.slice(0, 4).map((row) => `<tr><td>${safe(row.event_name)}</td><td>${row.request_type === "prebooking" ? "Pré-réservation" : "Demande événementielle"}</td><td>${dateLabel(row)}</td><td>${requestStatus(row)}</td></tr>`).join("") : '<tr><td colspan="4">Aucune demande transmise.</td></tr>';
+      document.getElementById("own-events").innerHTML = eventBody;
+      document.getElementById("own-prebookings").innerHTML = prebookingBody;
+      document.getElementById("overview-requests").innerHTML = overviewBody;
       gate.hidden = true;
       workspace.hidden = false;
       showView("overview");
