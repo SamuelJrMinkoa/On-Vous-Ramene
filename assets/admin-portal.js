@@ -292,16 +292,17 @@
     finally { button.disabled = false; }
   });
   document.getElementById("admin-forgot-password").addEventListener("click", async (event) => {
+    const resetButton = event.currentTarget;
     const email = document.querySelector('#admin-login-form [name="email"]').value.trim().toLowerCase();
     if (email !== ADMIN_EMAIL) return loginMessage("Saisissez l’adresse e-mail autorisée pour demander un lien de réinitialisation.");
-    event.currentTarget.disabled = true;
+    resetButton.disabled = true;
     try {
       sessionStorage.setItem("ovr-password-recovery-space", "admin");
       const { error } = await client.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo: "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=admin" });
       if (error) throw error;
       loginMessage("Si cette adresse est enregistrée, un e-mail de réinitialisation va lui être envoyé.", false);
     } catch (error) { console.error("[OVR Admin] Password reset request failed", error); loginMessage("La demande de réinitialisation est temporairement indisponible. Veuillez réessayer dans quelques instants."); }
-    finally { event.currentTarget.disabled = false; }
+    finally { resetButton.disabled = false; }
   });
   document.querySelector(".admin-password-toggle")?.addEventListener("click", (event) => {
     const button = event.currentTarget; const input = button.closest(".admin-password-field").querySelector("input");
