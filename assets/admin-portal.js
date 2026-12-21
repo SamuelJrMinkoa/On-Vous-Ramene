@@ -295,7 +295,7 @@
     event.currentTarget.disabled = true;
     try {
       sessionStorage.setItem("ovr-password-recovery-space", "admin");
-      const { error } = await client.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo: "https://admin.onvousramene.com/reinitialiser-mot-de-passe.html?space=admin" });
+      const { error } = await client.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo: "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=admin" });
       if (error) throw error;
       message("Si cette adresse est enregistrée, un e-mail de réinitialisation va lui être envoyé.", false);
     } catch (error) { console.error("[OVR Admin] Password reset request failed", error); message("La demande de réinitialisation est temporairement indisponible. Réessayez dans quelques instants.", true); }
