@@ -3,14 +3,30 @@
   const MAP_CENTER = [3.087, 45.777];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const PENDING_TRIP_KEY = "ovr-pending-trip";
+  let routeRates = [{ band_key: "lt15", min_seconds: 0, max_seconds: 899, amount_cents: 1490 }, { band_key: "15to20", min_seconds: 900, max_seconds: 1200, amount_cents: 2490 }, { band_key: "20to29", min_seconds: 1201, max_seconds: 1740, amount_cents: 3990 }, { band_key: "gt29", min_seconds: 1741, max_seconds: null, amount_cents: 6900 }];
+  let pricingPromise = null;
+
+  function loadRoutePricing() {
+    if (pricingPromise) return pricingPromise;
+    pricingPromise = (async () => {
+      const supabase = window.ovrSupabase;
+      if (!supabase) return routeRates;
+      const { data, error } = await supabase.from("ovr_route_tariff_bands").select("band_key,min_seconds,max_seconds,amount_cents").eq("active", true).order("min_seconds");
+      if (!error && Array.isArray(data) && data.length === 4) {
+        routeRates = data.map((item) => ({ ...item, amount_cents: Number(item.amount_cents) }));
+        window.dispatchEvent(new CustomEvent("ovr-route-pricing-updated"));
+      } else if (error) console.warn("[OVR] Route tariff unavailable; last loaded rates are used.");
+      return routeRates;
+    })().catch(() => routeRates);
+    return pricingPromise;
+  }
 
   function getRouteQuote(durationSeconds) {
     const seconds = Number(durationSeconds);
     if (!Number.isFinite(seconds) || seconds < 0) throw new TypeError("Invalid route duration");
-    if (seconds < 15 * 60) return { amountCents: 1490, label: "14,90 €" };
-    if (seconds <= 20 * 60) return { amountCents: 2490, label: "24,90 €" };
-    if (seconds <= 29 * 60) return { amountCents: 3990, label: "39,90 €" };
-    return { amountCents: 6900, label: "69 €" };
+    const band = routeRates.find((item) => seconds >= item.min_seconds && (item.max_seconds == null || seconds <= item.max_seconds));
+    if (!band) throw new Error("Tarif indisponible");
+    return { amountCents: band.amount_cents, label: `${(band.amount_cents / 100).toLocaleString("fr-FR", { minimumFractionDigits: band.amount_cents % 100 ? 2 : 0, maximumFractionDigits: 2 })} €` };
   }
 
   function savePendingTrip(estimate) {
@@ -22,6 +38,7 @@
   }
 
   window.OVR_ROUTE_PRICING = Object.freeze({ getQuote: getRouteQuote, savePendingTrip });
+  void loadRoutePricing();
 
   class OvrRouteSimulator extends HTMLElement {
     connectedCallback() {
@@ -394,6 +411,7 @@
       this.showStatus("Calcul de votre itinéraire…", "info");
       this.mapNode.classList.add("is-calculating");
       try {
+        await loadRoutePricing();
         if (!this.map) await this.loadMap();
         if (!this.map) throw new Error("Map not ready");
         const route = await this.getRoute(origin, destination, apiKey);

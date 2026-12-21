@@ -53,7 +53,7 @@
 
   async function loadDashboard() {
     const [{ data: profile, error: profileError }, { data: business, error: businessError }] = await Promise.all([
-      client.from("profiles").select("id,email,first_name,last_name,phone,avatar_path").eq("id", currentUser.id).single(),
+      client.from("profiles").select("id,email,first_name,last_name,phone,avatar_path,account_status").eq("id", currentUser.id).single(),
       client.from("businesses").select("id,owner_id,name,legal_name,phone,address,siret,status,created_at").eq("owner_id", currentUser.id).maybeSingle(),
     ]);
     if (profileError) throw profileError;
@@ -93,20 +93,47 @@
     const badge = document.getElementById("business-status");
     badge.textContent = business ? statusName(business.status) : "Entreprise à renseigner";
     badge.className = "ovrclub-status " + (business ? statusClass(business.status) : "status-pending");
-    const locked = !business || business.status !== "approved";
+    const locked = !business || business.status !== "approved" || profile.account_status === "suspended";
     document.getElementById("approval-lock").hidden = !locked;
     document.getElementById("event-request-fields").disabled = locked;
     document.querySelector('#event-request-form button[type="submit"]').disabled = locked;
     const { data: requests, error } = await client.from("event_requests").select("id,request_type,event_name,event_date,status,created_at").order("created_at", { ascending: false });
     if (error) throw error;
+    const { data: documentRequests, error: documentRequestError } = await client.from("business_document_requests").select("id,reason,status,created_at,submitted_at").eq("business_id", business?.id || "00000000-0000-0000-0000-000000000000").in("status", ["requested", "submitted"]).order("created_at", { ascending: false }).limit(1);
+    if (documentRequestError && !["42P01", "PGRST205"].includes(documentRequestError.code)) throw documentRequestError;
+    const documentRequest = documentRequests?.[0];
+    const documentCard = document.getElementById("club-document-request-card");
+    if (documentCard) {
+      if (!documentRequest) documentCard.innerHTML = '<p>Votre entreprise n’a actuellement aucun document à transmettre.</p>';
+      else if (documentRequest.status === "submitted") documentCard.innerHTML = '<div class="portal-lock-note" role="status"><p><strong>Document transmis.</strong><br>L’analyse de votre dossier sera effectuée sous 48 heures maximum. Vous recevrez une notification dès que l’examen sera terminé.</p></div>';
+      else documentCard.innerHTML = `<p><strong>OVR a besoin de ce document pour poursuivre l’étude de votre dossier.</strong></p><p>${txt(documentRequest.reason)}</p><p>Formats acceptés : PDF, JPG ou PNG. Taille maximale : 10 Mo.</p><form data-club-document-form><label>Document demandé<input type="file" name="document" accept="application/pdf,image/jpeg,image/png" required></label><button class="button button-gold" type="submit">Transmettre le document</button><p class="club-document-feedback" role="status" aria-live="polite"></p></form>`;
+      documentCard.querySelector("[data-club-document-form]")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const file = form.elements.document.files?.[0]; const button = form.querySelector("button[type=submit]"); const feedback = form.querySelector("[role=status]");
+        if (!file || !["application/pdf", "image/jpeg", "image/png"].includes(file.type) || file.size < 1 || file.size > 10 * 1024 * 1024) { feedback.textContent = "Choisissez un fichier PDF, JPG ou PNG de 10 Mo maximum."; feedback.classList.add("is-error"); return; }
+        button.disabled = true; feedback.textContent = "Envoi sécurisé du document…"; feedback.classList.remove("is-error");
+        const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-120) || "document";
+        const path = `${currentUser.id}/${documentRequest.id}/${crypto.randomUUID()}-${safeName}`;
+        try {
+          const { error: uploadError } = await client.storage.from("ovr-business-review").upload(path, file, { contentType: file.type, upsert: false });
+          if (uploadError) throw uploadError;
+          const { error: submitError } = await client.rpc("submit_ovr_business_review_document", { target_request_id: documentRequest.id, requested_storage_path: path, requested_original_name: file.name, requested_content_type: file.type, requested_file_size: file.size });
+          if (submitError) { await client.storage.from("ovr-business-review").remove([path]); throw submitError; }
+          await loadDashboard(); showClubView("documents");
+        } catch (uploadError) { console.error("[OVR Club] Document upload failed", uploadError); feedback.textContent = "Le document n’a pas pu être transmis. Vérifiez le fichier et réessayez."; feedback.classList.add("is-error"); button.disabled = false; }
+      });
+    }
     const renderRows = (rows) => rows.length ? rows.map((row) => `<tr><td>${txt(row.event_name)}</td><td>${row.request_type === "prebooking" ? "Pré-réservation" : "Événement"}</td><td>${new Date(row.event_date + "T12:00:00").toLocaleDateString("fr-FR")}</td><td>${txt(({ submitted: "Transmise à OVR", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" })[row.status] || row.status)}</td></tr>`).join("") : '<tr><td colspan="4">Aucune demande transmise.</td></tr>';
     document.getElementById("own-requests").innerHTML = renderRows(requests);
     document.getElementById("overview-requests").innerHTML = renderRows(requests.slice(0, 4));
     document.querySelector("[data-club-request-count]").textContent = String(requests.length);
     authPanel.hidden = true;
     workspace.hidden = false;
-    showClubView("overview");
-    message(locked ? "Votre espace est ouvert. Les demandes se débloqueront après validation de votre entreprise." : "Votre entreprise est validée. Vous pouvez transmettre vos demandes événementielles.", false);
+    showClubView(documentRequest ? "documents" : "overview");
+    message(business?.status === "suspended" || profile.account_status === "suspended"
+      ? "Votre espace reste accessible, mais le compte OVR Club est suspendu. Contactez OVR pour connaître la suite."
+      : documentRequest?.status === "requested" || business?.status === "needs_information"
+        ? "Des informations sont attendues pour poursuivre l’étude de votre dossier. Consultez la rubrique Documents."
+        : locked ? "Votre espace est ouvert. Les demandes se débloqueront après validation de votre entreprise." : "Votre entreprise est validée. Vous pouvez transmettre vos demandes événementielles.", business?.status === "suspended" || profile.account_status === "suspended" || documentRequest?.status === "requested" || business?.status === "needs_information");
   }
 
   async function renderSession(session) {
@@ -123,9 +150,16 @@
       if (!accountRole || accountRole.role === "professional") {
         if (accountRole?.role === "professional") {
           const { data: existingBusiness, error: existingBusinessError } = await client.from("businesses").select("id").eq("owner_id", currentUser.id).maybeSingle();
-          if (existingBusinessError) { message(existingBusinessError.message, true); return; }
+          if (existingBusinessError) { console.error("[OVR Club] Existing business lookup failed", existingBusinessError); sessionStorage.removeItem("ovr-oauth-flow"); authPanel.hidden = false; workspace.hidden = true; message("La vérification de votre dossier est temporairement indisponible. Réessayez depuis ce portail OVR Club.", true); return; }
           if (existingBusiness) { sessionStorage.removeItem("ovr-oauth-flow"); }
-          else { location.replace("creation-compte-professionnel.html?oauth=1"); return; }
+          else {
+            // A sign-in attempt must never turn into a forced second signup.
+            sessionStorage.removeItem("ovr-oauth-flow");
+            sessionStorage.removeItem("ovr-auth-type");
+            authPanel.hidden = false; workspace.hidden = true;
+            message("Votre compte OVR Club existe, mais aucune entreprise ne lui est rattachée. Votre connexion reste sur ce portail ; contactez OVR pour rattacher votre dossier.", true);
+            return;
+          }
         } else { location.replace("creation-compte-professionnel.html?oauth=1"); return; }
       }
     }
@@ -185,7 +219,6 @@
     emailMfaPendingSession = "";
     const { data: profileStatus, error: statusError } = await client.from("profiles").select("account_status").eq("id", currentUser.id).single();
     if (statusError) { workspace.hidden = true; authPanel.hidden = true; message(statusError.message, true); return; }
-    if (profileStatus.account_status === "suspended") { workspace.hidden = true; authPanel.hidden = true; message("Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.", true); return; }
     // Keep the sign-in form and the authenticated OVR Club area on separate
     // pages. This check is reached only after email and professional role have
     // both been verified.
