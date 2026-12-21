@@ -1,6 +1,7 @@
 (function () {
   const client = window.ovrSupabase;
   const notice = document.getElementById("admin-notice");
+  const authFeedback = window.ovrAuthFeedback;
   const authPanel = document.getElementById("admin-auth");
   const workspace = document.getElementById("admin-workspace");
   const mfaGate = document.getElementById("admin-mfa-gate");
@@ -12,6 +13,7 @@
   let notificationChannel = null;
   const txt = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   function message(text, error) { notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
+  function loginMessage(text, error = true) { const form = document.getElementById("admin-login-form"); if (authFeedback) authFeedback.show(form, text, error); else message(text, error); }
   const businessStatuses = { pending: "En attente", approved: "Validé", rejected: "Refusé", suspended: "Suspendu", needs_information: "Demander des informations" };
   const requestStatuses = { submitted: "Transmise", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" };
   function statusSelect(current, values, attr, id) { return `<select class="admin-status-select" aria-label="Modifier le statut" data-${attr}="${txt(id)}">${Object.entries(values).map(([key, name]) => `<option value="${key}" ${key === current ? "selected" : ""}>${name}</option>`).join("")}</select>`; }
@@ -282,29 +284,30 @@
   client.auth.onAuthStateChange((_event, session) => { if (_event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0); });
   document.getElementById("admin-login-form").addEventListener("submit", async (event) => {
     event.preventDefault(); const form = event.currentTarget; const data = Object.fromEntries(new FormData(form));
-    if (!data.email || !data.password) return message("Renseignez votre adresse e-mail et votre mot de passe.", true);
-    if (String(data.email).trim().toLowerCase() !== ADMIN_EMAIL) return message("Adresse e-mail ou mot de passe incorrect.", true);
+    if (!data.email || !data.password) return loginMessage("Veuillez compléter tous les champs obligatoires.");
+    if (String(data.email).trim().toLowerCase() !== ADMIN_EMAIL) return loginMessage("Adresse e-mail ou mot de passe incorrect.");
     const button = form.querySelector('[type="submit"]'); button.disabled = true;
-    try { const { error } = await client.auth.signInWithPassword({ email: data.email.trim(), password: data.password }); if (error) message("Adresse e-mail ou mot de passe incorrect.", true); else { form.elements.password.value = ""; } }
-    catch (error) { console.error("[OVR Admin] Sign-in failed", error); message("La connexion est temporairement indisponible. Réessayez dans quelques instants.", true); }
+    try { const { error } = await client.auth.signInWithPassword({ email: data.email.trim(), password: data.password }); if (error) loginMessage(authFeedback?.normalize(error, "Adresse e-mail ou mot de passe incorrect.")); else { loginMessage(""); form.elements.password.value = ""; } }
+    catch (error) { console.error("[OVR Admin] Sign-in failed", error); loginMessage("La connexion est temporairement indisponible. Veuillez réessayer dans quelques instants."); }
     finally { button.disabled = false; }
   });
   document.getElementById("admin-forgot-password").addEventListener("click", async (event) => {
     const email = document.querySelector('#admin-login-form [name="email"]').value.trim().toLowerCase();
-    if (email !== ADMIN_EMAIL) return message("Saisissez l’adresse e-mail autorisée pour demander un lien de réinitialisation.", true);
+    if (email !== ADMIN_EMAIL) return loginMessage("Saisissez l’adresse e-mail autorisée pour demander un lien de réinitialisation.");
     event.currentTarget.disabled = true;
     try {
       sessionStorage.setItem("ovr-password-recovery-space", "admin");
       const { error } = await client.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo: "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=admin" });
       if (error) throw error;
-      message("Si cette adresse est enregistrée, un e-mail de réinitialisation va lui être envoyé.", false);
-    } catch (error) { console.error("[OVR Admin] Password reset request failed", error); message("La demande de réinitialisation est temporairement indisponible. Réessayez dans quelques instants.", true); }
+      loginMessage("Si cette adresse est enregistrée, un e-mail de réinitialisation va lui être envoyé.", false);
+    } catch (error) { console.error("[OVR Admin] Password reset request failed", error); loginMessage("La demande de réinitialisation est temporairement indisponible. Veuillez réessayer dans quelques instants."); }
     finally { event.currentTarget.disabled = false; }
   });
   document.querySelector(".admin-password-toggle")?.addEventListener("click", (event) => {
     const button = event.currentTarget; const input = button.closest(".admin-password-field").querySelector("input");
     const shown = input.type === "password"; input.type = shown ? "text" : "password";
     button.setAttribute("aria-pressed", String(shown)); button.setAttribute("aria-label", shown ? "Masquer le mot de passe" : "Afficher le mot de passe");
+    input.focus({ preventScroll: true });
   });
   document.getElementById("admin-mfa-enroll").addEventListener("click", async (event) => {
     const button = event.currentTarget; button.disabled = true;

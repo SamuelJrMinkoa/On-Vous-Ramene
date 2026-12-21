@@ -61,4 +61,7 @@ test("redirects stay within the account's own domain and portal", () => {
   assert.equal(resolveRedirect("customer", "recovery", "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer"), "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer");
   assert.equal(resolveRedirect("professional", "signup", "https://evil.example/steal"), "https://onvousramene.com/espace-professionnel.html");
   assert.equal(resolveRedirect("admin", "invite", "https://onvousramene.com/espace-personnel.html"), "https://admin.onvousramene.com/");
+  assert.equal(resolveRedirect("admin", "recovery", "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=admin"), "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=admin");
+  assert.equal(resolveRedirect("admin", "recovery", "https://evil.example/reinitialiser-mot-de-passe.html?space=admin"), "https://admin.onvousramene.com/");
+  assert.equal(resolveRedirect("admin", "recovery", "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer"), "https://admin.onvousramene.com/");
 });

@@ -86,9 +86,14 @@ export function resolveRedirect(space, action, requested = "") {
   try { url = new URL(requested); } catch { return `${fallbackOrigin}${fallbackPath}`; }
   const allowedOrigin = space === "admin"
     ? url.origin === ADMIN_ORIGIN
+      || (url.origin === ORIGIN && url.pathname === "/reinitialiser-mot-de-passe.html" && url.searchParams.get("space") === "admin")
     : [ORIGIN, "https://www.onvousramene.com"].includes(url.origin);
   if (!allowedOrigin) return `${fallbackOrigin}${fallbackPath}`;
-  if (space !== "admin") {
+  if (space === "admin") {
+    const adminRecoveryPage = url.origin === ORIGIN && url.pathname === "/reinitialiser-mot-de-passe.html" && url.searchParams.get("space") === "admin";
+    if (!adminRecoveryPage && url.origin !== ADMIN_ORIGIN) return `${ADMIN_ORIGIN}/`;
+    if (adminRecoveryPage) return url.href;
+  } else {
     const sharedReset = url.pathname === "/reinitialiser-mot-de-passe.html";
     const matchingPortal = space === "customer" ? url.pathname === "/espace-personnel.html" : url.pathname === "/espace-professionnel.html";
     const matchingRecoveryRequest = space === "customer" ? url.pathname === "/mot-de-passe-oublie.html" : url.pathname === "/mot-de-passe-oublie-professionnel.html";

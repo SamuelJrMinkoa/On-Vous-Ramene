@@ -95,11 +95,14 @@ img { display: block; max-width: 100%; height: auto; }
 .admin-auth-card .portal-form { margin-top: 20px; }
 .admin-auth-card .button-primary,.admin-mfa-card .button-primary { color: #090909; background: linear-gradient(110deg,#f3d984,#c99f37); box-shadow: 0 8px 26px rgba(226,191,99,.14); }
 .admin-forgot-password { justify-self: start; padding: 5px 0; border: 0; color: #e2bf63; background: transparent; font-size: 13px; font-weight: 700; cursor: pointer; }
-.admin-password-field { position: relative; display: block; }
-.admin-password-field input { padding-right: 50px; }
-.admin-password-toggle { position: absolute; top: 50%; right: 7px; display: grid; width: 38px; height: 38px; place-items: center; padding: 8px; border: 0; border-radius: 8px; color: rgba(255,255,255,.75); background: transparent; cursor: pointer; transform: translateY(-50%); }
+.admin-password-field { position: relative; display: block; width: 100%; min-width: 0; }
+.admin-password-field input { box-sizing: border-box; width: 100%; min-width: 0; padding-right: 58px !important; }
+.admin-password-toggle { position: absolute; z-index: 1; top: 50%; right: 6px; display: grid; width: 40px; height: 40px; place-items: center; padding: 0; border: 0; border-radius: 8px; color: rgba(255,255,255,.75); background: transparent; cursor: pointer; transform: translateY(-50%); touch-action: manipulation; }
 .admin-password-toggle:hover { color: #e2bf63; background: rgba(226,191,99,.1); }
-.admin-password-toggle svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.admin-password-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.admin-password-eye-slash { opacity: 0; transition: opacity .15s ease; }
+.admin-password-toggle[aria-pressed="true"] .admin-password-eye-slash { opacity: 1; }
+.admin-auth-card .auth-form-feedback { order: 4; }
 .admin-mfa-setup { margin: 18px 0; padding: 18px; border: 1px solid rgba(226,191,99,.25); border-radius: 14px; background: rgba(0,0,0,.24); }
 .admin-mfa-setup img { width: min(220px,100%); max-height: 220px; margin: 0 auto 14px; padding: 10px; border-radius: 10px; background: #fff; }
 .admin-mfa-setup code { display: block; overflow-wrap: anywhere; padding: 10px; border-radius: 8px; color: #f3d984; background: #050505; user-select: all; }

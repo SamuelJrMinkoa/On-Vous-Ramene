@@ -116,12 +116,26 @@ Deno.serve(async (request) => {
     const isAdminRedirect = (() => {
       try { return new URL(requestedRedirect).origin === ADMIN_ORIGIN; } catch { return false; }
     })();
+    // The password-reset page is served by the public domain while the reset
+    // session is established. For the one designated admin address and the
+    // exact admin reset URL, use the admin template without an unnecessary
+    // service-role lookup. This only selects email branding/redirects; the
+    // portal still verifies the database role and AAL2 before showing data.
+    const isAdminRecoveryRequest = (() => {
+      try {
+        const url = new URL(requestedRedirect);
+        return String(user.email).toLowerCase() === "contact@onvousramene.fr"
+          && url.origin === "https://onvousramene.com"
+          && url.pathname === "/reinitialiser-mot-de-passe.html"
+          && url.searchParams.get("space") === "admin";
+      } catch { return false; }
+    })();
     // Public account_type metadata selects only the email's visual identity. It
     // never grants access. Avoid a needless role-table lookup for normal signup
     // and recovery, since Auth may invoke this hook before profile rows exist.
-    // Admin-branded messages always require a server-verified role.
-    let space = isAdminRedirect ? null : resolveSpace(metadata, "", requestedRedirect);
-    if (isAdminRedirect || !space) {
+    // Other admin-branded messages still require a server-verified role.
+    let space = isAdminRecoveryRequest ? "admin" : isAdminRedirect ? null : resolveSpace(metadata, "", requestedRedirect);
+    if (!isAdminRecoveryRequest && (isAdminRedirect || !space)) {
       const role = await trustedRole(String(user.id));
       if (role === "admin") space = "admin";
       else if (!space) space = resolveSpace(metadata, role, requestedRedirect);
