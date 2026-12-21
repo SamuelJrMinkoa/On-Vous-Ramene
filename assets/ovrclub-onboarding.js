@@ -126,8 +126,8 @@
     } else if (step >= 2 && step <= 15) {
       content = renderQuestion(questions[step - 2], step - 2);
     } else if (step === 16) {
-      content = `${progressMarkup(step)}<p class="ovrclub-onboarding-eyebrow">DERNIÈRE ÉTAPE</p><h1>Renforcez la sécurité de votre compte professionnel</h1><p class="ovrclub-onboarding-lead">Votre espace OVR Club contient des informations relatives à votre entreprise. Nous vous recommandons d’activer la double authentification afin de renforcer la protection de votre compte contre les accès non autorisés.</p><div class="ovrclub-mfa-choice"><button class="button button-gold" type="button" data-enable-mfa>Activer la double authentification</button><button class="button button-secondary" type="button" data-skip-mfa>Continuer sans l’activer</button></div><div data-enrollment></div>`;
-      primaryLabel = "";
+      content = `${progressMarkup(step)}<p class="ovrclub-onboarding-eyebrow">DERNIÈRE ÉTAPE</p><h1>Votre compte est protégé</h1><p class="ovrclub-onboarding-lead">Un code temporaire à six chiffres est envoyé à l’adresse e-mail de votre compte à chaque nouvelle connexion. Cette vérification est obligatoire pour protéger les informations de votre entreprise.</p>`;
+      primaryLabel = "Terminer et accéder à mon espace";
     } else {
       content = `<img class="ovrclub-onboarding-logo" src="assets/ovrclub_logo_entreprise-dark.png" alt="OVR Club"><div class="ovrclub-onboarding-success" aria-hidden="true">✓</div><h1>Votre espace OVR Club est prêt !</h1><p class="ovrclub-onboarding-lead">Nous vous remercions pour votre confiance. Les informations communiquées nous permettront de mieux comprendre vos besoins et de vous proposer un accompagnement adapté à votre entreprise.</p>${state.business?.status && state.business.status !== "approved" ? `<p class="ovrclub-onboarding-status">Votre entreprise est toujours en attente de validation administrative. Les fonctions concernées resteront restreintes jusqu’à la décision d’OVR.</p>` : ""}`;
       primaryLabel = "";
@@ -153,12 +153,11 @@
     panel.querySelectorAll("[data-answer]").forEach((field) => field.addEventListener("input", (event) => { setAnswer(event.currentTarget.dataset.answer, event.currentTarget.value); }));
     panel.querySelector("[data-onboarding-back]")?.addEventListener("click", () => { state.step = Math.max(0, state.step - 1); render(); });
     panel.querySelector("[data-onboarding-next]")?.addEventListener("click", () => advance().catch((error) => setError(error.message)));
-    panel.querySelector("[data-skip-mfa]")?.addEventListener("click", () => completeOnboarding().catch((error) => setError(error.message)));
-    panel.querySelector("[data-enable-mfa]")?.addEventListener("click", () => beginEnrollment("onboarding").catch((error) => setError(error.message)));
   }
   async function advance() {
     clearTimeout(state.saveTimer);
     const step = state.step;
+    if (step === 16) { await completeOnboarding(); return; }
     if (step === 1 && !state.companyReviewed) { setError("Veuillez confirmer que vous avez vérifié les informations professionnelles."); return; }
     if (step >= 2 && step <= 15) {
       const question = questions[step - 2];
@@ -229,21 +228,14 @@
     enrollmentMarkup(data);
   }
   async function challengeForDashboard(client, user) {
-    const { data: setting, error: settingError } = await client.from("professional_security_settings").select("mfa_required").eq("user_id", user.id).maybeSingle();
-    if (settingError) {
-      if (settingError.code === "42P01" || settingError.code === "PGRST205") return true;
-      console.error("[OVR Club] MFA settings lookup failed", settingError);
-      showGate("La vérification de sécurité n’a pas pu aboutir. Réessayez dans quelques instants.", true);
-      return false;
-    }
-    if (!setting?.mfa_required) return true;
-    const { data: assurance, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (assuranceError) { showRecoveryGate(); return false; }
-    if (assurance.currentLevel === "aal2") return true;
-    const { data: factors, error: factorError } = await client.auth.mfa.listFactors();
-    const factor = (factors?.totp || []).find((item) => item.status === "verified");
-    if (factorError || !factor) { showRecoveryGate(); return false; }
-    showChallenge(client, factor, user);
+    if (await window.OVREmailMfa?.isVerified(client)) return true;
+    const gate = document.getElementById("club-gate");
+    if (!gate) return false;
+    gate.hidden = false;
+    await window.OVREmailMfa.show(gate, client, "professional", async () => {
+      gate.hidden = true;
+      await continueAfterSecurity(client, user, state.onComplete);
+    });
     return false;
   }
   function showRecoveryGate() {
@@ -252,43 +244,11 @@
     gate.innerHTML = `<img src="assets/ovrclub_logo_entreprise-dark.png" alt="OVR Club"><h1>Vérification de sécurité requise</h1><p>Votre compte requiert la double authentification, mais aucun facteur vérifié n’est disponible sur cette session. Pour protéger votre entreprise, contactez OVR afin de suivre la procédure de récupération de compte.</p><a class="button button-gold" href="mailto:contact@onvousramene.fr?subject=R%C3%A9cup%C3%A9ration%20du%20compte%20OVR%20Club">Contacter OVR pour récupérer mon compte</a>`;
     document.getElementById("professional-workspace").hidden = true;
   }
-  function showChallenge(client, factor, user) {
-    const gate = document.getElementById("club-gate");
-    gate.hidden = false;
-    gate.innerHTML = `<img src="assets/ovrclub_logo_entreprise-dark.png" alt="OVR Club"><h1>Vérifiez votre identité</h1><p>Saisissez le code temporaire à six chiffres affiché par votre application d’authentification pour ouvrir OVR Club.</p><form class="ovrclub-mfa-challenge" data-mfa-challenge><label>Code d’authentification<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required></label><button class="button button-gold" type="submit">Vérifier le code</button><div class="ovrclub-form-error" data-mfa-error role="alert" hidden></div></form>`;
-    gate.querySelector("form")?.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const button = form.querySelector("button"); const errorNode = form.querySelector("[data-mfa-error]");
-      const code = String(new FormData(form).get("code") || "").replace(/\D/g, "");
-      if (!/^\d{6}$/.test(code)) { errorNode.textContent = "Saisissez le code temporaire à six chiffres."; errorNode.hidden = false; return; }
-      button.disabled = true; errorNode.hidden = true;
-      try {
-        const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId: factor.id });
-        if (challengeError) throw challengeError;
-        const { error: verifyError } = await client.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.id, code });
-        if (verifyError) throw verifyError;
-        const { data: session, error: sessionError } = await client.auth.getSession();
-        if (sessionError || !session.session) throw sessionError || new Error("Session indisponible");
-        gate.hidden = true;
-        await window.OVRClubOnboarding?.continueAfterSecurity(client, user, () => state.onComplete?.());
-      } catch (error) {
-        console.error("[OVR Club] TOTP challenge failed", error);
-        errorNode.textContent = "Ce code est incorrect ou expiré. Vérifiez votre application et réessayez.";
-        errorNode.hidden = false;
-        button.disabled = false;
-      }
-    });
-  }
   async function renderSecurity() {
     const panel = document.querySelector('[data-club-panel="security"]');
     if (!panel) return;
     const { data: setting, error } = await state.client.from("professional_security_settings").select("mfa_required").eq("user_id", state.user.id).maybeSingle();
-    const { data: factors } = await state.client.auth.mfa.listFactors();
-    const verified = (factors?.totp || []).find((factor) => factor.status === "verified");
-    panel.innerHTML = `<div class="myovr-page-heading"><p class="myovr-eyebrow">PROTECTION DE VOTRE ENTREPRISE</p><h1>Sécurité du compte</h1></div><article class="myovr-card"><h2>Double authentification</h2><p>${error ? "L’état de la double authentification ne peut pas être consulté pour le moment." : setting?.mfa_required && verified ? "Activée — un code de votre application est demandé lors des connexions." : "Non activée — la double authentification est facultative."}</p><div class="ovrclub-security-actions">${setting?.mfa_required && verified ? '<button class="button button-secondary" type="button" data-disable-mfa>Désactiver la double authentification</button>' : '<button class="button button-gold" type="button" data-enable-mfa>Activer la double authentification</button>'}<a href="mailto:contact@onvousramene.fr?subject=R%C3%A9cup%C3%A9ration%20du%20compte%20OVR%20Club">Instructions de récupération du compte</a></div><div data-enrollment></div><div data-security-error class="ovrclub-form-error" role="alert" hidden></div></article><form class="portal-form myovr-card" data-password-change><h2>Modifier le mot de passe</h2><label>Nouveau mot de passe<input name="password" type="password" minlength="12" autocomplete="new-password" required></label><label>Confirmer le mot de passe<input name="confirm" type="password" minlength="12" autocomplete="new-password" required></label><button class="button button-gold" type="submit">Mettre à jour mon mot de passe</button><div data-password-error class="ovrclub-form-error" role="alert" hidden></div></form>`;
-    panel.querySelector("[data-enable-mfa]")?.addEventListener("click", () => beginEnrollment("security").catch((err) => showSecurityError(err.message)));
-    panel.querySelector("[data-disable-mfa]")?.addEventListener("click", () => beginDisableMfa(verified).catch((err) => showSecurityError(err.message)));
+    panel.innerHTML = `<div class="myovr-page-heading"><p class="myovr-eyebrow">PROTECTION DE VOTRE ENTREPRISE</p><h1>Sécurité du compte</h1></div><article class="myovr-card"><h2>Vérification en deux étapes</h2><p>${error ? "L’état de la vérification ne peut pas être consulté pour le moment." : setting?.mfa_required ? "Obligatoire — un code temporaire à six chiffres est envoyé par e-mail à chaque nouvelle connexion." : "La vérification par code e-mail est obligatoire à chaque nouvelle connexion."}</p><p>Cette protection est gérée par OVR Club et ne peut pas être désactivée depuis l’espace professionnel.</p><a href="mailto:contact@onvousramene.fr?subject=R%C3%A9cup%C3%A9ration%20du%20compte%20OVR%20Club">Instructions de récupération du compte</a></article><form class="portal-form myovr-card" data-password-change><h2>Modifier le mot de passe</h2><label>Nouveau mot de passe<input name="password" type="password" minlength="12" autocomplete="new-password" required></label><label>Confirmer le mot de passe<input name="confirm" type="password" minlength="12" autocomplete="new-password" required></label><button class="button button-gold" type="submit">Mettre à jour mon mot de passe</button><div data-password-error class="ovrclub-form-error" role="alert" hidden></div></form>`;
     panel.querySelector("[data-password-change]")?.addEventListener("submit", async (event) => {
       event.preventDefault(); const form = event.currentTarget; const errorNode = form.querySelector("[data-password-error]"); const data = Object.fromEntries(new FormData(form));
       if (data.password !== data.confirm) { errorNode.textContent = "Les mots de passe ne correspondent pas."; errorNode.hidden = false; return; }

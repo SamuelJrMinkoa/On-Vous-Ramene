@@ -16,6 +16,7 @@
   };
   let currentUser = null;
   let currentBusiness = null;
+  let emailMfaPendingSession = "";
   let businessChannel = null;
   let businessChannelUser = null;
   let passwordRecoveryMode = false;
@@ -166,6 +167,22 @@
       await client.auth.signOut({ scope: "local" }); currentUser = null; workspace.hidden = true; authPanel.hidden = false;
       message("Ce compte n’est pas autorisé à accéder à OVR Club. Connectez-vous avec un compte professionnel.", true); return;
     }
+    const emailVerified = await window.OVREmailMfa?.isVerified(client);
+    if (!emailVerified) {
+      workspace.hidden = true; authPanel.hidden = true;
+      const gate = document.getElementById("club-auth-mfa-gate");
+      if (gate && emailMfaPendingSession !== session.access_token) {
+        emailMfaPendingSession = session.access_token;
+        gate.hidden = false;
+        await window.OVREmailMfa.show(gate, client, "professional", async () => {
+          emailMfaPendingSession = "";
+          const { data } = await client.auth.getSession();
+          await renderSession(data.session);
+        });
+      }
+      return;
+    }
+    emailMfaPendingSession = "";
     const { data: profileStatus, error: statusError } = await client.from("profiles").select("account_status").eq("id", currentUser.id).single();
     if (statusError) { workspace.hidden = true; authPanel.hidden = true; message(statusError.message, true); return; }
     if (profileStatus.account_status === "suspended") { workspace.hidden = true; authPanel.hidden = true; message("Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.", true); return; }

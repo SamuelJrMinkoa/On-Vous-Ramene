@@ -56,6 +56,30 @@ test("account-deletion magic links send a verification code without a login link
   assert.doesNotMatch(email.text, /https:\/\/example\.test\/auth\/verify/);
 });
 
+test("confirmation, password recovery, and email-change messages are link-only", () => {
+  for (const action of ["signup", "recovery", "email_change"]) {
+    const email = renderAuthEmail({
+      space: "professional",
+      action,
+      firstName: "Élodie",
+      email: "elodie@example.fr",
+      newEmail: "nouveau@example.fr",
+      confirmationUrl: "https://example.test/auth/verify?token=secret",
+      token: "87654321",
+    });
+    assert.match(email.html, /href="https:\/\/example\.test\/auth\/verify\?token=secret"/);
+    assert.doesNotMatch(email.html, /87654321/);
+    assert.doesNotMatch(email.text, /87654321/);
+    assert.doesNotMatch(email.text, /Code de vérification/);
+  }
+});
+
+test("reauthentication keeps its explicit verification code", () => {
+  const email = renderAuthEmail({ space: "admin", action: "reauthentication", token: "12345678" });
+  assert.match(email.html, /12345678/);
+  assert.match(email.text, /Code de vérification : 12345678/);
+});
+
 test("redirects stay within the account's own domain and portal", () => {
   assert.equal(resolveRedirect("professional", "signup", "https://onvousramene.com/espace-professionnel.html?email-confirmed=1"), "https://onvousramene.com/espace-professionnel.html?email-confirmed=1");
   assert.equal(resolveRedirect("customer", "recovery", "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer"), "https://onvousramene.com/reinitialiser-mot-de-passe.html?space=customer");
