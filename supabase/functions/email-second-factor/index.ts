@@ -34,7 +34,12 @@ async function rest(path: string, key: string, init: RequestInit = {}) {
   const result = await fetch(`${base}/rest/v1/${path}`, { ...init, headers: {
     apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json", prefer: "return=representation", ...(init.headers || {}),
   }});
-  if (!result.ok) throw new Error("database_operation_failed");
+  if (!result.ok) {
+    // Keep diagnostics in Supabase logs without exposing account data or secrets.
+    const details = (await result.text()).replace(/\s+/g, " ").slice(0, 240);
+    console.error("Email MFA database request failed", { path: path.split("?")[0], status: result.status, details });
+    throw new Error("database_operation_failed");
+  }
   return result.status === 204 ? [] : await result.json();
 }
 function sender(space: string) {
