@@ -6,7 +6,7 @@
   if (!form || !notice) return;
   form.noValidate = true;
 
-  const loginPages = { customer: "espace-personnel.html", professional: "espace-professionnel.html" };
+  const loginPages = { customer: "espace-personnel.html", professional: "espace-professionnel.html", admin: "https://admin.onvousramene.com/" };
   const params = new URLSearchParams(location.search);
   const requestedSpace = params.get("space");
   const savedSpace = sessionStorage.getItem("ovr-password-recovery-space");
@@ -22,6 +22,15 @@
     document.body.classList.add("professional-theme");
     const logo = document.querySelector("#reset-brand img");
     if (logo) { logo.src = "assets/ovrclub_logo_entreprise-dark.png"; logo.alt = "OVR Club"; }
+  }
+  if (space === "admin") {
+    document.body.classList.add("admin-private-theme");
+    const logo = document.querySelector("#reset-brand img");
+    if (logo) { logo.src = "/assets/logo-ovr-transparent.png"; logo.alt = "OVR Admin"; }
+    const brandLink = document.getElementById("reset-brand");
+    if (brandLink) brandLink.href = "https://admin.onvousramene.com/";
+    const backLink = document.querySelector(".account-back a");
+    if (backLink) { backLink.href = "https://admin.onvousramene.com/"; backLink.textContent = "Retour à la connexion OVR Admin"; }
   }
   if (!client) {
     form.hidden = true;

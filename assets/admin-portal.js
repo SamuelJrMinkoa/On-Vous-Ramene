@@ -3,7 +3,12 @@
   const notice = document.getElementById("admin-notice");
   const authPanel = document.getElementById("admin-auth");
   const workspace = document.getElementById("admin-workspace");
+  const mfaGate = document.getElementById("admin-mfa-gate");
   if (!notice) return;
+  const ADMIN_EMAIL = "contact@onvousramene.fr";
+  let mfaFactorId = null;
+  let renderSequence = 0;
+  document.getElementById("admin-login-form")?.reset();
   let notificationChannel = null;
   const txt = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   function message(text, error) { notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
@@ -212,9 +217,40 @@
   }
 
   async function renderSession(session) {
+    const sequence = ++renderSequence;
+    if (mfaGate) mfaGate.hidden = true;
     if (!session?.user) { authPanel.hidden = false; workspace.hidden = true; message(window.ovrSupabaseSetupError || "Connectez-vous avec le compte administrateur OVR.", !!window.ovrSupabaseSetupError); return; }
+    if (String(session.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+      await client.auth.signOut({ scope: "local" });
+      authPanel.hidden = false; workspace.hidden = true; message("Ce compte n’est pas autorisé à accéder à OVR Admin.", true); return;
+    }
     const { data: role, error } = await client.from("user_roles").select("role").eq("user_id", session.user.id).maybeSingle();
-    if (error || role?.role !== "admin") { authPanel.hidden = true; workspace.hidden = true; message("Ce compte ne possède pas le rôle administrateur. L’accès est refusé.", true); return; }
+    if (sequence !== renderSequence) return;
+    if (error || role?.role !== "admin") { await client.auth.signOut({ scope: "local" }); authPanel.hidden = false; workspace.hidden = true; message("Ce compte n’est pas autorisé à accéder à OVR Admin.", true); return; }
+    const { data: factors, error: factorError } = await client.auth.mfa.listFactors();
+    if (sequence !== renderSequence) return;
+    if (factorError) { authPanel.hidden = true; workspace.hidden = true; mfaGate.hidden = false; message("La vérification de sécurité est indisponible. Réessayez dans quelques instants.", true); return; }
+    const verifiedTotp = (factors?.totp || []).find((factor) => factor.status === "verified");
+    if (!verifiedTotp) {
+      authPanel.hidden = true; workspace.hidden = true; mfaGate.hidden = false;
+      document.getElementById("admin-mfa-enroll").hidden = false;
+      document.getElementById("admin-mfa-form").hidden = true;
+      message("La double authentification doit être configurée avant l’accès au tableau de bord.", false);
+      return;
+    }
+    const { data: assurance, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (sequence !== renderSequence) return;
+    if (assuranceError || assurance?.currentLevel !== "aal2") {
+      authPanel.hidden = true; workspace.hidden = true; mfaGate.hidden = false;
+      mfaFactorId = verifiedTotp.id;
+      document.getElementById("admin-mfa-enroll").hidden = true;
+      document.getElementById("admin-mfa-setup").hidden = true;
+      document.getElementById("admin-mfa-form").hidden = false;
+      document.getElementById("admin-mfa-title").textContent = "Vérifiez votre identité";
+      document.getElementById("admin-mfa-copy").textContent = "Saisissez le code temporaire à six chiffres de votre application d’authentification.";
+      message("Un code de double authentification est requis pour ouvrir OVR Admin.", false);
+      return;
+    }
     authPanel.hidden = true; workspace.hidden = false;
     if (!notificationChannel) notificationChannel = client.channel("ovr-admin-registration-notifications").on("postgres_changes", { event: "INSERT", schema: "public", table: "admin_notifications" }, () => loadData().catch((error) => message(error.message, true))).subscribe();
     if (!document.getElementById("admin-account-stats")) {
@@ -244,7 +280,65 @@
   if (!client) { authPanel.hidden = false; message(window.ovrSupabaseSetupError, true); return; }
   client.auth.getSession().then(({ data, error }) => error ? message(error.message, true) : renderSession(data.session));
   client.auth.onAuthStateChange((_event, session) => { if (_event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0); });
-  document.getElementById("admin-login-form").addEventListener("submit", async (event) => { event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget)); const { error } = await client.auth.signInWithPassword({ email: data.email, password: data.password }); if (error) message(error.message, true); });
+  document.getElementById("admin-login-form").addEventListener("submit", async (event) => {
+    event.preventDefault(); const form = event.currentTarget; const data = Object.fromEntries(new FormData(form));
+    if (!data.email || !data.password) return message("Renseignez votre adresse e-mail et votre mot de passe.", true);
+    if (String(data.email).trim().toLowerCase() !== ADMIN_EMAIL) return message("Adresse e-mail ou mot de passe incorrect.", true);
+    const button = form.querySelector('[type="submit"]'); button.disabled = true;
+    try { const { error } = await client.auth.signInWithPassword({ email: data.email.trim(), password: data.password }); if (error) message("Adresse e-mail ou mot de passe incorrect.", true); else { form.elements.password.value = ""; } }
+    catch (error) { console.error("[OVR Admin] Sign-in failed", error); message("La connexion est temporairement indisponible. Réessayez dans quelques instants.", true); }
+    finally { button.disabled = false; }
+  });
+  document.getElementById("admin-forgot-password").addEventListener("click", async (event) => {
+    const email = document.querySelector('#admin-login-form [name="email"]').value.trim().toLowerCase();
+    if (email !== ADMIN_EMAIL) return message("Saisissez l’adresse e-mail autorisée pour demander un lien de réinitialisation.", true);
+    event.currentTarget.disabled = true;
+    try {
+      sessionStorage.setItem("ovr-password-recovery-space", "admin");
+      const { error } = await client.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo: "https://admin.onvousramene.com/reinitialiser-mot-de-passe.html?space=admin" });
+      if (error) throw error;
+      message("Si cette adresse est enregistrée, un e-mail de réinitialisation va lui être envoyé.", false);
+    } catch (error) { console.error("[OVR Admin] Password reset request failed", error); message("La demande de réinitialisation est temporairement indisponible. Réessayez dans quelques instants.", true); }
+    finally { event.currentTarget.disabled = false; }
+  });
+  document.querySelector(".admin-password-toggle")?.addEventListener("click", (event) => {
+    const button = event.currentTarget; const input = button.closest(".admin-password-field").querySelector("input");
+    const shown = input.type === "password"; input.type = shown ? "text" : "password";
+    button.setAttribute("aria-pressed", String(shown)); button.setAttribute("aria-label", shown ? "Masquer le mot de passe" : "Afficher le mot de passe");
+  });
+  document.getElementById("admin-mfa-enroll").addEventListener("click", async (event) => {
+    const button = event.currentTarget; button.disabled = true;
+    try {
+      const { data, error } = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "OVR Admin" });
+      if (error) throw error;
+      mfaFactorId = data.id;
+      const qr = document.getElementById("admin-mfa-qr"); qr.src = data.totp.qr_code; qr.hidden = false;
+      document.getElementById("admin-mfa-secret").textContent = data.totp.secret;
+      document.getElementById("admin-mfa-setup").hidden = false;
+      document.getElementById("admin-mfa-form").hidden = false;
+      document.getElementById("admin-mfa-title").textContent = "Confirmez votre application";
+      document.getElementById("admin-mfa-copy").textContent = "Scannez le QR code, puis saisissez le code temporaire affiché dans votre application.";
+      message("Scannez le QR code avec votre application, puis validez le premier code.", false);
+    } catch (error) { console.error("[OVR Admin] TOTP enrollment failed", error); message("La configuration de la double authentification a échoué. Réessayez.", true); }
+    finally { button.disabled = false; }
+  });
+  document.getElementById("admin-mfa-form").addEventListener("submit", async (event) => {
+    event.preventDefault(); const form = event.currentTarget; const code = form.elements.code.value.trim();
+    if (!mfaFactorId || !/^[0-9]{6}$/.test(code)) return message("Saisissez le code temporaire à six chiffres.", true);
+    const button = form.querySelector('[type="submit"]'); button.disabled = true;
+    try {
+      const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId: mfaFactorId });
+      if (challengeError) throw challengeError;
+      const { error: verifyError } = await client.auth.mfa.verify({ factorId: mfaFactorId, challengeId: challenge.id, code });
+      if (verifyError) throw verifyError;
+      form.reset();
+      const { data: sessionData } = await client.auth.getSession();
+      const { data: assurance, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError || assurance?.currentLevel !== "aal2") throw new Error("Second factor was not established");
+      await renderSession(sessionData.session);
+    } catch (error) { console.error("[OVR Admin] MFA verification failed", error); message("Code incorrect ou expiré. Vérifiez votre application et réessayez.", true); }
+    finally { button.disabled = false; }
+  });
   document.getElementById("admin-refresh").addEventListener("click", () => loadData().catch((error) => message(error.message, true)));
   document.addEventListener("click", async (event) => {
     if (!event.target.matches("#admin-push-optin")) return;

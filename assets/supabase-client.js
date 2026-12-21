@@ -20,8 +20,11 @@
     pageName === "reinitialiser-mot-de-passe"
     && new URLSearchParams(location.search).get("space") === "professional"
   );
+  const isAdminAuthPage = ["administration", "admin"].includes(pageName)
+    || (pageName === "reinitialiser-mot-de-passe" && new URLSearchParams(location.search).get("space") === "admin");
   const projectRef = new URL(config.url).hostname.split(".")[0];
   const professionalStorageKey = `ovr-professional-${projectRef}-auth-token`;
+  const adminStorageKey = `ovr-admin-${projectRef}-auth-token`;
   if (isProfessionalAuthPage) {
     // Preserve an existing OVR Club login created before sessions were split.
     // Move only a clearly marked professional session, never a myOVR session.
@@ -44,6 +47,7 @@
       persistSession: true,
       detectSessionInUrl: true,
       ...(isProfessionalAuthPage ? { storageKey: professionalStorageKey } : {}),
+      ...(isAdminAuthPage ? { storageKey: adminStorageKey } : {}),
     },
   });
 })();
