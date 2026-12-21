@@ -13,7 +13,6 @@
   const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
   const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
   const pendingTripKey = 'ovr-pending-trip';
-  const payLaterInput = form.elements.pay_later;
   let user, profile, favorites = [], vehicles = [], map, maplibre, points = null;
   let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null, routeCarMarker = null, routeCarFrame = 0;
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
@@ -74,17 +73,15 @@
     if (!form.elements.pickup_date.value || !form.elements.pickup_time.value) return null;
     return parisInstant(form.elements.pickup_date.value, form.elements.pickup_time.value);
   }
-  function updatePayLaterOption() {
-    if (!payLaterInput) return;
+  function updateBookingRecap() {
+    const list = form.querySelector('[data-booking-recap]'); if (!list) return;
     const pickup = selectedPickupInstant();
-    const available = Boolean(pickup && pickup.getTime() >= Date.now() + 2 * 60 * 60 * 1000);
-    payLaterInput.disabled = !available;
-    if (!available) payLaterInput.checked = false;
-    payLaterInput.closest('[data-pay-later-wrap]')?.classList.toggle('is-unavailable', !available);
-    const help = document.getElementById('myovr-pay-later-note');
-    if (help) help.textContent = available
-      ? 'Votre demande sera transmise sans paiement immédiat. Le paiement en ligne sera configuré ultérieurement.'
-      : 'Option accessible uniquement si la course est réservée au moins deux heures à l’avance.';
+    const vehicle = vehicles.find((entry) => entry.id === form.elements.vehicle_id.value);
+    const method = form.querySelector('[name="payment_method"]:checked')?.value;
+    const methodLabel = method === 'card_on_site' ? 'Carte bancaire sur place' : method === 'cash_on_site' ? 'Espèces sur place' : 'À sélectionner';
+    const price = points?.quote?.label || document.getElementById('myovr-route-price')?.textContent?.trim() || 'À calculer';
+    const entries = [['Prise en charge', chosen.origin?.label || 'À renseigner'], ['Destination', chosen.destination?.label || 'À renseigner'], ['Date et heure', pickup ? pickup.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) : 'À renseigner'], ['Durée et distance estimées', points ? `${Math.ceil(points.duration / 60)} min · ${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km` : 'À calculer'], ['Véhicule', vehicle ? [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') || vehicle.label : 'À sélectionner'], ['Tarif total', price], ['Moyen de paiement', methodLabel]];
+    list.replaceChildren(...entries.map(([label, value]) => { const dt=document.createElement('dt'); dt.textContent=label; const dd=document.createElement('dd'); dd.textContent=value; return [dt,dd]; }).flat());
   }
   function updateSubmitPrice() {
     const amount = form.querySelector('[data-booking-total]');
@@ -94,8 +91,8 @@
     amount.classList.toggle('is-estimated', Boolean(points?.quote?.label));
   }
   function updateSubmitState() {
-    updatePayLaterOption();
     updateSubmitPrice();
+    updateBookingRecap();
     form.querySelector('[data-booking-submit]').disabled = isSubmitting || Boolean(bookingIssue());
   }
   function bookingIssue() {
@@ -109,12 +106,12 @@
       [!form.elements.pickup_time.value, form.elements.pickup_time, 'Choisissez une heure de récupération.'],
       [!form.elements.terms_accepted.checked, form.elements.terms_accepted, 'Acceptez les Conditions générales de vente pour continuer.'],
       [!form.elements.privacy_accepted.checked, form.elements.privacy_accepted, 'Acceptez la Politique de confidentialité pour continuer.'],
+      [!form.querySelector('[name="payment_method"]:checked'), form.querySelector('.myovr-payment-options'), 'Choisissez un moyen de paiement sur place.'],
     ];
     const missing = items.find(([condition]) => condition);
     if (missing) return { field: missing[1], message: missing[2] };
     const pickup = selectedPickupInstant();
     if (!pickup || pickup.getTime() < Date.now() + 2 * 60 * 60 * 1000) return { field: form.elements.pickup_date, message: 'Choisissez un créneau au moins deux heures à l’avance.' };
-    if (!payLaterInput?.checked) return { field: payLaterInput, message: 'Sélectionnez « Réserver maintenant, payer plus tard » pour confirmer votre demande.' };
     return null;
   }
   function reportBookingIssue(issue) {
@@ -453,7 +450,8 @@
     const price = Number.isFinite(record.estimated_price_cents) ? `${(record.estimated_price_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €` : 'Tarif à confirmer';
     const pickup = new Date(record.pickup_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' });
     const summary = document.getElementById('myovr-pending-summary');
-    summary.innerHTML = `<span><small>Numéro de réservation</small><strong>${id}</strong></span><span><small>Date et heure</small><strong>${escapeText(pickup)}</strong></span><span><small>Départ</small><strong>${escapeText(record.origin_label)}</strong></span><span><small>Destination</small><strong>${escapeText(record.destination_label)}</strong></span><span><small>Véhicule</small><strong>${escapeText(vehicleName)}</strong></span><span><small>Service</small><strong>${record.service_type === 'personal_return' ? 'Voiturier pour ma voiture et moi-même' : 'Uniquement pour voiturier'}</strong></span><span><small>Montant estimé</small><strong>${escapeText(price)}</strong></span><span><small>Statut</small><strong class="myovr-booking-status status-${escapeText(status)}">${escapeText(labels[status] || status)}</strong></span>`;
+    const paymentLabel = record.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : record.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'À régler sur place';
+    summary.innerHTML = `<span><small>Numéro de réservation</small><strong>${id}</strong></span><span><small>Date et heure</small><strong>${escapeText(pickup)}</strong></span><span><small>Départ</small><strong>${escapeText(record.origin_label)}</strong></span><span><small>Destination</small><strong>${escapeText(record.destination_label)}</strong></span><span><small>Véhicule</small><strong>${escapeText(vehicleName)}</strong></span><span><small>Service</small><strong>${record.service_type === 'personal_return' ? 'Voiturier pour ma voiture et moi-même' : 'Uniquement pour voiturier'}</strong></span><span><small>Montant estimé</small><strong>${escapeText(price)}</strong></span><span><small>Moyen de paiement</small><strong>${escapeText(paymentLabel)}</strong></span><span><small>Statut du paiement</small><strong>${Number(record.amount_paid_cents || 0) > 0 ? 'Règlement enregistré' : 'À régler sur place'}</strong></span><span><small>Statut</small><strong class="myovr-booking-status status-${escapeText(status)}">${escapeText(labels[status] || status)}</strong></span>`;
     document.querySelector('[data-cancel-booking]').hidden = !['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(status);
   }
   async function loadPendingBooking() {
@@ -485,7 +483,7 @@
   form.elements.pickup_date.min = parisDateValue();
   form.elements.pickup_date.addEventListener('change', () => { refreshPickupTimes(); updateSubmitState(); });
   form.elements.pickup_time.addEventListener('change', updateSubmitState);
-  payLaterInput?.addEventListener('change', updateSubmitState);
+  form.querySelectorAll('[name="payment_method"]').forEach((input) => input.addEventListener('change', updateSubmitState));
   form.elements.vehicle_id.addEventListener('change', updateSubmitState);
   form.elements.terms_accepted.addEventListener('change', updateSubmitState);
   form.elements.privacy_accepted.addEventListener('change', updateSubmitState);
@@ -547,6 +545,7 @@
         p_terms_version: TERMS_VERSION,
         p_privacy_accepted: form.elements.privacy_accepted.checked,
         p_privacy_version: PRIVACY_VERSION,
+        p_payment_method: form.querySelector('[name="payment_method"]:checked')?.value,
       });
       if (error) throw error;
       const record = Array.isArray(data) ? data[0] : data;

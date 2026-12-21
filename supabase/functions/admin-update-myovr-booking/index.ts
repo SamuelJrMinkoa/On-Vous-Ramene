@@ -21,10 +21,17 @@ Deno.serve(async (request) => {
   if (authError || !authData.user) return reply(request, { error: 'Session invalide ou expirée.' }, 401);
   const { data: role, error: roleError } = await client.from('user_roles').select('role').eq('user_id', authData.user.id).maybeSingle();
   if (roleError || role?.role !== 'admin') return reply(request, { error: 'Accès réservé à un administrateur OVR.' }, 403);
-  let bookingId = ''; let status = ''; let reason = '';
-  try { const body = await request.json(); bookingId = String(body.bookingId || ''); status = String(body.status || ''); reason = String(body.reason || '').trim(); }
+  let bookingId = ''; let status = ''; let reason = ''; let action = ''; let amountCents = 0; let paymentMethod = ''; let reference = '';
+  try { const body = await request.json(); bookingId = String(body.bookingId || ''); status = String(body.status || ''); reason = String(body.reason || '').trim(); action=String(body.action||''); amountCents=Number(body.amountCents||0); paymentMethod=String(body.paymentMethod||''); reference=String(body.reference||'').trim(); }
   catch { return reply(request, { error: 'Requête invalide.' }, 400); }
-  if (!bookingId || !['under_review', 'accepted', 'refused'].includes(status)) return reply(request, { error: 'Action de réservation invalide.' }, 400);
+  if (!bookingId) return reply(request, { error: 'Réservation introuvable.' }, 400);
+  if (action === 'record_payment') {
+    if (!Number.isInteger(amountCents) || amountCents <= 0 || !['card_on_site', 'cash_on_site'].includes(paymentMethod)) return reply(request, { error: 'Vérifiez le montant et le moyen de paiement.' }, 400);
+    const { data, error } = await client.rpc('admin_record_customer_booking_payment', { p_booking_id: bookingId, p_amount_cents: amountCents, p_payment_method: paymentMethod, p_reference: reference });
+    if (error) { console.error('OVR admin payment record rejected', error.code || 'payment_error'); return reply(request, { error: 'Le règlement n’a pas pu être enregistré. Vérifiez le solde restant.' }, error.code === '42501' ? 403 : 409); }
+    return reply(request, data || {});
+  }
+  if (!['under_review', 'accepted', 'refused', 'in_progress', 'completed', 'cancelled'].includes(status)) return reply(request, { error: 'Action de réservation invalide.' }, 400);
   if (status === 'refused' && reason.length < 3) return reply(request, { error: 'Le motif du refus est obligatoire.' }, 400);
 
   const { data: result, error } = await client.rpc('admin_update_customer_booking', { p_booking_id: bookingId, p_new_status: status, p_reason: reason });
