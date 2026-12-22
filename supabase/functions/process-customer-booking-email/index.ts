@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
 
 const originAllowlist = new Set(['https://onvousramene.com', 'https://www.onvousramene.com', 'http://localhost:8888', 'http://127.0.0.1:8888']);
 const cors = (request: Request) => {
@@ -106,6 +107,30 @@ Deno.serve(async (request) => {
   if (systemWebhook && !['booking_created', 'status_changed'].includes(outbox.event_type)) return json(request, { error: 'System action not allowed.' }, 403);
   if (!systemWebhook && ((outbox.event_type === 'booking_created' && !isOwner && !isAdmin) || (outbox.event_type === 'status_changed' && !isAdmin))) return json(request, { error: 'Acc\u00e8s refus\u00e9.' }, 403);
   if (outbox.delivery_status === 'sent') return json(request, { sent: true, duplicate: true });
+  let pushStatus = 'not_applicable';
+  let bookingAdminEmailEnabled = true;
+  if (outbox.event_type === 'booking_created') {
+    const { data: preference } = await adminClient.from('admin_notification_preferences').select('email_enabled,push_enabled').eq('notification_key', 'customer_booking').maybeSingle();
+    bookingAdminEmailEnabled = preference?.email_enabled !== false;
+    pushStatus = preference?.push_enabled === false ? 'disabled' : 'not_configured';
+    const vapidPublic = Deno.env.get('VAPID_PUBLIC_KEY'); const vapidPrivate = Deno.env.get('VAPID_PRIVATE_KEY');
+    if (preference?.push_enabled !== false && vapidPublic && vapidPrivate) {
+      try {
+        webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'mailto:contact@onvousramene.fr', vapidPublic, vapidPrivate);
+        const { data: adminRows, error: adminRowsError } = await adminClient.from('user_roles').select('user_id').eq('role', 'admin');
+        if (adminRowsError) throw adminRowsError;
+        const adminIds = (adminRows || []).map((item) => item.user_id).filter(Boolean);
+        const { data: subscriptions, error: subscriptionsError } = adminIds.length ? await adminClient.from('web_push_subscriptions').select('subscription').in('user_id', adminIds).is('disabled_at', null) : { data: [], error: null };
+        if (subscriptionsError) throw subscriptionsError;
+        const outcomes = await Promise.allSettled((subscriptions || []).map((subscriptionRow) => webpush.sendNotification(subscriptionRow.subscription, JSON.stringify({ title: 'Nouvelle réservation myOVR', body: `${booking.reservation_number} · ${booking.customer_first_name || 'Nouveau client'} · ${booking.origin_label}`, url: `/administration.html?booking_id=${booking.id}`, tag: `ovr-customer-booking-${booking.id}` }))));
+        pushStatus = outcomes.length === 0 ? 'no_subscribers' : outcomes.some((outcome) => outcome.status === 'fulfilled') ? 'sent' : 'failed';
+      } catch (error) { console.error('My OVR booking push delivery failed', error?.name || 'push_error'); pushStatus = 'failed'; }
+    }
+    if (!bookingAdminEmailEnabled) {
+      await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'failed', attempt_count: Number(outbox.attempt_count || 0) + 1, last_error: 'Notification e-mail OVR désactivée par l’administrateur' }).eq('id', outbox.id);
+      return json(request, { sent: false, skipped: true, reason: 'email_disabled', pushStatus });
+    }
+  }
 
   if (booking.vehicle_id && !booking.vehicle_snapshot?.registration) {
     const { data: vehicle, error: vehicleError } = await adminClient.from('customer_vehicles')
@@ -116,6 +141,45 @@ Deno.serve(async (request) => {
 
   const { data: historyEvent } = await adminClient.from('customer_booking_status_history').select('status,reason,created_at').eq('id', outbox.event_id).maybeSingle();
   const bodyRows = detailRows({ ...booking, status: historyEvent?.status || booking.status });
+  let smsStatus = 'not_applicable';
+  if (outbox.event_type === 'status_changed' && historyEvent?.status === 'accepted') {
+    const { data: preferences } = await adminClient.from('customer_preferences').select('notification_preferences').eq('user_id', booking.user_id).maybeSingle();
+    if (preferences?.notification_preferences?.booking_sms === true) {
+      const sid = Deno.env.get('TWILIO_ACCOUNT_SID'); const authToken = Deno.env.get('TWILIO_AUTH_TOKEN'); const fromNumber = Deno.env.get('TWILIO_FROM_NUMBER');
+      const phone = String(booking.customer_phone || '').trim();
+      if (!sid || !authToken || !fromNumber) {
+        smsStatus = 'not_configured';
+        await adminClient.from('customer_booking_sms_outbox').upsert({ event_id: outbox.event_id, booking_id: booking.id, delivery_status: 'not_configured', last_error: 'SMS provider credentials are not configured' }, { onConflict: 'event_id' });
+      } else if (!/^\+[1-9]\d{7,14}$/.test(phone) || !/^\+[1-9]\d{7,14}$/.test(fromNumber)) {
+        smsStatus = 'failed';
+        await adminClient.from('customer_booking_sms_outbox').upsert({ event_id: outbox.event_id, booking_id: booking.id, delivery_status: 'failed', last_error: 'Phone number is not in E.164 format' }, { onConflict: 'event_id' });
+      } else {
+        const { data: previous } = await adminClient.from('customer_booking_sms_outbox').select('delivery_status,provider_message_id').eq('event_id', outbox.event_id).maybeSingle();
+        if (previous?.delivery_status === 'sent') smsStatus = 'sent';
+        else if (previous?.delivery_status === 'pending') smsStatus = 'pending';
+        else {
+          const { error: reserveError } = await adminClient.from('customer_booking_sms_outbox').upsert({ event_id: outbox.event_id, booking_id: booking.id, delivery_status: 'pending', last_error: '' }, { onConflict: 'event_id' });
+          if (reserveError) { console.error('OVR booking SMS reservation failed', reserveError.code || 'database'); smsStatus = 'failed'; }
+          else {
+            const date = formatDate(booking.pickup_at);
+            const smsText = `OVR : votre réservation ${booking.reservation_number} est acceptée. Préparez-vous pour le ${date}. Détails dans votre espace myOVR.`;
+            const form = new URLSearchParams({ To: phone, From: fromNumber, Body: smsText });
+            try {
+              const sms = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, { method: 'POST', headers: { Authorization: `Basic ${btoa(`${sid}:${authToken}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form, signal: AbortSignal.timeout(12000) });
+              const result = await sms.json().catch(() => ({}));
+              if (!sms.ok) throw new Error(`Twilio ${sms.status}`);
+              await adminClient.from('customer_booking_sms_outbox').update({ delivery_status: 'sent', provider_message_id: result.sid || null, last_error: '', sent_at: new Date().toISOString() }).eq('event_id', outbox.event_id);
+              smsStatus = 'sent';
+            } catch (error) {
+              console.error('OVR booking SMS send failed', error?.message || 'provider_error');
+              await adminClient.from('customer_booking_sms_outbox').update({ delivery_status: 'failed', last_error: 'SMS provider delivery failed' }).eq('event_id', outbox.event_id);
+              smsStatus = 'failed';
+            }
+          }
+        }
+      }
+    } else smsStatus = 'not_requested_by_customer';
+  }
   let to: string[]; let subject: string; let html: string; let text: string;
   if (outbox.event_type === 'booking_created') {
     to = ['contact@onvousramene.fr'];
@@ -170,5 +234,5 @@ Deno.serve(async (request) => {
     return json(request, { error: 'La r\u00e9servation est conserv\u00e9e, mais Resend n\u2019a pas confirm\u00e9 l\u2019envoi apr\u00e8s plusieurs tentatives.' }, 502);
   }
   await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'sent', resend_email_id: providerResult.id || null, attempt_count: outbox.attempt_count + attemptsMade, last_error: '', sent_at: new Date().toISOString() }).eq('id', outbox.id);
-  return json(request, { sent: true, recipientType: outbox.event_type === 'booking_created' ? 'ovr' : 'customer' });
+  return json(request, { sent: true, recipientType: outbox.event_type === 'booking_created' ? 'ovr' : 'customer', pushStatus, smsStatus });
 });

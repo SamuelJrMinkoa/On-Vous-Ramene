@@ -78,6 +78,16 @@ Deno.serve(async (request) => {
       ] : []),
     ];
 
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    let emailEnabled = true;
+    let pushEnabled = true;
+    if (supabaseUrl && serviceKey) {
+      const settings = await fetch(`${supabaseUrl}/rest/v1/admin_notification_preferences?notification_key=eq.account_registration&select=email_enabled,push_enabled`, { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }, signal: AbortSignal.timeout(8000) });
+      if (settings.ok) { const rows = await settings.json().catch(() => []); if (rows[0]) { emailEnabled = rows[0].email_enabled !== false; pushEnabled = rows[0].push_enabled !== false; } }
+    }
+    let emailSent = false;
+    if (emailEnabled) {
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
@@ -93,26 +103,32 @@ Deno.serve(async (request) => {
       console.error("Resend rejected an OVR registration notification", emailResponse.status);
       return jsonResponse({ error: "Email delivery failed" }, 502);
     }
+    emailSent = true;
+    }
 
-    let pushStatus: "sent" | "no_subscribers" | "not_configured" | "failed" = "not_configured";
+    let pushStatus: "sent" | "no_subscribers" | "not_configured" | "failed" | "disabled" = pushEnabled ? "not_configured" : "disabled";
     const vapidPublic = Deno.env.get("VAPID_PUBLIC_KEY");
     const vapidPrivate = Deno.env.get("VAPID_PRIVATE_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (vapidPublic && vapidPrivate && supabaseUrl && serviceKey) {
+    if (pushEnabled && vapidPublic && vapidPrivate && supabaseUrl && serviceKey) {
       try {
         webpush.setVapidDetails(
           Deno.env.get("VAPID_SUBJECT") || "mailto:contact@onvousramene.fr",
           vapidPublic,
           vapidPrivate,
         );
-        const subscriptionsResponse = await fetch(
-          `${supabaseUrl}/rest/v1/web_push_subscriptions?disabled_at=is.null&select=subscription`,
+        const adminsResponse = await fetch(`${supabaseUrl}/rest/v1/user_roles?role=eq.admin&select=user_id`, { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }, signal: AbortSignal.timeout(10000) });
+        if (!adminsResponse.ok) throw new Error(`Admin query failed (${adminsResponse.status})`);
+        const admins = await adminsResponse.json();
+        const adminIds = admins.map((admin: { user_id: string }) => admin.user_id).filter(Boolean);
+        const subscriptionsResponse = adminIds.length ? await fetch(
+          `${supabaseUrl}/rest/v1/web_push_subscriptions?user_id=in.(${adminIds.join(',')})&disabled_at=is.null&select=subscription`,
           { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }, signal: AbortSignal.timeout(10000) },
-        );
-        if (!subscriptionsResponse.ok) throw new Error(`Subscriptions query failed (${subscriptionsResponse.status})`);
+        ) : null;
+        if (subscriptionsResponse && !subscriptionsResponse.ok) throw new Error(`Subscriptions query failed (${subscriptionsResponse.status})`);
 
-        const subscriptions = await subscriptionsResponse.json();
+        const subscriptions = subscriptionsResponse ? await subscriptionsResponse.json() : [];
         const outcomes = await Promise.allSettled(subscriptions.map((item: { subscription: webpush.PushSubscription }) =>
           webpush.sendNotification(item.subscription, JSON.stringify({
             title: "Nouvelle inscription OVR",
@@ -133,7 +149,7 @@ Deno.serve(async (request) => {
       }
     }
 
-    return jsonResponse({ emailSent: true, pushStatus });
+    return jsonResponse({ emailSent, pushStatus });
   } catch (error) {
     console.error("OVR registration notification failed", error);
     return jsonResponse({ error: "Unexpected notification error" }, 500);

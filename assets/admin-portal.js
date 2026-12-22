@@ -12,6 +12,8 @@
   let adminIdleTimer = 0;
   document.getElementById("admin-login-form")?.reset();
   let notificationChannel = null;
+  let priorityAlertDismissed = false;
+  let activeNotificationPreferences = [];
   const txt = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const money = (cents) => `${(Number(cents || 0) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`;
   function message(text, error) { notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
@@ -29,21 +31,28 @@
     if (workspace.dataset.navigationReady) return;
     workspace.dataset.navigationReady = "true";
     const categories = [
+      { group: "GÉNÉRAL" },
       ["overview", "Tableau de bord", ["#admin-account-stats"]],
-      ["customers", "Comptes myOVR", ["#admin-customer-list"]],
-      ["bookings", "Réservations myOVR", ["#admin-booking-list"]],
-      ["finances", "Finances myOVR", ["#admin-financial-stats"]],
-      ["club", "OVR Club", ["#business-list", "#admin-professional-onboarding-list"]],
-      ["requests", "Demandes", ["#admin-request-list"]],
+      { group: "COMPTES MYOVR" },
+      ["customers", "Comptes particuliers", ["#admin-customer-list"]],
+      ["bookings", "Réservations", ["#admin-booking-list"]],
+      ["finances", "Finances", ["#admin-financial-stats"]],
+      { group: "COMPTES OVR CLUB" },
+      ["club", "Entreprises", ["#business-list", "#admin-professional-onboarding-list"]],
+      ["requests", "Demandes de prestation", ["#admin-request-list"]],
       ["pricing", "Tarification", ["#admin-ovrclub-tariffs", "#admin-route-tariffs"]],
-      ["notifications", "Notifications", ["#admin-notification-list"]],
+      { group: "ADMINISTRATION" },
+      ["notifications", "Notifications", ["#admin-notification-list", "#admin-notification-preferences"]],
       ["security", "Accès & sécurité", ["#admin-role-list"]],
     ];
     const shell = document.createElement("div"); shell.className = "admin-workspace-layout";
     const nav = document.createElement("nav"); nav.className = "admin-sidebar"; nav.setAttribute("aria-label", "Navigation OVR Admin");
     const content = document.createElement("div"); content.className = "admin-section-content";
     const existing = Array.from(workspace.children); existing.forEach((element) => content.append(element));
-    categories.forEach(([key, label, selectors], index) => {
+    let activeIndex = 0;
+    categories.forEach((category) => {
+      if (category.group) { const heading = document.createElement("p"); heading.className = "admin-nav-group"; heading.textContent = category.group; nav.append(heading); return; }
+      const [key, label, selectors] = category; const index = activeIndex++;
       selectors.forEach((selector) => {
         const target = content.querySelector(selector)?.closest(".portal-card");
         if (target) { target.dataset.adminPage = key; target.hidden = index !== 0; }
@@ -64,10 +73,78 @@
   const requestStatuses = { submitted: "Transmise", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" };
   function statusSelect(current, values, attr, id) { return `<select class="admin-status-select" aria-label="Modifier le statut" data-${attr}="${txt(id)}">${Object.entries(values).map(([key, name]) => `<option value="${key}" ${key === current ? "selected" : ""}>${name}</option>`).join("")}</select>`; }
   const bookingLabels = { pending_validation: "En attente de validation", under_review: "En cours d’étude", accepted: "Acceptée", refused: "Refusée", in_progress: "En cours", completed: "Terminée", cancelled: "Annulée" };
+  const smsStatusText = (status) => ({ sent: "SMS envoyé au numéro enregistré.", not_requested_by_customer: "Le client n’a pas activé les notifications SMS.", not_configured: "L’envoi de SMS n’est pas encore configuré.", failed: "L’envoi du SMS a échoué.", pending: "L’envoi du SMS est en cours de vérification." })[status] || "";
+  const notificationTypes = {
+    account_registration: { label: "Nouvelle inscription · myOVR et OVR Club" },
+    customer_booking: { label: "Demande de réservation · myOVR" },
+    professional_service_request: { label: "Demande de prestation · OVR Club" },
+  };
+  async function ensureAdminPushSubscription() {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !window.PushManager) throw new Error("Les notifications push ne sont pas prises en charge par ce navigateur.");
+    if (!window.OVR_VAPID_PUBLIC_KEY) throw new Error("Les notifications push ne sont pas configurées sur ce site.");
+    const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    if (permission !== "granted") throw new Error("Autorisation de notification non accordée.");
+    const registration = await navigator.serviceWorker.register("/service-worker.js");
+    const existing = await registration.pushManager.getSubscription();
+    const encoded = window.OVR_VAPID_PUBLIC_KEY.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = encoded + "=".repeat((4 - encoded.length % 4) % 4);
+    const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(padded), (char) => char.charCodeAt(0)) });
+    const user = (await client.auth.getUser()).data.user;
+    const { error } = await client.from("web_push_subscriptions").upsert({ user_id: user.id, endpoint: subscription.endpoint, subscription: subscription.toJSON(), disabled_at: null }, { onConflict: "endpoint" });
+    if (error) throw error;
+  }
+  function renderNotificationPreferences(preferences) {
+    const host = document.getElementById("admin-notification-preferences");
+    if (!host) return;
+    const byKey = new Map((preferences || []).map((item) => [item.notification_key, item]));
+    host.innerHTML = `<div class="admin-notification-preferences"><p>Les e-mails et les notifications push peuvent être réglés séparément. Les demandes restent visibles dans OVR Admin.</p><div class="admin-notification-preference-list">${Object.entries(notificationTypes).map(([key, type]) => { const setting = byKey.get(key); const emailOn = setting?.email_enabled !== false; const pushOn = setting?.push_enabled === true; return `<div class="admin-notification-preference" data-notification-setting="${key}"><strong>${type.label}</strong><label><input type="checkbox" data-notification-channel="email" ${emailOn ? "checked" : ""}> E-mail</label><label><input type="checkbox" data-notification-channel="push" ${pushOn ? "checked" : ""}> Push navigateur</label></div>`; }).join("")}</div><p class="admin-notification-push-state" role="status">Push navigateur : ${"Notification" in window ? (Notification.permission === "granted" ? "autorisé sur cet appareil" : Notification.permission === "denied" ? "bloqué dans le navigateur" : "à autoriser sur cet appareil") : "non disponible sur cet appareil"}</p></div>`;
+    host.querySelectorAll("[data-notification-channel]").forEach((input) => input.addEventListener("change", async (event) => {
+      const checkbox = event.currentTarget; const key = checkbox.closest("[data-notification-setting]").dataset.notificationSetting; const channel = checkbox.dataset.notificationChannel;
+      checkbox.disabled = true;
+      try {
+        if (channel === "push" && checkbox.checked) await ensureAdminPushSubscription();
+        const row = { notification_key: key, email_enabled: true, push_enabled: false };
+        byKey.forEach((value, preferenceKey) => { if (preferenceKey === key) Object.assign(row, value); });
+        row[`${channel}_enabled`] = checkbox.checked;
+        const user = (await client.auth.getUser()).data.user; row.updated_by = user.id; row.updated_at = new Date().toISOString();
+        const { error } = await client.from("admin_notification_preferences").upsert(row, { onConflict: "notification_key" });
+        if (error) throw error;
+        const updated = byKey.get(key) || { notification_key: key, email_enabled: true, push_enabled: false };
+        updated[`${channel}_enabled`] = checkbox.checked; byKey.set(key, updated);
+        activeNotificationPreferences = [...byKey.values()];
+        message("Préférence de notification enregistrée.", false);
+      } catch (error) { checkbox.checked = !checkbox.checked; message(error.message || "La préférence n’a pas pu être enregistrée.", true); }
+      finally { checkbox.disabled = false; }
+    }));
+  }
+  function renderPriorityAlert(bookings, requests) {
+    let panel = document.getElementById("admin-priority-alert");
+    if (!panel) {
+      panel = document.createElement("section"); panel.id = "admin-priority-alert"; panel.className = "admin-priority-alert"; panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "true"); panel.setAttribute("aria-labelledby", "admin-priority-title");
+      document.body.append(panel);
+    }
+    const pendingBookings = bookings.filter((item) => ["pending_validation", "under_review"].includes(item.status));
+    const pendingRequests = requests.filter((item) => ["submitted", "under_review"].includes(item.status));
+    const allCount = pendingBookings.length + pendingRequests.length;
+    if (!allCount || priorityAlertDismissed || workspace.hidden) { panel.hidden = true; return; }
+    panel.innerHTML = `<div class="admin-priority-card"><button class="admin-priority-close" type="button" aria-label="Fermer la notification">×</button><p class="eyebrow"><span></span> ACTION REQUISE</p><h2 id="admin-priority-title">${allCount} demande${allCount > 1 ? "s" : ""} en attente de traitement</h2><p>Statuez sur les nouvelles courses myOVR et demandes de prestation OVR Club.</p><div class="admin-priority-list">${pendingBookings.slice(0, 5).map((item) => `<article><strong>myOVR · ${txt(item.reservation_number)}</strong><span>${txt([item.customer_first_name,item.customer_last_name].filter(Boolean).join(" "))} · ${txt(item.origin_label)} → ${txt(item.destination_label)}</span><div><button class="button button-secondary" type="button" data-alert-detail="${txt(item.id)}">Voir le détail</button><button class="button button-primary" type="button" data-alert-accept="${txt(item.id)}">Accepter</button></div></article>`).join("")}${pendingRequests.slice(0, 5).map((item) => { const business = Array.isArray(item.businesses) ? item.businesses[0] : item.businesses; return `<article><strong>OVR Club · ${txt(item.event_name || "Demande de prestation")}</strong><span>${txt(business?.name)} · ${new Date(item.event_date + "T12:00:00").toLocaleDateString("fr-FR")}</span><button class="button button-secondary" type="button" data-alert-request="${txt(item.id)}">Voir la demande</button></article>`; }).join("")}</div></div>`;
+    panel.hidden = false;
+    panel.querySelector(".admin-priority-close").addEventListener("click", () => { priorityAlertDismissed = true; panel.hidden = true; });
+    panel.querySelectorAll("[data-alert-detail]").forEach((button) => button.addEventListener("click", () => { panel.hidden = true; priorityAlertDismissed = true; openBookingFromLink(button.dataset.alertDetail); }));
+    panel.querySelectorAll("[data-alert-accept]").forEach((button) => button.addEventListener("click", () => quickBookingAction(button.dataset.alertAccept, "accepted")));
+    panel.querySelectorAll("[data-alert-request]").forEach((button) => button.addEventListener("click", () => { panel.hidden = true; priorityAlertDismissed = true; document.querySelector('[data-admin-nav="requests"]')?.click(); document.querySelector(`[data-request-id="${CSS.escape(button.dataset.alertRequest)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }));
+  }
+  async function quickBookingAction(bookingId, status) {
+    const reason = status === "refused" ? window.prompt("Motif du refus (obligatoire)") : "";
+    if (status === "refused" && (!reason || reason.trim().length < 3)) return message("Saisissez un motif d’au moins trois caractères.", true);
+    if (!window.confirm(status === "accepted" ? "Confirmer l’acceptation et prévenir le client par e-mail ?" : "Confirmer le refus et prévenir le client ?")) return;
+    try { const { data, error } = await client.functions.invoke("admin-update-myovr-booking", { body: { bookingId, status, reason: reason || "" } }); if (error) throw error; message((data.emailSent ? "La demande a été mise à jour et l’e-mail au client a été transmis. " : "La demande a été mise à jour. L’e-mail au client reste à relancer. ") + smsStatusText(data.smsStatus), !data.emailSent); await loadData(); }
+    catch (error) { console.error("[OVR Admin] Quick booking action failed", error); message("La réservation n’a pas pu être mise à jour. Réessayez.", true); }
+  }
 
-  async function openBookingFromLink() {
+  async function openBookingFromLink(bookingIdOverride) {
     const params = new URLSearchParams(location.search);
-    const id = params.get("booking_id");
+    const id = bookingIdOverride || params.get("booking_id");
     if (!id) return;
     let panel = document.getElementById("admin-customer-booking-action");
     if (!panel) {
@@ -123,7 +200,7 @@
         try {
           const { data: result, error: actionError } = await client.functions.invoke("admin-update-myovr-booking", { body: { bookingId: row.id, status, reason } });
           if (actionError) throw actionError;
-          noticeNode.textContent = result.emailSent ? `${row.reservation_number} : ${bookingLabels[result.status]}. E-mail envoyé au client.` : `${row.reservation_number} : statut enregistré. L’e-mail n’a pas été envoyé : ${result.emailError || "relance nécessaire"}`;
+          noticeNode.textContent = result.emailSent ? `${row.reservation_number} : ${bookingLabels[result.status]}. E-mail envoyé au client. ${smsStatusText(result.smsStatus)}` : `${row.reservation_number} : statut enregistré. L’e-mail n’a pas été envoyé : ${result.emailError || "relance nécessaire"}`;
           panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.hidden = true; });
           const retry = panel.querySelector("[data-booking-email-retry]"); retry.hidden = !!result.emailSent; retry.dataset.bookingId = row.id; retry.dataset.outboxId = result.outboxId || "";
           const clean = new URL(location.href); clean.searchParams.delete("booking_action"); clean.searchParams.delete("booking_id"); history.replaceState({}, "", clean);
@@ -150,12 +227,13 @@
 
   async function loadData() {
     const currentAdminId = (await client.auth.getUser()).data.user?.id;
-    const [{ data: businesses, error: businessError }, { data: requests, error: requestError }, { data: roles, error: rolesError }, { data: profiles, error: profilesError }, { data: notifications, error: notificationsError }, quoteResult, tariffVersionResult, tariffItemResult] = await Promise.all([
+    const [{ data: businesses, error: businessError }, { data: requests, error: requestError }, { data: roles, error: rolesError }, { data: profiles, error: profilesError }, { data: notifications, error: notificationsError }, { data: notificationPreferences, error: notificationPreferencesError }, quoteResult, tariffVersionResult, tariffItemResult] = await Promise.all([
       client.from("businesses").select("id,owner_id,name,legal_name,siret,phone,address,status,created_at,owner:profiles!businesses_owner_id_fkey(id,email,first_name,last_name,phone)").order("created_at", { ascending: false }),
       client.from("event_requests").select("id,business_id,request_type,event_name,event_type,event_date,start_time,end_time,venue,participant_count,potential_clients,potential_drivers,additional_info,contact_name,contact_email,contact_phone,status,created_at,service_codes,requested_driver_count,funding_model,funding_config,ride_counts,quote_note,businesses(name),admin_request_notes(note)").order("created_at", { ascending: false }),
       client.from("user_roles").select("user_id,role"),
       client.from("profiles").select("id,email,first_name,last_name,phone,account_status,created_at").order("created_at", { ascending: false }),
       client.from("admin_notifications").select("id,notification_type,account_type,payload,created_at,read_at").order("created_at", { ascending: false }).limit(25),
+      client.from("admin_notification_preferences").select("notification_key,email_enabled,push_enabled").order("notification_key"),
       client.from("professional_quotes").select("id,request_id,business_id,quote_number,quote_kind,status,fixed_ht_cents,variable_ht_cents,company_variable_ht_cents,subtotal_ht_cents,snapshot,created_at").order("created_at", { ascending: false }),
       client.from("ovrclub_tariff_versions").select("id,version_number,effective_from,note,created_at").lte("effective_from", new Date().toISOString().slice(0,10)).order("effective_from", { ascending: false }).limit(20),
       client.from("ovrclub_tariff_items").select("version_id,tariff_key,category,amount_ht_cents,label,min_value,max_value,unit"),
@@ -163,7 +241,8 @@
     const bookingResult = await client.from("customer_bookings").select("id,reservation_number,customer_first_name,customer_last_name,customer_email,customer_phone,origin_label,destination_label,pickup_at,distance_meters,duration_seconds,estimated_price_cents,service_type,vehicle_snapshot,preferred_valet,additional_info,status,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference,created_at").order("created_at", { ascending: false }).limit(500);
     if (bookingResult.error) throw bookingResult.error;
     const bookings = bookingResult.data || [];
-    if (businessError) throw businessError; if (requestError) throw requestError; if (rolesError) throw rolesError; if (profilesError) throw profilesError; if (notificationsError) throw notificationsError;
+    if (businessError) throw businessError; if (requestError) throw requestError; if (rolesError) throw rolesError; if (profilesError) throw profilesError; if (notificationsError) throw notificationsError; if (notificationPreferencesError && !["42P01", "PGRST205"].includes(notificationPreferencesError.code)) throw notificationPreferencesError;
+    activeNotificationPreferences = notificationPreferences || [];
     const quoteRows = quoteResult.error ? [] : (quoteResult.data || []);
     if (quoteResult.error && !["42P01", "PGRST205"].includes(quoteResult.error.code)) throw quoteResult.error;
     const tariffVersions = tariffVersionResult.error ? [] : (tariffVersionResult.data || []);
@@ -209,13 +288,28 @@
       const filterMethod = document.getElementById("admin-booking-method-filter")?.value || "all";
       const matchingBookings = bookings.filter((b) => (filterStatus === "all" || b.status === filterStatus) && (filterPay === "all" || b.payment_status === filterPay) && (filterMethod === "all" || b.payment_method === filterMethod));
       const paymentLabels = { due_on_site: "À régler sur place", paid_card_on_site: "Réglé par carte", paid_cash_on_site: "Réglé en espèces", partially_paid: "Paiement partiel", failed: "Échec", authorized: "Autorisation seule", cancelled: "Annulé", refunded: "Remboursé" };
-      bookingList.innerHTML = matchingBookings.length ? matchingBookings.map((b) => `<tr><td><strong>${txt(b.reservation_number)}</strong><small>${new Date(b.created_at).toLocaleString("fr-FR")}</small></td><td><strong>${txt([b.customer_first_name,b.customer_last_name].filter(Boolean).join(" "))}</strong><small>${txt(b.customer_phone)} · ${txt(b.customer_email)}</small></td><td class="admin-booking-route-cell"><strong>Départ</strong> ${txt(b.origin_label)}<br><strong>Destination</strong> ${txt(b.destination_label)}<small>${new Date(b.pickup_at).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})}</small></td><td>${Math.ceil(Number(b.duration_seconds||0)/60)} min · ${(Number(b.distance_meters||0)/1000).toLocaleString("fr-FR",{maximumFractionDigits:1})} km</td><td>${txt(b.vehicle_snapshot?.make)} ${txt(b.vehicle_snapshot?.model)}<small>${txt(b.vehicle_snapshot?.transmission)}</small></td><td><strong>${money(b.estimated_price_cents)}</strong><small>Reçu ${money(b.amount_paid_cents)} · Solde ${money(Math.max(0,Number(b.estimated_price_cents||0)-Number(b.amount_paid_cents||0)))}</small><span class="status-badge payment-${txt(b.payment_status)}">${txt(paymentLabels[b.payment_status]||b.payment_status||"À régler sur place")}</span><small>${txt(b.payment_method === "card_on_site" ? "Carte sur place" : b.payment_method === "cash_on_site" ? "Espèces sur place" : "Moyen non renseigné")}${b.payment_received_at ? " · " + new Date(b.payment_received_at).toLocaleString("fr-FR") : ""}${b.payment_reference ? " · Réf. " + txt(b.payment_reference) : ""}</small></td><td>${txt(bookingLabels[b.status]||b.status)}</td><td><a class="button button-secondary" href="?booking_id=${encodeURIComponent(b.id)}">Ouvrir</a></td></tr>`).join("") : '<tr><td colspan="8">Aucune réservation correspondant aux filtres.</td></tr>';
+      bookingList.innerHTML = matchingBookings.length ? matchingBookings.map((b) => `<tr><td><strong>${txt(b.reservation_number)}</strong><small>${new Date(b.created_at).toLocaleString("fr-FR")}</small></td><td><strong>${txt([b.customer_first_name,b.customer_last_name].filter(Boolean).join(" "))}</strong><small>${txt(b.customer_phone)} · ${txt(b.customer_email)}</small></td><td class="admin-booking-route-cell"><strong>Départ</strong> ${txt(b.origin_label)}<br><strong>Destination</strong> ${txt(b.destination_label)}<small>${new Date(b.pickup_at).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})}</small></td><td>${Math.ceil(Number(b.duration_seconds||0)/60)} min · ${(Number(b.distance_meters||0)/1000).toLocaleString("fr-FR",{maximumFractionDigits:1})} km</td><td>${txt(b.vehicle_snapshot?.make)} ${txt(b.vehicle_snapshot?.model)}<small>${txt(b.vehicle_snapshot?.transmission)}</small></td><td><strong>${money(b.estimated_price_cents)}</strong><small>Reçu ${money(b.amount_paid_cents)} · Solde ${money(Math.max(0,Number(b.estimated_price_cents||0)-Number(b.amount_paid_cents||0)))}</small><span class="status-badge payment-${txt(b.payment_status)}">${txt(paymentLabels[b.payment_status]||b.payment_status||"À régler sur place")}</span><small>${txt(b.payment_method === "card_on_site" ? "Carte sur place" : b.payment_method === "cash_on_site" ? "Espèces sur place" : "Moyen non renseigné")}${b.payment_received_at ? " · " + new Date(b.payment_received_at).toLocaleString("fr-FR") : ""}${b.payment_reference ? " · Réf. " + txt(b.payment_reference) : ""}</small></td><td>${txt(bookingLabels[b.status]||b.status)}</td><td><div class="admin-row-actions"><button class="button button-secondary" type="button" data-booking-detail="${txt(b.id)}">Détail</button>${["pending_validation","under_review"].includes(b.status) ? `<button class="button button-primary" type="button" data-booking-quick-action="accepted" data-booking-id="${txt(b.id)}">Accepter</button><button class="button button-danger" type="button" data-booking-quick-action="refused" data-booking-id="${txt(b.id)}">Refuser</button>` : ""}</div></td></tr>`).join("") : '<tr><td colspan="8">Aucune réservation correspondant aux filtres.</td></tr>';
+      bookingList.querySelectorAll("[data-booking-detail]").forEach((button) => button.addEventListener("click", () => openBookingFromLink(button.dataset.bookingDetail)));
+      bookingList.querySelectorAll("[data-booking-quick-action]").forEach((button) => button.addEventListener("click", () => quickBookingAction(button.dataset.bookingId, button.dataset.bookingQuickAction)));
     }
     const customerList = document.getElementById("admin-customer-list");
-    if (customerList) customerList.innerHTML = customers.length ? customers.map((customer) => `<tr><td><strong>${txt([customer.first_name, customer.last_name].filter(Boolean).join(" ") || "Particulier")}</strong></td><td><a href="mailto:${txt(customer.email)}">${txt(customer.email)}</a><small>${txt(customer.phone)}</small></td><td>${new Date(customer.created_at).toLocaleDateString("fr-FR")}</td><td><span class="status-badge ${customer.account_status === "suspended" ? "status-suspended" : "status-approved"}">${customer.account_status === "suspended" ? "Suspendu" : "Actif"}</span></td><td><select class="admin-status-select" data-customer-id="${txt(customer.id)}"><option value="active" ${customer.account_status !== "suspended" ? "selected" : ""}>Réactiver</option><option value="suspended" ${customer.account_status === "suspended" ? "selected" : ""}>Suspendre</option></select></td></tr>`).join("") : '<tr><td colspan="5">Aucun compte particulier.</td></tr>';
+    if (customerList) customerList.innerHTML = customers.length ? customers.map((customer) => `<tr><td><strong>${txt([customer.first_name, customer.last_name].filter(Boolean).join(" ") || "Particulier")}</strong></td><td><a href="mailto:${txt(customer.email)}">${txt(customer.email)}</a><small>${txt(customer.phone)}</small></td><td>${new Date(customer.created_at).toLocaleDateString("fr-FR")}</td><td><span class="status-badge ${customer.account_status === "suspended" ? "status-suspended" : "status-approved"}">${customer.account_status === "suspended" ? "Suspendu" : "Actif"}</span></td><td><div class="admin-row-actions"><select class="admin-status-select" data-customer-id="${txt(customer.id)}"><option value="active" ${customer.account_status !== "suspended" ? "selected" : ""}>Réactiver</option><option value="suspended" ${customer.account_status === "suspended" ? "selected" : ""}>Suspendre</option></select><button class="button button-danger" type="button" data-delete-customer="${txt(customer.id)}" data-customer-label="${txt([customer.first_name,customer.last_name].filter(Boolean).join(" ") || customer.email)}">Supprimer le compte</button></div></td></tr>`).join("") : '<tr><td colspan="5">Aucun compte particulier.</td></tr>';
     if (customerList) document.querySelectorAll("[data-customer-id]").forEach((select) => select.addEventListener("change", async (event) => { const { error } = await client.rpc("admin_set_customer_status", { target_user_id: event.currentTarget.dataset.customerId, new_status: event.currentTarget.value }); if (error) { message(error.message, true); return; } message("Statut du compte particulier mis à jour.", false); await loadData(); }));
+    customerList?.querySelectorAll("[data-delete-customer]").forEach((button) => button.addEventListener("click", async () => {
+      const customerId = button.dataset.deleteCustomer; const customerName = button.dataset.customerLabel;
+      const typedConfirmation = window.prompt(`Cette suppression est définitive. Saisissez SUPPRIMER pour effacer le compte myOVR de ${customerName}.`);
+      if (typedConfirmation !== "SUPPRIMER") return;
+      if (!window.confirm("Confirmer la suppression définitive des données personnelles associées ?")) return;
+      button.disabled = true;
+      try { const { data, error } = await client.functions.invoke("admin-delete-myovr-account", { body: { userId: customerId, confirmed: true } }); if (error) throw error; if (!data?.deleted) throw new Error("La suppression n’a pas été confirmée."); message("Le compte myOVR et ses données personnelles supprimables ont été supprimés.", false); await loadData(); }
+      catch (error) { console.error("[OVR Admin] Customer deletion failed", error); message(error.message || "Le compte n’a pas pu être supprimé.", true); button.disabled = false; }
+    }));
     const notificationList = document.getElementById("admin-notification-list");
-    if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => item.notification_type === "customer_booking" ? `<li><strong>Nouvelle réservation · ${txt(item.payload.reservation_number)}</strong><span>${txt(item.payload.origin)} → ${txt(item.payload.destination)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(item.payload.pickup_at ? new Date(item.payload.pickup_at).toLocaleString("fr-FR") : "")}</small><a class="button button-secondary" href="administration.html?booking_id=${encodeURIComponent(item.payload.booking_id || "")}&booking_action=under_review">Ouvrir et traiter</a></li>` : `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
+    if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => item.notification_type === "customer_booking" ? `<li><strong>Nouvelle réservation · ${txt(item.payload.reservation_number)}</strong><span>${txt(item.payload.origin)} → ${txt(item.payload.destination)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(item.payload.pickup_at ? new Date(item.payload.pickup_at).toLocaleString("fr-FR") : "")}</small><button class="button button-secondary" type="button" data-booking-detail="${txt(item.payload.booking_id)}">Ouvrir et traiter</button></li>` : item.notification_type === "professional_service_request" ? `<li><strong>Nouvelle demande de prestation OVR Club · ${txt(item.payload.event_name)}</strong><span>${txt(item.payload.business_name)} · ${txt(item.payload.contact_name)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}</small><button class="button button-secondary" type="button" data-show-requests>Voir les demandes</button></li>` : `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
+    notificationList?.querySelectorAll("[data-booking-detail]").forEach((button) => button.addEventListener("click", () => openBookingFromLink(button.dataset.bookingDetail)));
+    notificationList?.querySelector("[data-show-requests]")?.addEventListener("click", () => document.querySelector('[data-admin-nav="requests"]')?.click());
+    renderNotificationPreferences(activeNotificationPreferences);
+    renderPriorityAlert(bookings, requests);
     const roleList = document.getElementById("admin-role-list");
     if (roleList) roleList.innerHTML = profiles.filter((item) => roleById.has(item.id)).map((item) => { const current = roleById.get(item.id); const name = [item.first_name,item.last_name].filter(Boolean).join(" ") || item.email; return `<tr><td>${txt(name)}</td><td>${txt(item.email)}</td><td>${txt(current)}</td><td><select class="admin-status-select" data-role-user="${txt(item.id)}" ${item.id === currentAdminId ? "disabled" : ""}><option value="customer" ${current === "customer" ? "selected" : ""}>Particulier</option><option value="professional" ${current === "professional" ? "selected" : ""}>Professionnel</option><option value="admin" ${current === "admin" ? "selected" : ""}>Administrateur</option></select></td></tr>`; }).join("");
     if (roleList) document.querySelectorAll("[data-role-user]").forEach((select) => select.addEventListener("change", async (event) => { const { error } = await client.rpc("admin_set_user_role", { target_user_id: event.currentTarget.dataset.roleUser, new_role: event.currentTarget.value }); if (error) { message(error.message, true); return; } message("Rôle du compte mis à jour.", false); await loadData(); }));
@@ -384,9 +478,9 @@
       document.documentElement.dataset.adminIdleBound = "true";
       ["pointerdown", "keydown", "touchstart", "wheel", "scroll"].forEach((eventName) => document.addEventListener(eventName, () => { if (!workspace.hidden) resetAdminIdleTimer(); }, { passive: true }));
     }
-    if (!notificationChannel) notificationChannel = client.channel("ovr-admin-registration-notifications").on("postgres_changes", { event: "INSERT", schema: "public", table: "admin_notifications" }, () => loadData().catch((error) => message(error.message, true))).subscribe();
+    if (!notificationChannel) notificationChannel = client.channel("ovr-admin-registration-notifications").on("postgres_changes", { event: "INSERT", schema: "public", table: "admin_notifications" }, () => { priorityAlertDismissed = false; loadData().catch((error) => message(error.message, true)); }).subscribe();
     if (!document.getElementById("admin-account-stats")) {
-      const overview = document.createElement("section"); overview.className = "portal-card"; overview.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> VUE D’ENSEMBLE</p><h2>Comptes OVR</h2></div><button class="button button-secondary" id="admin-push-optin" type="button">Activer les notifications</button></div><div class="admin-stats-grid" id="admin-account-stats"></div>';
+      const overview = document.createElement("section"); overview.className = "portal-card"; overview.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> VUE D’ENSEMBLE</p><h2>Comptes OVR</h2></div><button class="button button-secondary" id="admin-open-notification-settings" type="button">Gérer les notifications</button></div><div class="admin-stats-grid" id="admin-account-stats"></div>';
       workspace.prepend(overview);
       const customerSection = document.createElement("section"); customerSection.className = "portal-card"; customerSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> ESPACE PERSONNEL</p><h2>Comptes particuliers</h2></div></div><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Nom</th><th>Coordonnées</th><th>Inscription</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="admin-customer-list"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>';
       const customerSearch = document.createElement("input"); customerSearch.id = "admin-customer-search"; customerSearch.type = "search"; customerSearch.placeholder = "Rechercher un nom, e-mail ou téléphone"; customerSearch.setAttribute("aria-label", "Rechercher un compte particulier"); customerSearch.className = "admin-search"; customerSearch.addEventListener("input", () => document.querySelectorAll("#admin-customer-list tr").forEach((row) => { row.hidden = !row.textContent.toLowerCase().includes(customerSearch.value.toLowerCase()); })); customerSection.querySelector(".portal-card-heading").after(customerSearch);
@@ -396,7 +490,7 @@
       const financeSection = document.createElement("section"); financeSection.className = "portal-card"; financeSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> FINANCES MYOVR</p><h2>Encaissements sur place</h2></div></div><p class="portal-copy">Les paiements en ligne restent indisponibles. Une course acceptée n’est pas considérée comme payée.</p><div class="admin-stats-grid" id="admin-financial-stats"><article class="admin-stat">Chargement…</article></div>';
       workspace.append(financeSection);
       ["admin-booking-status-filter", "admin-booking-payment-filter", "admin-booking-method-filter"].forEach((id) => document.getElementById(id).addEventListener("change", () => loadData().catch((error) => message(error.message, true))));
-      const notificationSection = document.createElement("section"); notificationSection.className = "portal-card"; notificationSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> NOTIFICATIONS</p><h2>Nouvelles inscriptions</h2></div></div><ul class="admin-notifications" id="admin-notification-list"><li>Chargement…</li></ul>';
+      const notificationSection = document.createElement("section"); notificationSection.className = "portal-card"; notificationSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> NOTIFICATIONS</p><h2>Préférences et alertes</h2></div></div><div id="admin-notification-preferences"></div><h3>Activité récente</h3><ul class="admin-notifications" id="admin-notification-list"><li>Chargement…</li></ul>';
       workspace.prepend(notificationSection);
       const rolesSection = document.createElement("section"); rolesSection.className = "portal-card"; rolesSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> SÉCURITÉ</p><h2>Rôles administrateur</h2></div></div><p class="portal-copy">La modification est validée côté serveur. Un compte ne peut pas se promouvoir lui-même.</p><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Compte</th><th>E-mail</th><th>Rôle actuel</th><th>Gestion</th></tr></thead><tbody id="admin-role-list"></tbody></table></div>';
       workspace.prepend(rolesSection);
@@ -447,13 +541,8 @@
     input.focus({ preventScroll: true });
   });
   document.getElementById("admin-refresh").addEventListener("click", () => loadData().catch((error) => message(error.message, true)));
-  document.addEventListener("click", async (event) => {
-    if (!event.target.matches("#admin-push-optin")) return;
-    if (!("Notification" in window) || !("serviceWorker" in navigator) || !window.PushManager) return message("Les notifications push ne sont pas prises en charge par ce navigateur.", true);
-    if (!window.OVR_VAPID_PUBLIC_KEY) return message("La clé publique VAPID n’est pas encore définie dans la variable Netlify OVR_VAPID_PUBLIC_KEY.", true);
-    const permission = await Notification.requestPermission(); if (permission !== "granted") return message("Autorisation de notification non accordée.", true);
-    try { const registration = await navigator.serviceWorker.register("/service-worker.js"); const existing = await registration.pushManager.getSubscription(); const encoded = window.OVR_VAPID_PUBLIC_KEY.replace(/-/g,"+").replace(/_/g,"/"); const padded = encoded + "=".repeat((4 - encoded.length % 4) % 4); const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(padded), c => c.charCodeAt(0)) }); const user = (await client.auth.getUser()).data.user; const { error } = await client.from("web_push_subscriptions").upsert({ user_id: user.id, endpoint: subscription.endpoint, subscription: subscription.toJSON(), disabled_at: null }, { onConflict: "endpoint" }); if (error) throw error; message("Notifications push activées sur cet appareil.", false); }
-    catch (error) { message("Activation push impossible : " + error.message, true); }
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("#admin-open-notification-settings")) { document.querySelector('[data-admin-nav="notifications"]')?.click(); document.getElementById("admin-notification-preferences")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
   });
   document.getElementById("admin-sign-out").addEventListener("click", async () => { const { error } = await client.auth.signOut(); if (error) message(error.message, true); });
 })();

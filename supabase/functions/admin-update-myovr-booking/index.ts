@@ -46,5 +46,5 @@ Deno.serve(async (request) => {
     body: JSON.stringify({ bookingId, outboxId: result.outbox_id }), signal: AbortSignal.timeout(20000),
   });
   const emailResult = await dispatch.json().catch(() => ({}));
-  return reply(request, { changed: true, status: result.status, reservationNumber: result.reservation_number, outboxId: result.outbox_id, emailSent: dispatch.ok, emailError: dispatch.ok ? null : emailResult.error || 'Statut enregistré ; envoi e-mail à relancer.' }, dispatch.ok ? 200 : 202);
+  return reply(request, { changed: true, status: result.status, reservationNumber: result.reservation_number, outboxId: result.outbox_id, emailSent: dispatch.ok, emailError: dispatch.ok ? null : emailResult.error || 'Statut enregistré ; envoi e-mail à relancer.', smsStatus: emailResult.smsStatus || 'not_applicable' }, dispatch.ok ? 200 : 202);
 });

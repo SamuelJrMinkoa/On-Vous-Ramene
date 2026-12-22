@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const text = (value: unknown, fallback = 'Non renseigné') => typeof value === 'string' && value.trim() ? value.trim() : fallback;
@@ -33,6 +34,29 @@ Deno.serve(async (request) => {
   const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!resendKey || !from || !supabaseUrl || !serviceRole) return json({ error: 'Service de notification indisponible.' }, 503);
 
+  let emailEnabled = true; let pushEnabled = true;
+  const preferencesResponse = await fetch(`${supabaseUrl}/rest/v1/admin_notification_preferences?notification_key=eq.professional_service_request&select=email_enabled,push_enabled`, { headers: { apikey: serviceRole, Authorization: `Bearer ${serviceRole}` }, signal: AbortSignal.timeout(8000) });
+  if (preferencesResponse.ok) { const preferences = await preferencesResponse.json().catch(() => []); if (preferences[0]) { emailEnabled = preferences[0].email_enabled !== false; pushEnabled = preferences[0].push_enabled !== false; } }
+  const adminClient = createClient(supabaseUrl, serviceRole, { auth: { persistSession: false } });
+  let pushStatus = pushEnabled ? 'not_configured' : 'disabled';
+  const vapidPublic = Deno.env.get('VAPID_PUBLIC_KEY'); const vapidPrivate = Deno.env.get('VAPID_PRIVATE_KEY');
+  if (pushEnabled && vapidPublic && vapidPrivate) {
+    try {
+      webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'mailto:contact@onvousramene.fr', vapidPublic, vapidPrivate);
+      const { data: adminRows, error: adminsError } = await adminClient.from('user_roles').select('user_id').eq('role', 'admin');
+      if (adminsError) throw adminsError;
+      const adminIds = (adminRows || []).map((admin) => admin.user_id).filter(Boolean);
+      const { data: subscriptions, error: subscriptionError } = adminIds.length ? await adminClient.from('web_push_subscriptions').select('subscription').in('user_id', adminIds).is('disabled_at', null) : { data: [], error: null };
+      if (subscriptionError) throw subscriptionError;
+      const results = await Promise.allSettled((subscriptions || []).map((subscriptionRow) => webpush.sendNotification(subscriptionRow.subscription, JSON.stringify({ title: 'Nouvelle demande OVR Club', body: `${text(business.legal_name || business.name)} · ${text(item.event_name, 'Nouvelle prestation')}`, url: '/administration.html', tag: `ovr-club-request-${item.id}` }))));
+      pushStatus = results.length === 0 ? 'no_subscribers' : results.some((result) => result.status === 'fulfilled') ? 'sent' : 'failed';
+    } catch (error) { console.error('OVR Club request push delivery failed', error?.name || 'push_error'); pushStatus = 'failed'; }
+  }
+  if (!emailEnabled) {
+    await adminClient.from('ovrclub_service_request_email_outbox').update({ delivery_status: 'failed', attempt_count: Number(outbox.attempt_count || 0) + 1, last_error: 'Notification e-mail désactivée par l’administrateur' }).eq('id', outbox.id);
+    return json({ sent: false, skipped: true, reason: 'email_disabled', pushStatus });
+  }
+
   const services = (Array.isArray(item.service_codes) ? item.service_codes : []).map((code: string) => labels[code] || code).join(', ') || 'Non renseignées';
   const rows: [string, unknown][] = [
     ['Entreprise', business.legal_name || business.name], ['SIRET', business.siret], ['Contact', item.contact_name], ['E-mail de contact', item.contact_email],
@@ -57,8 +81,8 @@ Deno.serve(async (request) => {
     return json({ error: 'L’envoi de la notification a échoué.' }, 502);
   }
   const result = await response.json().catch(() => ({}));
-  const { error: updateError } = await createClient(supabaseUrl, serviceRole, { auth: { persistSession: false } }).from('ovrclub_service_request_email_outbox')
+  const { error: updateError } = await adminClient.from('ovrclub_service_request_email_outbox')
     .update({ delivery_status: 'sent', resend_email_id: result.id || null, attempt_count: Number(outbox.attempt_count || 0) + 1, last_error: '', sent_at: new Date().toISOString() }).eq('id', outbox.id);
   if (updateError) console.error('OVR Club notification status update failed', updateError.code || 'database');
-  return json({ sent: true });
+  return json({ sent: true, pushStatus });
 });
