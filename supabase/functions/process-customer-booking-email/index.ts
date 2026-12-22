@@ -81,7 +81,17 @@ Deno.serve(async (request) => {
     role = roleData;
   }
   const bookingQuery = systemWebhook ? adminClient : userClient!;
-  const { data: booking, error: bookingError } = await bookingQuery.from('customer_bookings').select('*').eq('id', bookingId).maybeSingle();
+  // The pg_net dispatcher may begin while the transaction that inserted the
+  // booking/outbox is still committing. Retry briefly before returning 404.
+  let booking: Record<string, any> | null = null;
+  let bookingError: unknown = null;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const result = await bookingQuery.from('customer_bookings').select('*').eq('id', bookingId).maybeSingle();
+    booking = result.data;
+    bookingError = result.error;
+    if (booking || bookingError) break;
+    if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   if (bookingError || !booking) return json(request, { error: '\u0052\u00e9servation introuvable ou acc\u00e8s refus\u00e9.' }, 404);
   const { data: outboxRows, error: outboxError } = await adminClient.from('customer_booking_email_outbox').select('*').eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(10);
   if (outboxError) return json(request, { error: 'La notification n\u2019a pas pu \u00eatre pr\u00e9par\u00e9e.' }, 500);
