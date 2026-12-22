@@ -25,7 +25,9 @@ Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
 
-  const expectedSecret = Deno.env.get("OVR_REGISTRATION_WEBHOOK_SECRET") || Deno.env.get("OVR_BOOKING_WEBHOOK_SECRET") || "";
+  // The SQL dispatcher signs with the existing Vault booking secret. Prefer
+  // that same value so legacy function secrets cannot shadow the dispatcher.
+  const expectedSecret = Deno.env.get("OVR_BOOKING_WEBHOOK_SECRET") || "";
   const suppliedSecret = request.headers.get("x-ovr-webhook-secret") || "";
   if (!expectedSecret || !constantTimeEqual(suppliedSecret, expectedSecret)) {
     return jsonResponse({ error: "Unauthorized" }, 401);

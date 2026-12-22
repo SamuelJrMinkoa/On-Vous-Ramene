@@ -17,6 +17,7 @@
   let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null, routeCarMarker = null, routeCarFrame = 0;
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
   let currentBooking = null, isSubmitting = false, confirmedQuoteCents = null;
+  let bookingStep = 1;
 
   const note = (text, error = false) => {
     const node = document.getElementById('myovr-booking-notice');
@@ -95,7 +96,7 @@
     updateBookingRecap();
     form.querySelector('[data-booking-submit]').disabled = isSubmitting || Boolean(bookingIssue());
   }
-  function bookingIssue() {
+  function bookingIssue(includePayment = true) {
     const items = [
       [!chosen.origin, inputs.origin, 'Choisissez une adresse de départ dans les suggestions.'],
       [!chosen.destination, inputs.destination, 'Choisissez une adresse d’arrivée dans les suggestions.'],
@@ -106,8 +107,8 @@
       [!form.elements.pickup_time.value, form.elements.pickup_time, 'Choisissez une heure de récupération.'],
       [!form.elements.terms_accepted.checked, form.elements.terms_accepted, 'Acceptez les Conditions générales de vente pour continuer.'],
       [!form.elements.privacy_accepted.checked, form.elements.privacy_accepted, 'Acceptez la Politique de confidentialité pour continuer.'],
-      [!form.querySelector('[name="payment_method"]:checked'), form.querySelector('.myovr-payment-options'), 'Choisissez un moyen de paiement sur place.'],
     ];
+    if (includePayment) items.push([!form.querySelector('[name="payment_method"]:checked'), form.querySelector('.myovr-payment-options'), 'Choisissez un moyen de paiement sur place.']);
     const missing = items.find(([condition]) => condition);
     if (missing) return { field: missing[1], message: missing[2] };
     const pickup = selectedPickupInstant();
@@ -120,6 +121,73 @@
     field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     if (field && typeof field.focus === 'function') field.focus({ preventScroll: true });
     if (field?.type === 'checkbox') message(issue.message);
+  }
+  function setupBookingSteps() {
+    const details = form.querySelector('.myovr-booking-details');
+    const payment = details?.querySelector('.myovr-payment-options');
+    const recap = details?.querySelector('.myovr-booking-recap');
+    const actions = details?.querySelector('.myovr-booking-actions');
+    if (!details || !payment || !recap || !actions || details.querySelector('[data-booking-step]')) return;
+    const original = [...details.children];
+    const sharedNotice = document.getElementById('myovr-booking-notice');
+    const paymentIndex = original.indexOf(payment);
+    const recapIndex = original.indexOf(recap);
+    const stepOne = document.createElement('section'); stepOne.className = 'myovr-booking-step'; stepOne.dataset.bookingStep = '1';
+    const stepTwo = document.createElement('section'); stepTwo.className = 'myovr-booking-step'; stepTwo.dataset.bookingStep = '2';
+    const stepThree = document.createElement('section'); stepThree.className = 'myovr-booking-step'; stepThree.dataset.bookingStep = '3';
+    const headings = [
+      ['Étape 1 sur 3', 'Préparez votre course'],
+      ['Étape 2 sur 3', 'Choisissez votre moyen de paiement'],
+      ['Étape 3 sur 3', 'Vérifiez votre réservation'],
+    ];
+    [stepOne, stepTwo, stepThree].forEach((section, index) => {
+      const heading = document.createElement('div'); heading.className = 'myovr-booking-step-heading';
+      const eyebrow = document.createElement('p'); eyebrow.className = 'myovr-eyebrow'; eyebrow.textContent = headings[index][0];
+      const title = document.createElement('h2'); title.textContent = headings[index][1];
+      const progress = document.createElement('div'); progress.className = 'myovr-booking-progress'; progress.setAttribute('role', 'progressbar'); progress.setAttribute('aria-valuemin', '1'); progress.setAttribute('aria-valuemax', '3'); progress.setAttribute('aria-valuenow', String(index + 1));
+      const fill = document.createElement('span'); fill.style.width = `${((index + 1) / 3) * 100}%`; progress.append(fill);
+      heading.append(eyebrow, title, progress); section.append(heading);
+    });
+    original.forEach((node, index) => {
+      if (index < paymentIndex) stepOne.append(node);
+      else if (index < recapIndex) stepTwo.append(node);
+      else stepThree.append(node);
+    });
+    const makeNavigation = (backLabel, nextLabel, target) => {
+      const nav = document.createElement('div'); nav.className = 'myovr-booking-step-actions';
+      if (backLabel) { const back = document.createElement('button'); back.type = 'button'; back.className = 'myovr-button myovr-button-secondary'; back.textContent = backLabel; back.dataset.bookingBack = 'true'; nav.append(back); }
+      const next = document.createElement('button'); next.type = 'button'; next.className = 'myovr-button myovr-button-bright'; next.textContent = nextLabel; next.dataset.bookingNext = String(target); nav.append(next);
+      return nav;
+    };
+    stepOne.append(makeNavigation('', 'Continuer la réservation →', 2));
+    stepTwo.append(makeNavigation('← Retour', 'Finaliser ma commande →', 3));
+    const finalBack = document.createElement('button'); finalBack.type = 'button'; finalBack.className = 'myovr-button myovr-button-secondary'; finalBack.textContent = '← Modifier le paiement'; finalBack.dataset.bookingBack = 'true'; stepThree.prepend(finalBack);
+    const submit = stepThree.querySelector('[data-booking-submit]');
+    if (submit) { submit.querySelector('span:first-child').textContent = 'Commander mon chauffeur'; submit.querySelector('span:last-child').textContent = '→'; }
+    if (sharedNotice) details.append(sharedNotice);
+    details.append(stepOne, stepTwo, stepThree);
+    function showStep(step) {
+      bookingStep = Math.max(1, Math.min(3, step));
+      details.querySelectorAll('[data-booking-step]').forEach((section) => { section.hidden = Number(section.dataset.bookingStep) !== bookingStep; });
+      updateBookingRecap(); updateSubmitPrice();
+      details.querySelector(`[data-booking-step="${bookingStep}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    details.addEventListener('click', (event) => {
+      const back = event.target.closest('[data-booking-back]');
+      const next = event.target.closest('[data-booking-next]');
+      if (back) { showStep(bookingStep - 1); return; }
+      if (!next) return;
+      const target = Number(next.dataset.bookingNext);
+      if (bookingStep === 1) {
+        const issue = bookingIssue(false);
+        if (issue) { reportBookingIssue(issue); return; }
+      }
+      if (bookingStep === 2 && !form.querySelector('[name="payment_method"]:checked')) {
+        const issue = { field: payment, message: 'Choisissez un moyen de paiement sur place.' }; reportBookingIssue(issue); return;
+      }
+      showStep(target);
+    });
+    showStep(1);
   }
   function marker(coordinates, title, kind = 'favorite') {
     if (!map || !maplibre) return null;
@@ -469,6 +537,7 @@
   function restoreForm() { currentBooking = null; document.getElementById('myovr-booking-pending').hidden = true; form.hidden = false; updateSubmitState(); }
 
   for (const name of Object.keys(inputs)) bindAutocomplete(name);
+  setupBookingSteps();
   form.querySelector('[data-myovr-geolocate]')?.addEventListener('click', useCurrentLocation);
   form.querySelectorAll('[name="service_type"]').forEach((input) => input.addEventListener('change', () => { confirmedQuoteCents = null; setServiceSelection(); if (points) { points.quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(points.duration) : null; document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif à confirmer'; } updateSubmitState(); }));
   const pickupDateInput = form.elements.pickup_date;
@@ -524,7 +593,7 @@
         };
         document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif \u00e0 confirmer';
         updateSubmitPrice();
-        note('Le tarif affich\u00e9 a \u00e9t\u00e9 actualis\u00e9 par OVR. V\u00e9rifiez-le puis cliquez de nouveau sur \u00ab R\u00e9server ma course \u00bb.', true);
+        note('Le tarif affich\u00e9 a \u00e9t\u00e9 actualis\u00e9 par OVR. V\u00e9rifiez-le puis cliquez de nouveau sur \u00ab Commander mon chauffeur \u00bb.', true);
         return;
       }
       if (selectedService === 'personal_return') points.quote = serverPriceCents === null ? null : { amountCents: serverPriceCents, label: (serverPriceCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac' };
