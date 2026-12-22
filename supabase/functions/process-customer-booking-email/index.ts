@@ -80,23 +80,27 @@ Deno.serve(async (request) => {
     const { data: roleData } = await userClient.from('user_roles').select('role').eq('user_id', authUserId).maybeSingle();
     role = roleData;
   }
-  const bookingQuery = systemWebhook ? adminClient : userClient!;
-  // The pg_net dispatcher may begin while the transaction that inserted the
-  // booking/outbox is still committing. Retry briefly before returning 404.
-  let booking: Record<string, any> | null = null;
-  let bookingError: unknown = null;
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const result = await bookingQuery.from('customer_bookings').select('*').eq('id', bookingId).maybeSingle();
-    booking = result.data;
-    bookingError = result.error;
-    if (booking || bookingError) break;
-    if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 250));
+  // Signed database webhooks carry their immutable row snapshots. This avoids
+  // querying the booking before its inserting transaction becomes visible.
+  let booking: Record<string, any> | null = systemWebhook && body.booking && typeof body.booking === 'object'
+    ? body.booking as Record<string, any>
+    : null;
+  let outbox: Record<string, any> | null = systemWebhook && body.outbox && typeof body.outbox === 'object'
+    ? body.outbox as Record<string, any>
+    : null;
+  if (systemWebhook && (!booking || String(booking.id) !== bookingId || !outbox || String(outbox.id) !== requestedOutboxId || String(outbox.booking_id) !== bookingId)) {
+    return json(request, { error: 'Données de notification invalides.' }, 400);
   }
-  if (bookingError || !booking) return json(request, { error: '\u0052\u00e9servation introuvable ou acc\u00e8s refus\u00e9.' }, 404);
-  const { data: outboxRows, error: outboxError } = await adminClient.from('customer_booking_email_outbox').select('*').eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(10);
-  if (outboxError) return json(request, { error: 'La notification n\u2019a pas pu \u00eatre pr\u00e9par\u00e9e.' }, 500);
-  const outbox = requestedOutboxId ? outboxRows.find((row) => row.id === requestedOutboxId) : outboxRows.find((row) => row.event_type === 'booking_created');
+  if (!systemWebhook) {
+    const { data: userBooking, error: bookingError } = await userClient!.from('customer_bookings').select('*').eq('id', bookingId).maybeSingle();
+    if (bookingError || !userBooking) return json(request, { error: 'Réservation introuvable ou accès refusé.' }, 404);
+    booking = userBooking;
+    const { data: outboxRows, error: outboxError } = await adminClient.from('customer_booking_email_outbox').select('*').eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(10);
+    if (outboxError) return json(request, { error: 'La notification n’a pas pu être préparée.' }, 500);
+    outbox = requestedOutboxId ? outboxRows.find((row) => row.id === requestedOutboxId) || null : outboxRows.find((row) => row.event_type === 'booking_created') || null;
+  }
   if (!outbox) return json(request, { error: 'Notification introuvable.' }, 404);
+  if (!booking) return json(request, { error: 'Réservation introuvable.' }, 404);
   const isOwner = Boolean(authUserId && booking.user_id === authUserId);
   const isAdmin = role?.role === 'admin';
   if (systemWebhook && !['booking_created', 'status_changed'].includes(outbox.event_type)) return json(request, { error: 'System action not allowed.' }, 403);
