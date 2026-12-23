@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mon espace chauffeur | OVR</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/my-ovr-dashboard.css?v=20261223-booking-action-buttons">
-<style>#driver-login[hidden],#driver-signout[hidden],#driver-replace-photo[hidden]{display:none!important}.driver-login-layout .account-brand img{width:128px;height:auto}.driver-login-layout .myovr-login-visual img{object-position:center 35%}.driver-login-layout #driver-status:empty{display:none}.driver-login-layout .driver-back{display:inline-block;margin-top:1.2rem}</style>
+<style>#driver-login[hidden],#driver-signout[hidden],#driver-replace-photo[hidden]{display:none!important}.driver-login-layout .account-brand img{width:128px;height:auto}.driver-login-layout .myovr-login-visual img{object-position:center 35%}.driver-login-layout #driver-status:empty{display:none}.driver-login-layout .driver-back{display:inline-block;margin-top:1.2rem}.driver-new-cta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:clamp(16px,3vw,24px);margin-top:12px;border:2px solid #aa8af4;border-radius:20px;background:#f2ecff;color:#24104d;text-decoration:none;box-shadow:0 6px 18px #24104d1a;transition:border-color .15s,background .15s}.driver-new-cta:hover{background:#e8ddff;border-color:#6031bc;color:#24104d}.driver-new-cta:focus-visible{outline:3px solid #6031bc;outline-offset:3px}.driver-new-cta>span:first-child{display:grid;gap:4px}.driver-new-cta strong{font-family:Manrope,system-ui,sans-serif;font-size:clamp(20px,4vw,25px);font-weight:800;line-height:1.16;letter-spacing:-.04em}.driver-new-cta small{font-size:.87rem;font-weight:600;color:#4f3678}.driver-new-cta .driver-new-arrow{font-size:1.3rem;font-weight:800;color:#6031bc}</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-portal.js?v=20261223-photo" defer></script></head>
 <body><main class="account-page portal-account-page">
 <div class="myovr-login-layout driver-login-layout">
@@ -20,7 +20,7 @@
 <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
 <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
 <button class="button button-primary" type="submit">Se connecter</button>
-<p class="account-switch"><a class="button button-secondary" href="/nouveau-chauffeur">Nouveau chauffeur</a></p>
+<a class="driver-new-cta" href="/nouveau-chauffeur"><span><strong>Nouveau chauffeur</strong><small>Créez votre profil avec le code remis par OVR.</small></span><span class="driver-new-arrow" aria-hidden="true">→</span></a>
 </form>
 <button class="button button-secondary" id="driver-signout" type="button" hidden>Se déconnecter</button>
 <a class="button button-primary" id="driver-replace-photo" href="/nouveau-chauffeur?photo=remplacer" hidden>Remplacer ma photo</a>
