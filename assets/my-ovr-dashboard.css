@@ -228,3 +228,5 @@
 .myovr-booking-trip-addresses button{justify-self:start;max-width:100%;white-space:normal;min-height:44px}
 .myovr-booking-trip-addresses [hidden],.myovr-keys-address[hidden]{display:none!important}
 @media(max-width:540px){.myovr-booking-trip-addresses dl{grid-template-columns:1fr}}
+
+.myovr-keys-address:not([hidden]){display:grid;gap:12px}
