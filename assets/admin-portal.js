@@ -25,12 +25,23 @@
       message("Votre session administrateur a expiré après dix minutes d’inactivité. Reconnectez-vous.", true);
     }, 10 * 60 * 1000);
   }
+  document.getElementById("ovr-driver-invite-admin")?.addEventListener("submit",async (event) => {
+    event.preventDefault();
+    const form=event.currentTarget, button=form.querySelector("button"), output=document.getElementById("ovr-driver-invite-result");
+    button.disabled=true; output.textContent="Création du code…";
+    try {
+      const {data,error}=await client.rpc("ovr_driver_invite",{p_email:form.elements.email.value.trim()});
+      output.textContent=error || !data ? (error?.code === "42501" ? "Reconnectez-vous à OVR Admin." : "Code non créé. Vérifiez l’adresse ou si un profil existe déjà.") : "Code à remettre au chauffeur : " + data;
+    } catch { output.textContent="Impossible de générer le code. Réessayez."; }
+    finally {button.disabled=false;}
+  });
   function setupAdminNavigation() {
     if (workspace.dataset.navigationReady) return;
     workspace.dataset.navigationReady = "true";
     const categories = [
       ["overview", "Tableau de bord", ["#admin-account-stats"]],
       ["customers", "Comptes myOVR", ["#admin-customer-list"]],
+      ["drivers", "Chauffeurs", ["#ovr-driver-invite-admin"]],
       ["bookings", "Réservations myOVR", ["#admin-booking-list"]],
       ["finances", "Finances myOVR", ["#admin-financial-stats"]],
       ["club", "OVR Club", ["#business-list", "#admin-professional-onboarding-list"]],

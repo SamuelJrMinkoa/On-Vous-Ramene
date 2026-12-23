@@ -1,0 +1,26 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=1" defer></script></head><body><main class="account-page" id="driver-invite-flow">
+<a class="portal-text-button" href="/espace-chauffeur">Retour à mon espace chauffeur</a>
+<p class="eyebrow">NOUVEAU CHAUFFEUR</p><h1>Bienvenue chez On Vous Ramène</h1>
+<p class="account-intro">OVR vous a remis un code après vos tests ? Utilisez-le pour créer votre profil chauffeur.</p>
+<p id="driver-invite-status" role="status" aria-live="polite"></p>
+<section class="account-panel">
+<form id="driver-invite-code" class="portal-form account-form">
+<h2>1. Quel est votre code de validation OVR ?</h2>
+<label>Code remis par OVR<input name="code" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="48" required></label>
+<label>Adresse e-mail communiquée à OVR<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+<button class="button button-primary">Vérifier mon code</button></form>
+<form id="driver-invite-profile" class="portal-form account-form" hidden>
+<h2>2. Qui êtes-vous ?</h2>
+<label>Prénom<input name="firstName" required autocomplete="given-name" maxlength="80"></label>
+<label>Nom<input name="lastName" required autocomplete="family-name" maxlength="80"></label>
+<button class="button button-primary">Continuer</button></form>
+<form id="driver-invite-auth" class="portal-form account-form" hidden>
+<h2>3. Créez ou activez votre accès</h2>
+<label>Mot de passe<input name="password" type="password" required autocomplete="new-password"></label>
+<button class="button button-primary" type="submit" value="new">Créer mon accès chauffeur</button>
+<button class="button button-secondary" type="submit" value="existing">J’ai déjà un compte OVR</button>
+<p class="driver-step-note">Après avoir confirmé votre e-mail, revenez sur cette page, renseignez de nouveau votre code et choisissez « J’ai déjà un compte OVR » pour activer votre profil.</p>
+</form>
+<p id="driver-invite-done" hidden><a class="button button-primary" href="/espace-chauffeur">Accéder à mon espace chauffeur</a></p>
+</section>
+</main></body></html>
