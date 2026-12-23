@@ -29,14 +29,12 @@
  const getChoices=(form,name)=>Array.from(form.querySelectorAll('input[name="'+name+'"]:checked'),el=>el.value);
  for(const [form,name,next,message] of [
    [missionForm,"mission","days","Choisissez au moins un type de mission."],
-   [dayForm,"day","periods","Choisissez au moins un jour."],
    [periodForm,"period","oncall","Choisissez au moins un moment de la journée."]
  ])form.addEventListener("submit",event=>{event.preventDefault();if(!getChoices(form,name).length){report(message);return;}showStep(next);});
- document.querySelectorAll("[data-driver-days]").forEach(button=>button.addEventListener("click",()=>{
-   const ids=button.dataset.driverDays==="week"?["mon","tue","wed","thu","fri"]:["sat","sun"];
-   const boxes=Array.from(dayForm.querySelectorAll('input[name="day"]')).filter(input=>ids.includes(input.value));
-   const checked=!boxes.every(input=>input.checked); boxes.forEach(input=>{input.checked=checked;});report("");
- }));
+ const customDays=byId("driver-custom-days");
+ const getDriverDays=()=>({week:["mon","tue","wed","thu","fri"],weekend:["sat","sun"]})[dayForm.elements.dayMode.value] || getChoices(dayForm,"day");
+ dayForm.addEventListener("change",()=>{customDays.hidden=dayForm.elements.dayMode.value!=="custom";report("");});
+ dayForm.addEventListener("submit",event=>{event.preventDefault();if(!dayForm.reportValidity())return;if(!getDriverDays().length){report("Choisissez au moins un jour.");return;}showStep("periods");});
  function showStep(key) {
    for(const [name,step] of Object.entries(steps))step.hidden=name!==key;
    if(key!=="auth")setPasswordShown(false);
@@ -149,7 +147,7 @@
      if(userError || !userData?.user) {report("Votre session a expiré. Reconnectez-vous avant d’envoyer la photo.");return;}
      const upload=await client.storage.from("ovr-driver-portraits").upload(userData.user.id+"/portrait.jpg",photo,{upsert:true,contentType:"image/jpeg",cacheControl:"60"});
      if(upload.error) {report("La photo n’a pas été envoyée. Vérifiez votre accès et réessayez.");return;}
-     const payload=retake ? {} : {p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:{missions:getChoices(missionForm,"mission"),days:getChoices(dayForm,"day"),periods:getChoices(periodForm,"period"),on_call:onCallForm.elements.onCall.value==="yes",area:areaForm.elements.area.value.trim(),mobility_interest:mobilityForm.elements.mobility.value==="yes"}};
+     const payload=retake ? {} : {p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:{missions:getChoices(missionForm,"mission"),days:getDriverDays(),periods:getChoices(periodForm,"period"),on_call:onCallForm.elements.onCall.value==="yes",area:areaForm.elements.area.value.trim(),mobility_interest:mobilityForm.elements.mobility.value==="yes"}};
      const result=await client.rpc("ovr_driver_submit_onboarding",payload);
      if(result.error || result.data!==true) {report("Le profil n’a pas été transmis. Vérifiez votre invitation ou contactez OVR.");return;}
      photo=null;code=null;showPreview(null);photoForm.reset();photoForm.hidden=true;byId("driver-invite-done").hidden=false;
