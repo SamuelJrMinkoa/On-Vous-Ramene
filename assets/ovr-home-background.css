@@ -1,0 +1,18 @@
+/* Homepage only: retain the existing photograph and navigation colors. */
+body.ovr-home-fade{
+  background-color:#1a2550;
+  background-image:
+    radial-gradient(ellipse at 89% 18%,rgba(201,228,255,.58) 0%,rgba(139,189,242,.27) 29%,rgba(139,189,242,0) 60%),
+    linear-gradient(110deg,rgba(24,19,61,.94) 8%,rgba(30,39,79,.87) 38%,rgba(36,62,108,.70) 76%,rgba(26,36,76,.78)),
+    url('/assets/fond-ovr-sans-texte.png');
+  background-position:center,center,center 36%;
+  background-size:cover;
+}
+@media(max-width:760px){
+  body.ovr-home-fade{
+    background-image:
+      radial-gradient(ellipse at 95% 34%,rgba(201,228,255,.28),rgba(139,189,242,.14) 38%,rgba(139,189,242,0) 66%),
+      linear-gradient(126deg,rgba(24,19,61,.94),rgba(30,44,86,.84) 58%,rgba(30,49,91,.78)),
+      url('/assets/fond-ovr-sans-texte.png');
+  }
+}
