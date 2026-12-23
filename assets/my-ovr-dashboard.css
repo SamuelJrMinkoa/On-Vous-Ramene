@@ -219,8 +219,12 @@
 
 .myovr-booking-details>.myovr-booking-notice{position:static;inset:auto;min-height:0;margin:0;padding:0;color:var(--accent-strong);font-size:13px}.myovr-booking-details>.myovr-booking-notice.is-error{color:#b33d55}
 
-/* In the booking form, show the same address controls before service selection. */
-.myovr-booking-trip-addresses .myovr-map-addresses{position:static;inset:auto;display:grid;grid-template-columns:1fr;gap:8px;width:100%;padding:0;box-sizing:border-box;border:0;border-radius:0;background:transparent!important;box-shadow:none;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.myovr-booking-trip-addresses .myovr-map-addresses label{min-width:0;color:var(--text);font-size:14px}
-.myovr-booking-trip-addresses .myovr-map-addresses input{font-size:16px;min-height:44px}
-.myovr-keys-address[hidden]{display:none!important}
+/* Read-only trip summary at the beginning of the booking form. */
+.myovr-booking-trip-addresses{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-soft)}
+.myovr-booking-trip-addresses p{margin:0;color:var(--text);line-height:1.5}
+.myovr-booking-trip-addresses dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.myovr-booking-trip-addresses dt{color:var(--muted);font-weight:750}
+.myovr-booking-trip-addresses dd{margin:.25rem 0 0;color:var(--text);overflow-wrap:anywhere}
+.myovr-booking-trip-addresses button{justify-self:start;max-width:100%;white-space:normal;min-height:44px}
+.myovr-booking-trip-addresses [hidden],.myovr-keys-address[hidden]{display:none!important}
+@media(max-width:540px){.myovr-booking-trip-addresses dl{grid-template-columns:1fr}}

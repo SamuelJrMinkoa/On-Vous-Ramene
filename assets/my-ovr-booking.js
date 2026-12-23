@@ -8,12 +8,13 @@
   const mapStyle = 'osm-carto'; // Keep the map clear and readable in all My OVR themes.
   const inputs = { origin: form.elements.origin, destination: form.elements.destination };
   const chosen = {};
-  const addressFields = form.querySelector('.myovr-map-addresses');
-  const addressHome = addressFields?.parentElement;
-  const addressAnchor = addressFields?.nextElementSibling;
+  const tripSummary = form.querySelector('#myovr-trip-selected-addresses');
+  const tripPrompt = form.querySelector('#myovr-trip-simulation-note');
+  const tripLink = form.querySelector('#myovr-trip-open-simulation');
+  const tripOrigin = form.querySelector('#myovr-trip-summary-origin');
+  const tripDestination = form.querySelector('#myovr-trip-summary-destination');
   const keysSection = form.querySelector('#myovr-keys-address-section');
   const keysAddress = form.elements.key_pickup_address;
-  let addressStepSlot;
   // These values are enforced by the already deployed consent RPC.
   const TERMS_VERSION = 'cgv-ovr-experimentation-2026-11-v1';
   const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
@@ -98,16 +99,25 @@
     amount.textContent = source?.textContent?.trim() || 'Estimation';
     amount.classList.toggle('is-estimated', Boolean(points?.quote?.label));
   }
+  function syncTripSummary() {
+    const hasAddresses = Boolean(chosen.origin && chosen.destination);
+    if (!tripSummary || !tripPrompt || !tripLink || !tripOrigin || !tripDestination) return;
+    tripSummary.hidden = !hasAddresses;
+    tripPrompt.hidden = hasAddresses;
+    tripOrigin.textContent = hasAddresses ? chosen.origin.label : '';
+    tripDestination.textContent = hasAddresses ? chosen.destination.label : '';
+    tripLink.textContent = hasAddresses ? 'Modifier le trajet dans l’accueil' : 'Faire la simulation dans l’accueil';
+  }
   function updateSubmitState() {
+    syncTripSummary();
     updateSubmitPrice();
     updateBookingRecap();
     form.querySelector('[data-booking-submit]').disabled = isSubmitting || Boolean(bookingIssue());
   }
   function bookingIssue(includePayment = true) {
     const items = [
-      [!chosen.origin, inputs.origin, 'Choisissez une adresse de départ dans les suggestions.'],
-      [!chosen.destination, inputs.destination, 'Choisissez une adresse d’arrivée dans les suggestions.'],
-      [!points, inputs.origin, 'L’itinéraire est en cours de calcul ou indisponible. Vérifiez les adresses.'],
+      [!chosen.origin || !chosen.destination, tripLink, 'Faites la simulation dans l’accueil myOVR avant de continuer.'],
+      [!points, tripLink, 'L’itinéraire est en cours de calcul ou indisponible. Vérifiez le trajet dans l’accueil.'],
       [serviceType() === 'vehicle_only' && !keysAddress?.value.trim(), keysAddress, 'Indiquez à quelle adresse récupérer les clés de la voiture.'],
       [!vehicles.length, form.querySelector('[data-myovr-view="vehicles"]'), 'Ajoutez d’abord un véhicule dans « Mes véhicules ».'],
       [!form.elements.vehicle_id.value, form.elements.vehicle_id, 'Sélectionnez le véhicule qui sera pris en charge.'],
@@ -156,10 +166,6 @@
       const fill = document.createElement('span'); fill.style.width = `${((index + 1) / 3) * 100}%`; progress.append(fill);
       heading.append(eyebrow, title, progress); section.append(heading);
     });
-    addressStepSlot = document.createElement('section');
-    addressStepSlot.className = 'myovr-booking-trip-addresses';
-    addressStepSlot.setAttribute('aria-label', 'Adresses du trajet');
-    stepOne.append(addressStepSlot);
     original.forEach((node, index) => {
       if (index < paymentIndex) stepOne.append(node);
       else if (index < recapIndex) stepTwo.append(node);
@@ -690,10 +696,7 @@
     const isBookingView = event.detail?.view === 'booking';
     const destination = document.getElementById(isBookingView ? 'myovr-booking-panel-mount' : 'myovr-booking-mount');
     if (destination && layout.parentElement !== destination) destination.append(layout);
-    if (addressFields && addressStepSlot && addressHome) {
-      if (isBookingView && addressFields.parentElement !== addressStepSlot) addressStepSlot.append(addressFields);
-      else if (!isBookingView && addressFields.parentElement !== addressHome) addressHome.insertBefore(addressFields, addressAnchor);
-    }
+    syncTripSummary();
     if (map) requestAnimationFrame(() => map.resize());
   });
   window.addEventListener('myovr:ready', async (event) => { try { user = event.detail.user; profile = event.detail.profile; await loadOwned(); } catch (error) { note(error.message || 'Le parcours de réservation est indisponible.', true); } });
