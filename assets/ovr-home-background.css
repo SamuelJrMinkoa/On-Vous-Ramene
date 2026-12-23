@@ -25,3 +25,10 @@ body.ovr-home-fade .home-mascot{padding-top:106px}
 .ovr-home-price-value>span{font-size:clamp(14px,1.55vw,18px);font-weight:650}
 .ovr-home-price-value strong{color:#fff;font-size:clamp(44px,5vw,64px);font-weight:850;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
 @media(max-width:760px){body.ovr-home-fade .home-mascot{padding-top:93px}.ovr-home-price{top:4px}}
+
+.ovr-home-myovr{position:relative;z-index:6;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.3rem .56rem;max-width:100%;min-height:44px;margin:2px 0 0;padding:4px 0;color:#fff;background:none;border:0;text-align:center;text-decoration:none;font-family:Manrope,var(--font-display),sans-serif;font-weight:750;font-size:clamp(14px,1.35vw,17px);line-height:1.25;text-shadow:0 2px 6px rgba(14,29,66,.8)}
+.ovr-home-myovr img{display:block;width:clamp(82px,8.6vw,114px);height:auto}
+.ovr-home-myovr:hover span,.ovr-home-myovr:focus-visible span{text-decoration:underline;text-underline-offset:.22em}
+.ovr-home-myovr:focus-visible{outline:2px solid #b9e4ff;outline-offset:5px}
+body.ovr-home-fade .home-social-links{bottom:82px}
+@media(max-width:700px){body.ovr-home-fade .home-social-links{bottom:92px}}
