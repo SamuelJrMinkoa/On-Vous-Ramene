@@ -1,7 +1,7 @@
 (function () {
   const copy = {
     admin: { name: "OVR Admin", logo: "assets/logo-ovr-transparent.png", note: "Nous envoyons un code de sécurité à l’adresse e-mail de votre compte administrateur." },
-    professional: { name: "OVR Club", logo: "assets/ovrclub_logo_entreprise-dark.png", note: "Nous envoyons un code de sécurité à l’adresse e-mail de votre compte professionnel." },
+    professional: { name: "OVR Club", logo: "assets/ovrclub_logo_entreprise-dark.png", note: "Cette vérification ajoute une sécurité supplémentaire à votre connexion OVR Club. Un code temporaire est envoyé à l’adresse e-mail de votre compte professionnel." },
   };
   async function invoke(client, action, code) {
     const { data, error } = await client.functions.invoke("email-second-factor", { body: { action, ...(code ? { code } : {}) } });
