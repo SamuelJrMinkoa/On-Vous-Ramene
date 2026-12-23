@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/driver-onboarding.css?v=2"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=3" defer></script></head><body class="driver-onboarding-page"><main class="account-page driver-onboarding" id="driver-invite-flow">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/driver-onboarding.css?v=3"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=3" defer></script></head><body class="driver-onboarding-page"><main class="account-page driver-onboarding" id="driver-invite-flow">
 <a class="portal-text-button driver-onboarding-back" href="/espace-chauffeur">Retour à mon espace chauffeur</a>
 <div class="driver-onboarding-grid">
 <aside class="driver-onboarding-guide" aria-hidden="true">
@@ -10,7 +10,7 @@
 <p id="driver-invite-status" role="status" aria-live="polite"></p>
 <div id="driver-invite-welcome"><h2>Bienvenue dans votre espace chauffeur !</h2><p>Nous sommes heureux de vous accueillir chez On Vous Ramène.</p><button class="button button-primary" type="button" id="driver-invite-next">Suivant</button></div>
 <form id="driver-invite-code" class="portal-form account-form" hidden>
-<h2>Quel est le code d’identification qu’OVR vous a communiqué ?</h2>
+<h2>Quel est votre code d’identification OVR ?</h2>
 <label>Code remis par OVR<input name="code" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="48" required></label>
 <button class="button button-primary">Suivant</button></form>
 <form id="driver-invite-email" class="portal-form account-form" hidden><h2>Quelle adresse e-mail avez-vous communiquée à OVR ?</h2><label>Votre adresse e-mail<input name="email" type="email" autocomplete="email" maxlength="254" required></label><button class="button button-primary">Suivant</button></form>
@@ -33,4 +33,9 @@
 <button class="button button-primary" type="submit" disabled>Suivant</button></form>
 <p id="driver-invite-done" hidden><a class="button button-primary" href="/espace-chauffeur">Accéder à mon espace chauffeur</a></p>
 </section>
-</div></main></body></html>
+</div>
+<aside class="driver-road-safety" aria-labelledby="driver-road-safety-heading">
+<img src="/assets/chauffeurs-prevention-route.png" alt="" width="2172" height="724" loading="lazy" decoding="async">
+<div class="driver-road-copy"><h2 id="driver-road-safety-heading">OVR agit pour la sécurité routière</h2><p>En rejoignant OVR, vous aidez les personnes qui ne peuvent pas conduire à rentrer chez elles dans leur propre voiture, sans reprendre le volant.</p></div>
+</aside>
+</main></body></html>
