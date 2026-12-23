@@ -1,8 +1,8 @@
-body.driver-onboarding-page{min-height:100vh;min-height:100svh;color:#102747;background:#fff;background-image:linear-gradient(155deg,#4297d4 0%,#89c6ee 17%,#c9e8fc 35%,#fff 57%);background-attachment:scroll}
+body.driver-onboarding-page{min-height:100vh;min-height:100svh;color:#102747;background:#fff;background-image:linear-gradient(150deg,#2d5e99 0%,#3d70af 12%,#568fd6 27%,#75b0f3 45%,#9bc8fc 55%,#edf6ff 72%,#fff 88%);background-attachment:scroll}
 .driver-onboarding.account-page{width:min(calc(100% - 32px),1040px);min-height:0;margin-inline:auto;padding:clamp(22px,6vw,78px) 0}
-.driver-onboarding .driver-onboarding-back{display:inline-flex;color:#102747;font-weight:750;margin-bottom:18px;text-decoration:underline;text-underline-offset:3px}
+.driver-onboarding .driver-onboarding-back{display:inline-flex;color:#102d52;font-weight:750;margin-bottom:18px;padding:5px 10px;border-radius:8px;background:#eff7ffe8;text-decoration:underline;text-underline-offset:3px}
 .driver-onboarding-grid{display:grid;grid-template-columns:clamp(150px,22vw,235px) minmax(0,1fr);align-items:center;gap:clamp(12px,4vw,48px)}
-.driver-onboarding-guide{padding:10px 0;text-align:center;color:#173c67}
+.driver-onboarding-guide{padding:10px 0;text-align:center;color:#102d52}
 .driver-onboarding-guide img{display:block;width:min(100%,184px);height:auto;margin:0 auto 10px;filter:drop-shadow(0 12px 14px #0f092846)}
 .driver-onboarding-guide p{font-size:.92rem;font-weight:750;margin:0}
 .driver-onboarding .driver-onboarding-card{width:100%;margin:0;min-width:0;padding:clamp(24px,5vw,47px);border:1px solid #c6ddf7;border-radius:26px;background:#fff;color:#102747;box-shadow:0 20px 52px #20538d1f}
