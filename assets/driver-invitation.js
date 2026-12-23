@@ -14,35 +14,44 @@
  let code, email, firstName, lastName;
  const report = msg => { notice.textContent = msg; };
  function lock(form, locked) { form.querySelectorAll("button").forEach(button => {button.disabled = locked;}); }
- byId("driver-invite-next").addEventListener("click", () => {
-    welcome.hidden = true; codeForm.hidden = false; codeForm.elements.code.focus();
+
+ const steps={welcome,email:emailForm,code:codeForm,profile:profileForm,auth:authForm,photo:photoForm};
+ function showStep(key) {
+   for(const [name,step] of Object.entries(steps))step.hidden=name!==key;
+   report("");
+   const el=steps[key].querySelector(key==="welcome"?"button":"input");
+   el?.focus();
+ }
+ document.querySelectorAll("[data-driver-back]").forEach(button=>button.addEventListener("click",()=>{
+   if(retake && button.dataset.driverBack==="auth"){location.href="/espace-chauffeur";return;}
+   showStep(button.dataset.driverBack);
+ }));
+ byId("driver-invite-next").addEventListener("click",()=>showStep("email"));
+ emailForm.addEventListener("submit",e=>{
+   e.preventDefault();
+   if(!emailForm.reportValidity())return;
+   email=emailForm.elements.email.value.trim().toLowerCase();
+   showStep("code");
  });
- codeForm.addEventListener("submit", async e => {
-   e.preventDefault(); lock(codeForm,true); report("Vérification du code…");
-   code = codeForm.elements.code.value.replace(/[\s-]/g,"");
-   try {
-     const {data,error} = await client.rpc("ovr_driver_code_check",{p_code:code});
-     if (error) {report("La vérification est indisponible. Réessayez."); return;}
-     if (!data) {report("Ce code est invalide, a expiré ou a déjà été utilisé."); return;}
-     codeForm.hidden=true; emailForm.hidden=false; report(""); emailForm.elements.email.focus();
-   } catch {report("La vérification est indisponible. Réessayez.");}
-   finally {lock(codeForm,false);}
- });
- emailForm.addEventListener("submit", async e => {
-   e.preventDefault(); lock(emailForm,true); report("Vérification de l’adresse…");
-   email = emailForm.elements.email.value.trim().toLowerCase();
-   try {
-     const {data,error} = await client.rpc("ovr_driver_invite_check",{p_email:email,p_code:code});
-     if (error) {report("La vérification est indisponible. Réessayez."); return;}
-     if (!data) {report("Cette adresse ne correspond pas au code. Vérifiez l’adresse communiquée à OVR."); return;}
-     emailForm.hidden=true; profileForm.hidden=false; report(""); profileForm.elements.firstName.focus();
-   } catch {report("La vérification est indisponible. Réessayez.");}
-   finally {lock(emailForm,false);}
+ codeForm.addEventListener("submit",async e=>{
+   e.preventDefault();
+   if(!email){showStep("email");return;}
+   if(!codeForm.reportValidity())return;
+   code=codeForm.elements.code.value.replace(/[\s-]/g,"");
+   if(!code){report("Saisissez le code remis par OVR.");return;}
+   lock(codeForm,true);report("Vérification du code…");
+   try{
+     const {data,error}=await client.rpc("ovr_driver_invite_check",{p_email:email,p_code:code});
+     if(error){report("La vérification est indisponible. Réessayez.");return;}
+     if(!data){report("Ce code ne correspond pas à cette adresse, a expiré ou a déjà été utilisé.");return;}
+     showStep("profile");
+   }catch{report("La vérification est indisponible. Réessayez.");}
+   finally{lock(codeForm,false);}
  });
  profileForm.addEventListener("submit", e => {
    e.preventDefault(); firstName=profileForm.elements.firstName.value.trim(); lastName=profileForm.elements.lastName.value.trim();
    if (!firstName || !lastName) {report("Renseignez votre prénom et votre nom."); return;}
-   profileForm.hidden=true; authForm.hidden=false; report(""); authForm.elements.password.focus();
+   showStep("auth");
  });
  authForm.addEventListener("submit", async e => {
    e.preventDefault();
@@ -58,7 +67,7 @@
        const result=await client.auth.signInWithPassword({email,password});
        if (result.error) {report("Connexion impossible. Vérifiez le mot de passe et la confirmation de votre adresse e-mail."); return;}
      }
-     authForm.hidden=true; photoForm.hidden=false; report(""); photoForm.elements.portrait.focus();
+     showStep("photo");
    } catch {report("Le service est momentanément indisponible. Réessayez.");}
    finally {authForm.elements.password.value=""; lock(authForm,false);}
  });
@@ -99,7 +108,7 @@
  });
  photoForm.addEventListener("submit",async e=>{
    e.preventDefault(); if(!photo) return;
-   photoButton.disabled=true;photoForm.elements.portrait.disabled=true;report("Envoi de la photo…");
+   lock(photoForm,true);photoForm.elements.portrait.disabled=true;report("Envoi de la photo…");
    try {
      const {data:userData,error:userError}=await client.auth.getUser();
      if(userError || !userData?.user) {report("Votre session a expiré. Reconnectez-vous avant d’envoyer la photo.");return;}
@@ -111,7 +120,7 @@
      photo=null;code=null;showPreview(null);photoForm.reset();photoForm.hidden=true;byId("driver-invite-done").hidden=false;
      report("Votre photo a été transmise. OVR la vérifiera avant d’activer votre profil.");
    } catch {report("Le service est momentanément indisponible. Réessayez.");}
-   finally {photoButton.disabled=!photo;photoForm.elements.portrait.disabled=false;}
+   finally {lock(photoForm,false);photoButton.disabled=!photo;photoForm.elements.portrait.disabled=false;}
  });
  if(new URLSearchParams(location.search).get("photo")==="remplacer") {
    welcome.hidden=true;
