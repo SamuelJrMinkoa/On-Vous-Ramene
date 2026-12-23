@@ -2,6 +2,16 @@
  const byId=id=>document.getElementById(id);
  const logout=byId("driver-dash-logout"),badge=byId("driver-dash-badge"),heading=byId("driver-dash-heading");
  const status=byId("driver-dash-status"),photo=byId("driver-dash-replace-photo"),back=byId("driver-dash-return");
+ const app=byId("driver-dash-app"),nav=byId("driver-dash-nav"),menu=byId("driver-dash-menu"),backdrop=byId("driver-dash-backdrop");
+ const toggleMenu=opened=>{app.classList.toggle("sidebar-open",opened);menu.setAttribute("aria-expanded",String(opened));menu.setAttribute("aria-label",opened?"Fermer le menu":"Ouvrir le menu");backdrop.hidden=!opened;};
+ menu.addEventListener("click",()=>toggleMenu(!app.classList.contains("sidebar-open")));backdrop.addEventListener("click",()=>toggleMenu(false));
+ document.addEventListener("keydown",event=>{if(event.key==="Escape")toggleMenu(false);});
+ const views=Array.from(document.querySelectorAll("[data-driver-view]"));
+ for(const button of views)button.addEventListener("click",()=>{const view=button.dataset.driverView;
+   document.querySelectorAll("[data-driver-panel]").forEach(panel=>{panel.hidden=panel.dataset.driverPanel!==view;});
+   for(const link of views){link.classList.toggle("is-active",link===button);if(link===button)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}
+   toggleMenu(false);
+ });
  const cfg=window.OVR_SUPABASE_CONFIG;
  function unavailable(){heading.textContent="Accès indisponible";status.textContent="Votre profil n’a pas pu être vérifié. Réessayez depuis la connexion chauffeur.";back.hidden=false;}
  if(!cfg?.url||!cfg?.anonKey||!window.supabase){unavailable();return;}
@@ -18,7 +28,9 @@
    const {data,error}=await client.rpc("ovr_driver_profile_self");
    if(error)throw error;
    if(!data||["secret_setup","secret_required"].includes(data.state)||!["pending","active","suspended"].includes(data.state)){go();return;}
-   logout.hidden=false;badge.hidden=false;badge.dataset.state=data.state;
+   logout.hidden=false;nav.hidden=false;badge.hidden=false;badge.dataset.state=data.state;
+   byId("driver-dash-email").textContent=sessionInfo.session.user?.email||"Non renseignée";
+   byId("driver-dash-profile-state").textContent={active:"Actif",pending:"En attente de validation OVR",suspended:"Suspendu"}[data.state];
    if(data.state==="suspended"){
       badge.textContent="Profil suspendu";heading.textContent="Votre accès chauffeur est suspendu";status.textContent="Contactez OVR pour en savoir plus.";return;
    }

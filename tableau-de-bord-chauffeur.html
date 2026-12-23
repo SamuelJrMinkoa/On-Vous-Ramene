@@ -1,15 +1,27 @@
-<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#153653"><title>Mon espace chauffeur | On Vous Ramène</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/assets/driver-dashboard.css?v=1">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script defer src="/assets/driver-dashboard.js?v=1"></script></head>
-<body><main class="driver-dash">
-<header><a href="/espace-chauffeur" aria-label="Portail chauffeur"><img src="/assets/logo-ovr-transparent.png" alt="On Vous Ramène" width="1665" height="945"></a><button type="button" class="driver-signout" id="driver-dash-logout" hidden>Se déconnecter</button></header>
-<p class="driver-overline">ESPACE CHAUFFEUR OVR</p><h1>Mon espace chauffeur</h1>
-<section class="driver-dash-card" aria-labelledby="driver-dash-heading">
-<p class="driver-badge" id="driver-dash-badge" hidden></p>
-<h2 id="driver-dash-heading">Vérification de votre accès…</h2>
-<p id="driver-dash-status" role="status" aria-live="polite"></p>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#351078"><title>Mon espace chauffeur | On Vous Ramène</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/assets/my-ovr-dashboard.css?v=20261223-booking-action-buttons"><link rel="stylesheet" href="/assets/driver-dashboard.css?v=2">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script defer src="/assets/driver-dashboard.js?v=2"></script></head><body>
+<div class="myovr-app driver-myovr" id="driver-dash-app" data-theme="normal">
+<aside class="myovr-sidebar" id="driver-dash-sidebar" aria-label="Menu de l’espace chauffeur">
+<a class="myovr-logo" href="/tableau-de-bord-chauffeur" aria-label="Mon espace chauffeur"><img src="/assets/logo-ovr-transparent.png" alt="On Vous Ramène" width="1665" height="945"></a>
+<div class="myovr-user"><span class="myovr-avatar" aria-hidden="true">OVR</span><div><strong>Mon compte</strong><span>Espace chauffeur</span></div></div>
+<nav class="myovr-nav" id="driver-dash-nav" aria-label="Navigation chauffeur" hidden>
+<button type="button" class="is-active" data-driver-view="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+<button type="button" data-driver-view="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Mon profil</button>
+</nav>
+<button type="button" class="myovr-signout" id="driver-dash-logout" hidden>Se déconnecter</button>
+</aside>
+<button class="myovr-backdrop" id="driver-dash-backdrop" type="button" aria-label="Fermer le menu" hidden></button>
+<main class="myovr-main">
+<header class="myovr-topbar"><button class="myovr-menu-toggle" id="driver-dash-menu" type="button" aria-label="Ouvrir le menu" aria-controls="driver-dash-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="myovr-topbar-brand">ESPACE CHAUFFEUR OVR</span></header>
+<div class="myovr-content">
+<section class="myovr-view" data-driver-panel="home">
+<section class="myovr-home-welcome-banner" aria-labelledby="driver-dash-title"><p class="myovr-eyebrow">ON VOUS RAMÈNE</p><h1 id="driver-dash-title">Mon espace chauffeur</h1></section>
+<section class="myovr-card driver-dash-card" aria-labelledby="driver-dash-heading"><p class="driver-badge" id="driver-dash-badge" hidden></p>
+<h2 id="driver-dash-heading">Vérification de votre accès…</h2><p id="driver-dash-status" role="status" aria-live="polite"></p>
 <a class="driver-dash-link" id="driver-dash-replace-photo" href="/nouveau-chauffeur?photo=remplacer" hidden>Remplacer ma photo</a>
-<a class="driver-dash-link" id="driver-dash-return" href="/espace-chauffeur" hidden>Revenir à la connexion chauffeur</a>
-<noscript>Activez JavaScript pour accéder à l’espace chauffeur.</noscript>
+<a class="driver-dash-link" id="driver-dash-return" href="/espace-chauffeur" hidden>Revenir à la connexion chauffeur</a></section>
 </section>
-</main></body></html>
+<section class="myovr-view" data-driver-panel="profile" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">VOTRE ESPACE</p><h1>Mon profil</h1></div>
+<div class="myovr-card driver-dash-card"><h2>Informations du compte</h2><dl><dt>Adresse e-mail</dt><dd id="driver-dash-email">—</dd><dt>Statut</dt><dd id="driver-dash-profile-state">—</dd></dl></div></section>
+<noscript>Activez JavaScript pour accéder à l’espace chauffeur.</noscript>
+</div></main></div></body></html>

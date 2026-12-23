@@ -22,7 +22,7 @@
     if (replacePhoto) replacePhoto.hidden = true;
     secretCheck.hidden=true;secretSetup.hidden=true;
     if (!session) {
-      status.textContent = postSignup==="confirmer" ? "Merci de valider votre e-mail. Ouvrez le lien reçu, puis connectez-vous ici." : postSignup==="recue" ? "Votre dossier a bien été reçu. Connectez-vous pour suivre sa validation par OVR." : "";
+      status.textContent = ["confirmer","verification"].includes(postSignup) ? "Merci de valider votre e-mail. Ouvrez le lien reçu, puis connectez-vous ici." : ["recue","transmise"].includes(postSignup) ? "Votre dossier a bien été reçu. Connectez-vous pour suivre sa validation par OVR." : "";
       return;
     }
     const { data, error } = await client.rpc("ovr_driver_profile_self");
