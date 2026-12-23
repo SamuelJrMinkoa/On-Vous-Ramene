@@ -1,16 +1,28 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Espace chauffeur | OVR</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mon espace chauffeur | OVR</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/my-ovr-dashboard.css?v=20261223-booking-action-buttons">
+<style>#driver-login[hidden],#driver-signout[hidden]{display:none!important}.driver-login-layout .account-brand img{width:128px;height:auto}.driver-login-layout .myovr-login-visual img{object-position:center 35%}.driver-login-layout #driver-status:empty{display:none}.driver-login-layout .driver-back{display:inline-block;margin-top:1.2rem}</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-portal.js" defer></script></head>
-<body class="admin-private-theme"><main class="page-wrap" style="max-width:680px;padding-block:2rem">
-<a href="/devenir-voiturier.html">Retour à « Devenir chauffeur »</a>
-<section class="portal-card" style="margin-top:1.5rem">
-<p class="eyebrow">ON VOUS RAMÈNE</p><h1>Espace chauffeur</h1>
-<p id="driver-status" role="status" aria-live="polite"></p>
-<form class="portal-form" id="driver-login" hidden>
+<body><main class="account-page portal-account-page">
+<div class="myovr-login-layout driver-login-layout">
+<aside class="myovr-login-visual" aria-label="Bienvenue chez OVR">
+<img src="/assets/espace-chauffeur-portrait.png" alt="Un chauffeur souriant pose près de sa voiture." width="1122" height="1402">
+<div class="myovr-login-visual-shade" aria-hidden="true"></div>
+<div class="myovr-login-visual-copy"><p>ON VOUS RAMÈNE</p><h2>Mon espace chauffeur</h2></div>
+</aside>
+<section class="myovr-login-content" aria-labelledby="driver-title">
+<a class="account-brand" href="/" aria-label="On Vous Ramène, accueil"><img src="/assets/logo-ovr-transparent.png" alt="On Vous Ramène" width="1665" height="945"></a>
+<p class="eyebrow"><span></span> ACCÈS CHAUFFEUR OVR</p>
+<h1 id="driver-title">Mon espace <span>chauffeur</span></h1>
+<p class="account-intro">Connectez-vous avec votre compte chauffeur OVR.</p>
+<p class="portal-notice" id="driver-status" role="status" aria-live="polite"></p>
+<div class="account-panel">
+<form class="portal-form account-form" id="driver-login" hidden>
 <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
 <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
 <button class="button button-primary" type="submit">Se connecter</button>
 </form>
 <button class="button button-secondary" id="driver-signout" type="button" hidden>Se déconnecter</button>
 <noscript>Activez JavaScript pour accéder à l’espace chauffeur.</noscript>
-</section></main></body></html>
+</div>
+<a class="portal-text-button driver-back" href="/devenir-voiturier.html">Retour à « Devenir voiturier »</a>
+</section></div></main></body></html>
