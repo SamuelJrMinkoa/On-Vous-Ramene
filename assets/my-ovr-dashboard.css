@@ -230,3 +230,32 @@
 @media(max-width:540px){.myovr-booking-trip-addresses dl{grid-template-columns:1fr}}
 
 .myovr-keys-address:not([hidden]){display:grid;gap:12px}
+
+/* Consistent, high-contrast action buttons in the three-step booking flow only. */
+[data-myovr-panel="booking"] .myovr-booking-step :is([data-booking-next],[data-booking-submit]){
+  width:min(100%,370px)!important;min-height:60px!important;
+  justify-content:center;align-items:center;padding:12px 20px;
+  border:1px solid transparent!important;border-radius:16px!important;
+  background:linear-gradient(112deg,#4c1caa,#6524c8)!important;color:#fff!important;
+  font-family:inherit;font-size:clamp(16px,2.1vw,18px);font-weight:850;line-height:1.24;
+  letter-spacing:.01em;text-align:center;white-space:normal;
+  box-shadow:0 10px 24px rgba(73,24,159,.29)!important;
+}
+[data-myovr-panel="booking"] .myovr-booking-step :is([data-booking-next],[data-booking-submit]):hover:not(:disabled){
+  background:linear-gradient(112deg,#3a148d,#5420ad)!important;
+  box-shadow:0 12px 26px rgba(73,24,159,.35)!important;
+}
+[data-myovr-panel="booking"] .myovr-booking-step :is([data-booking-next],[data-booking-submit]):disabled{
+  background:#e8e4ee!important;color:#51495f!important;border-color:#cfc6dc!important;
+  box-shadow:none!important;opacity:1;cursor:not-allowed;
+}
+[data-myovr-panel="booking"] .myovr-booking-step [data-booking-back]{
+  min-height:46px;font-size:15px;font-weight:750;border-radius:13px;
+}
+[data-myovr-panel="booking"] .myovr-booking-step :is([data-booking-next],[data-booking-submit],[data-booking-back]):focus-visible{
+  outline:3px solid #009bb3;outline-offset:3px;
+}
+@media(max-width:720px){
+  [data-myovr-panel="booking"] .myovr-booking-step :is([data-booking-next],[data-booking-submit]){width:100%!important}
+  [data-myovr-panel="booking"] .myovr-booking-step-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+}
