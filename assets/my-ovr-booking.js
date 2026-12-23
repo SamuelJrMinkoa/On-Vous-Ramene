@@ -579,7 +579,7 @@
     try {
       const selectedService = serviceType();
       const { data: serverQuote, error: quoteError } = await client.rpc('quote_my_ovr_booking', {
-        p_service_type: selectedService, p_duration_seconds: points.duration,
+        p_service_type: selectedService, p_duration_seconds: Math.ceil(points.duration),
       });
       if (quoteError) throw quoteError;
       if (!serverQuote?.eligible) throw new Error('Cette course n\u2019est pas \u00e9ligible au service OVR. Modifiez votre trajet.');
