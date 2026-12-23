@@ -24,7 +24,7 @@
     draftRetry.hidden=true;
     secretCheck.hidden=true;secretSetup.hidden=true;
     if (!session) {
-      status.textContent = ["confirmer","verification"].includes(postSignup) ? "Merci de valider votre e-mail. Ouvrez le lien reçu, puis connectez-vous ici." : ["recue","transmise"].includes(postSignup) ? "Votre dossier a bien été reçu. Connectez-vous pour suivre sa validation par OVR." : "";
+      status.textContent = ["confirmer","verification"].includes(postSignup) ? "Merci de valider votre e-mail. Ouvrez le lien reçu, puis connectez-vous ici." : postSignup==="lien-invalide" ? "Le lien de confirmation est invalide ou expiré. Contactez OVR pour reprendre votre inscription." : postSignup==="connexion" ? "Une fois votre adresse e-mail validée, connectez-vous pour poursuivre votre inscription." : ["recue","transmise"].includes(postSignup) ? "Votre dossier a bien été reçu. Connectez-vous pour suivre sa validation par OVR." : "";
       return;
     }
     if(typeof window.ovrResumeDriverRegistration==="function"){
