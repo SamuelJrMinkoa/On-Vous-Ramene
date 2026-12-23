@@ -10,7 +10,7 @@ begin
  if exists(select 1 from public.ovr_driver_profiles p where p.user_id=v_id) then
    return public.ovr_driver_submit_photo();
  end if;
- if jsonb_typeof(p_preferences) is distinct from 'object' or p_preferences-array['missions','days','periods'] <> '{}'::jsonb then return false; end if;
+ if jsonb_typeof(p_preferences) is distinct from 'object' or p_preferences-array['missions','days','periods','on_call'] <> '{}'::jsonb or jsonb_typeof(p_preferences->'on_call') is distinct from 'boolean' then return false; end if;
  foreach k in array array['missions','days','periods'] loop
    v_items:=p_preferences->k;
    if jsonb_typeof(v_items) is distinct from 'array' then return false; end if;
