@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#210B4D">
 <meta name="description" content="À Clermont-Ferrand, un chauffeur OVR vous raccompagne au volant de votre voiture personnelle. Estimez votre trajet et sa disponibilité avant réservation."><meta property="og:title" content="On Vous Ramène (OVR) | Voiturier à Clermont-Ferrand"><meta property="og:description" content="À Clermont-Ferrand, un chauffeur OVR vous raccompagne au volant de votre voiture personnelle. Estimez votre trajet et sa disponibilité avant réservation."><meta property="og:type" content="website"><title>On Vous Ramène (OVR) | Voiturier à Clermont-Ferrand</title>
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="/assets/ovr-home-background.css"><script src="script.js" defer></script><script src="assets/ovr-map-config.js" defer></script><script src="route-simulator.js" defer></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="/assets/ovr-home-background.css"><link rel="stylesheet" href="/assets/ovr-myovr-mobile.css"><script src="script.js" defer></script><script src="assets/ovr-map-config.js" defer></script><script src="route-simulator.js" defer></script>
 <link rel="canonical" href="https://onvousramene.com/"><meta property="og:site_name" content="On Vous Ramène"><meta name="application-name" content="On Vous Ramène">
 <script type="application/ld+json">
 {
@@ -121,9 +121,23 @@
 </nav></div></section>
 
 <section class="page-wrap" aria-label="Présentation de myOVR">
-  <div style="position:relative">
+  <div class="ovr-myovr-desktop" style="position:relative">
     <img src="/assets/myovr-banniere.webp" width="2167" height="725" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;clip-path:inset(0 66% 0 0)" alt="Vous connaissez myOVR ? Vous avez vos clés et votre voiture ? On a le chauffeur qui vous conduit. Réservez un chauffeur pour conduire votre voiture. OVR confirme votre demande. Le chauffeur arrive et vous pouvez payer sur place. OVR organise son retour.">
     <img src="/assets/myovr-banniere.webp" width="2167" height="725" loading="lazy" decoding="async" alt="" aria-hidden="true" style="display:block;position:absolute;inset:0;width:100%;height:auto;clip-path:inset(0 0 0 34%);filter:brightness(0) invert(1);pointer-events:none">
+  </div>
+  <div class="ovr-myovr-mobile">
+    <h2>Vous connaissez myOVR&nbsp;?</h2>
+    <p>Vous avez vos clés et votre voiture&nbsp;? On a le chauffeur qui vous conduit.</p>
+    <div class="ovr-myovr-mobile-devices" aria-hidden="true">
+      <img src="/assets/myovr-banniere.webp" width="2167" height="725" loading="lazy" decoding="async" alt="">
+    </div>
+    <ol>
+      <li>Réservez un chauffeur pour conduire votre voiture.</li>
+      <li>OVR confirme votre demande.</li>
+      <li>Le chauffeur vient vous chercher. Vous pouvez payer sur place.</li>
+      <li>OVR organise le retour du chauffeur.</li>
+    </ol>
+    <a href="/espace-personnel">Accéder à myOVR</a>
   </div>
 </section>
 <ovr-route-simulator id="estimateur-course" class="page-wrap"></ovr-route-simulator>
