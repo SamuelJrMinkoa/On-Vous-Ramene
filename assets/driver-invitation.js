@@ -21,10 +21,11 @@
  function lock(form, locked) { form.querySelectorAll("button").forEach(button => {button.disabled = locked;}); }
 
  const missionForm=byId("driver-invite-missions"),dayForm=byId("driver-invite-days"),periodForm=byId("driver-invite-periods");
- const onCallForm=byId("driver-invite-oncall"),areaForm=byId("driver-invite-area");
- const steps={welcome,email:emailForm,code:codeForm,profile:profileForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,auth:authForm,photo:photoForm};
+ const onCallForm=byId("driver-invite-oncall"),areaForm=byId("driver-invite-area"),mobilityForm=byId("driver-invite-mobility");
+ const steps={welcome,email:emailForm,code:codeForm,profile:profileForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,auth:authForm,photo:photoForm};
  onCallForm.addEventListener("submit",event=>{event.preventDefault();if(!onCallForm.reportValidity())return;showStep("area");});
- areaForm.addEventListener("submit",event=>{event.preventDefault();if(!areaForm.reportValidity()||areaForm.elements.area.value.trim().length<2){report("Indiquez au moins une commune ou un secteur.");return;}showStep("auth");});
+ areaForm.addEventListener("submit",event=>{event.preventDefault();if(!areaForm.reportValidity()||areaForm.elements.area.value.trim().length<2){report("Indiquez au moins une commune ou un secteur.");return;}showStep("mobility");});
+ mobilityForm.addEventListener("submit",event=>{event.preventDefault();if(!mobilityForm.reportValidity())return;showStep("auth");});
  const getChoices=(form,name)=>Array.from(form.querySelectorAll('input[name="'+name+'"]:checked'),el=>el.value);
  for(const [form,name,next,message] of [
    [missionForm,"mission","days","Choisissez au moins un type de mission."],
@@ -148,7 +149,7 @@
      if(userError || !userData?.user) {report("Votre session a expiré. Reconnectez-vous avant d’envoyer la photo.");return;}
      const upload=await client.storage.from("ovr-driver-portraits").upload(userData.user.id+"/portrait.jpg",photo,{upsert:true,contentType:"image/jpeg",cacheControl:"60"});
      if(upload.error) {report("La photo n’a pas été envoyée. Vérifiez votre accès et réessayez.");return;}
-     const payload=retake ? {} : {p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:{missions:getChoices(missionForm,"mission"),days:getChoices(dayForm,"day"),periods:getChoices(periodForm,"period"),on_call:onCallForm.elements.onCall.value==="yes",area:areaForm.elements.area.value.trim()}};
+     const payload=retake ? {} : {p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:{missions:getChoices(missionForm,"mission"),days:getChoices(dayForm,"day"),periods:getChoices(periodForm,"period"),on_call:onCallForm.elements.onCall.value==="yes",area:areaForm.elements.area.value.trim(),mobility_interest:mobilityForm.elements.mobility.value==="yes"}};
      const result=await client.rpc("ovr_driver_submit_onboarding",payload);
      if(result.error || result.data!==true) {report("Le profil n’a pas été transmis. Vérifiez votre invitation ou contactez OVR.");return;}
      photo=null;code=null;showPreview(null);photoForm.reset();photoForm.hidden=true;byId("driver-invite-done").hidden=false;
