@@ -15,12 +15,16 @@
   const client = window.supabase.createClient(cfg.url, cfg.anonKey, {
     auth: { storageKey: "ovr-driver-" + new URL(cfg.url).hostname + "-auth", detectSessionInUrl: false }
   });
+  const postSignup=new URLSearchParams(location.search).get("inscription");
   async function render(session) {
     form.hidden = Boolean(session);
     logout.hidden = !session;
     if (replacePhoto) replacePhoto.hidden = true;
     secretCheck.hidden=true;secretSetup.hidden=true;
-    if (!session) { status.textContent = ""; return; }
+    if (!session) {
+      status.textContent = postSignup==="confirmer" ? "Merci de valider votre e-mail. Ouvrez le lien reçu, puis connectez-vous ici." : postSignup==="recue" ? "Votre dossier a bien été reçu. Connectez-vous pour suivre sa validation par OVR." : "";
+      return;
+    }
     const { data, error } = await client.rpc("ovr_driver_profile_self");
     if (error) {
       status.textContent = "L’accès chauffeur ne peut pas être vérifié pour le moment.";
@@ -34,14 +38,11 @@
     if(data?.state==="secret_setup"){
       secretSetup.hidden=false;status.textContent="Ajoutez ce contrôle supplémentaire à votre connexion chauffeur.";return;
     }
-    if (data?.state === "pending" && data?.photo_status === "rejected") {
-      status.textContent = "Photo refusée : " + (data.photo_reason || "Veuillez envoyer une autre photo.");
-      if (replacePhoto) replacePhoto.hidden = false;
+    if (["pending","active","suspended"].includes(data?.state)) {
+      location.replace("/tableau-de-bord-chauffeur");
       return;
     }
-    status.textContent = data?.state === "active" ? "Votre espace chauffeur est ouvert."
-      : data?.state === "pending" ? "Votre photo est en attente de validation par OVR."
-      : "Ce compte ne dispose pas d’un accès chauffeur actif.";
+    status.textContent = "Ce compte ne dispose pas encore d’un profil chauffeur.";
   }
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
