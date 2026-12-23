@@ -2,21 +2,26 @@
   const client = window.ovrSupabase;
   if (!client?.auth) return;
 
-  const IDLE_LIMIT_MS = 60 * 60 * 1000;
-  const WRITE_THROTTLE_MS = 15 * 1000;
+  const IDLE_LIMIT_MS = 15 * 60 * 1000;
+  const WRITE_THROTTLE_MS = 1000;
   const keyFor = (userId) => `ovr-myovr-last-activity:${userId}`;
   let activeUserId = null;
   let activeKey = null;
   let timer = null;
   let lastWrite = 0;
+  let lastInteraction = 0;
+  let pendingWrite = null;
   let signingOut = false;
 
-  const customerContext = () => /(?:^|\/)espace-personnel\.html$/i.test(location.pathname)
+  const customerContext = () => /(?:^|\/)espace-personnel(?:\.html)?\/?$/i.test(location.pathname)
     || document.body?.dataset.accountType === 'customer';
 
   const clearTracking = (removeSavedActivity = false) => {
     if (timer) window.clearInterval(timer);
     timer = null;
+    if (pendingWrite) window.clearTimeout(pendingWrite);
+    pendingWrite = null;
+    lastInteraction = 0;
     if (removeSavedActivity && activeKey) {
       try { localStorage.removeItem(activeKey); } catch (_) {}
     }
@@ -28,7 +33,7 @@
 
   const expireIfIdle = async () => {
     if (!activeUserId || signingOut) return;
-    const stored = Number(localStorage.getItem(activeKey) || 0);
+    const stored = Math.max(lastInteraction, Number(localStorage.getItem(activeKey) || 0));
     if (stored && Date.now() - stored >= IDLE_LIMIT_MS) {
       signingOut = true;
       try {
@@ -40,25 +45,37 @@
     }
   };
 
-  const noteActivity = () => {
-    if (!activeUserId || signingOut) return;
+  const persistActivity = () => {
+    pendingWrite = null;
+    if (!activeKey || !lastInteraction) return;
+    const newest = Math.max(lastInteraction, Number(localStorage.getItem(activeKey) || 0));
+    localStorage.setItem(activeKey, String(newest));
+    lastWrite = Date.now();
+  };
+
+  const noteActivity = (event) => {
+    if (!activeUserId || signingOut || event?.isTrusted === false) return;
     const now = Date.now();
-    const stored = Number(localStorage.getItem(activeKey) || 0);
+    const stored = Math.max(lastInteraction, Number(localStorage.getItem(activeKey) || 0));
     if (stored && now - stored >= IDLE_LIMIT_MS) {
       expireIfIdle();
       return;
     }
-    if (now - lastWrite < WRITE_THROTTLE_MS) return;
-    lastWrite = now;
-    localStorage.setItem(activeKey, String(now));
+    lastInteraction = now;
+    if (pendingWrite) return;
+    const wait = WRITE_THROTTLE_MS - (now - lastWrite);
+    if (wait > 0) pendingWrite = window.setTimeout(persistActivity, wait);
+    else persistActivity();
   };
 
   const enableForSession = async (session, freshSignIn = false) => {
     const user = session?.user;
     if (!user) { clearTracking(); return; }
     const metadata = user.user_metadata || {};
-    let isCustomer = customerContext() || metadata.account_type === 'customer';
-    if (!isCustomer && metadata.account_type !== 'professional') {
+    const accountType = String(metadata.account_type || '').toLowerCase();
+    if (['professional', 'admin'].includes(accountType)) { clearTracking(); return; }
+    let isCustomer = customerContext() || accountType === 'customer';
+    if (!isCustomer) {
       try {
         const { data, error } = await client.from('user_roles').select('role').eq('user_id', user.id).maybeSingle();
         if (!error) isCustomer = data?.role === 'customer';
@@ -84,6 +101,7 @@
     } else {
       lastWrite = previousActivity;
       if (Date.now() - previousActivity >= IDLE_LIMIT_MS) {
+        timer = window.setInterval(expireIfIdle, 15000);
         await expireIfIdle();
         return;
       }
