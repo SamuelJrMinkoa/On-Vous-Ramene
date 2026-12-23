@@ -28,6 +28,8 @@
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
   let currentBooking = null, isSubmitting = false, confirmedQuoteCents = null;
   let bookingStep = 1;
+  const completedNoticeDuration = 15000;
+  let completedNoticeTimer = null;
 
   const note = (text, error = false) => {
     const node = document.getElementById('myovr-booking-notice');
@@ -520,7 +522,24 @@
     for (const field of [keysAddress, keysContact]) if (field) { field.required = vehicleOnly; field.disabled = !vehicleOnly; }
     form.querySelectorAll('.myovr-service-option').forEach((card) => card.classList.toggle('is-selected', card.querySelector('input').checked));
   }
+  function clearCompletedNoticeTimer() {
+    if (completedNoticeTimer !== null) clearTimeout(completedNoticeTimer);
+    completedNoticeTimer = null;
+  }
+  function scheduleCompletedNoticeDismissal(record) {
+    if (record.status !== 'completed') { clearCompletedNoticeTimer(); return; }
+    if (completedNoticeTimer !== null) return;
+    completedNoticeTimer = setTimeout(() => {
+      completedNoticeTimer = null;
+      if (currentBooking?.id !== record.id || currentBooking.status !== 'completed') return;
+      const bookingView = document.querySelector('[data-myovr-panel="booking"]');
+      const showingBooking = bookingView && !bookingView.hidden;
+      restoreForm();
+      if (showingBooking) document.querySelector('.myovr-nav [data-myovr-view="bookings"]')?.click();
+    }, completedNoticeDuration);
+  }
   function showPending(record) {
+    if (currentBooking?.id !== record.id) clearCompletedNoticeTimer();
     currentBooking = record;
     form.hidden = true;
     const pending = document.getElementById('myovr-booking-pending'); pending.hidden = false;
@@ -553,6 +572,7 @@
     const paymentLabel = record.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : record.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'À régler sur place';
     summary.innerHTML = `<span><small>Numéro de réservation</small><strong>${id}</strong></span><span><small>Date et heure</small><strong>${escapeText(pickup)}</strong></span><span><small>Départ</small><strong>${escapeText(record.origin_label)}</strong></span><span><small>Destination</small><strong>${escapeText(record.destination_label)}</strong></span><span><small>Véhicule</small><strong>${escapeText(vehicleName)}</strong></span><span><small>Service</small><strong>${record.service_type === 'personal_return' ? 'Voiturier pour ma voiture et moi-même' : 'Uniquement pour voiturier'}</strong></span><span><small>Montant estimé</small><strong>${escapeText(price)}</strong></span><span><small>Moyen de paiement</small><strong>${escapeText(paymentLabel)}</strong></span><span><small>Statut du paiement</small><strong>${Number(record.amount_paid_cents || 0) > 0 ? 'Règlement enregistré' : 'À régler sur place'}</strong></span><span><small>Statut</small><strong class="myovr-booking-status status-${escapeText(status)}">${escapeText(labels[status] || status)}</strong></span>`;
     document.querySelector('[data-cancel-booking]').hidden = !['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(status);
+    scheduleCompletedNoticeDismissal(record);
   }
   async function loadPendingBooking() {
     const { data, error } = await client.from('customer_bookings').select('*').eq('user_id', user.id).in('status', ['pending_validation', 'under_review', 'accepted', 'in_progress', 'requested', 'needs_manual_quote']).order('created_at', { ascending: false }).limit(1).maybeSingle();
@@ -566,7 +586,7 @@
       await window.MyOVRRefreshBookings?.();
     }).subscribe();
   }
-  function restoreForm() { currentBooking = null; document.getElementById('myovr-booking-pending').hidden = true; form.hidden = false; updateSubmitState(); }
+  function restoreForm() { clearCompletedNoticeTimer(); currentBooking = null; document.getElementById('myovr-booking-pending').hidden = true; form.hidden = false; updateSubmitState(); }
 
   for (const name of Object.keys(inputs)) bindAutocomplete(name);
   setupBookingSteps();
@@ -710,6 +730,7 @@
   }
   window.addEventListener('myovr:view-changed', (event) => {
     const isBookingView = event.detail?.view === 'booking';
+    if (!isBookingView && event.detail?.view !== 'overview' && currentBooking?.status === 'completed') restoreForm();
     if (isBookingView && !currentBooking && !points?.quoteReady && !(restoringInitialEstimate && readPublicEstimate())) {
       goToSimulation();
       return;
