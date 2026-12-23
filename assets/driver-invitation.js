@@ -20,9 +20,10 @@
  const report = msg => { notice.textContent = msg; };
  function lock(form, locked) { form.querySelectorAll("button").forEach(button => {button.disabled = locked;}); }
 
+ const addressForm=byId("driver-invite-address");
  const missionForm=byId("driver-invite-missions"),dayForm=byId("driver-invite-days"),periodForm=byId("driver-invite-periods");
  const onCallForm=byId("driver-invite-oncall"),areaForm=byId("driver-invite-area"),mobilityForm=byId("driver-invite-mobility");
- const steps={welcome,email:emailForm,code:codeForm,profile:profileForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,auth:authForm,photo:photoForm};
+ const steps={welcome,email:emailForm,code:codeForm,profile:profileForm,address:addressForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,auth:authForm,photo:photoForm};
  onCallForm.addEventListener("submit",event=>{event.preventDefault();if(!onCallForm.reportValidity())return;showStep("area");});
  areaForm.addEventListener("submit",event=>{event.preventDefault();if(!areaForm.reportValidity()||areaForm.elements.area.value.trim().length<2){report("Indiquez au moins une commune ou un secteur.");return;}showStep("mobility");});
  mobilityForm.addEventListener("submit",event=>{event.preventDefault();if(!mobilityForm.reportValidity())return;showStep("auth");});
@@ -72,8 +73,9 @@
  profileForm.addEventListener("submit", e => {
    e.preventDefault(); firstName=profileForm.elements.firstName.value.trim(); lastName=profileForm.elements.lastName.value.trim();
    if (!firstName || !lastName) {report("Renseignez votre prénom et votre nom."); return;}
-   showStep("missions");
+   showStep("address");
  });
+ addressForm.addEventListener("submit",event=>{event.preventDefault();if(!addressForm.reportValidity())return;if(["street","city","postalCode"].some(key=>addressForm.elements[key].value.trim().length<2)){report("Renseignez l’adresse, la ville et le code postal.");return;}showStep("missions");});
  authForm.addEventListener("submit", async e => {
    e.preventDefault();
    if(!accountMode){showStep("email");return;}
@@ -147,7 +149,7 @@
      if(userError || !userData?.user) {report("Votre session a expiré. Reconnectez-vous avant d’envoyer la photo.");return;}
      const upload=await client.storage.from("ovr-driver-portraits").upload(userData.user.id+"/portrait.jpg",photo,{upsert:true,contentType:"image/jpeg",cacheControl:"60"});
      if(upload.error) {report("La photo n’a pas été envoyée. Vérifiez votre accès et réessayez.");return;}
-     const payload=retake ? {} : {p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:{missions:getChoices(missionForm,"mission"),days:getDriverDays(),periods:getChoices(periodForm,"period"),on_call:onCallForm.elements.onCall.value==="yes",area:areaForm.elements.area.value.trim(),mobility_interest:mobilityForm.elements.mobility.value==="yes"}};
+     const payload=retake ? {} : {p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:{missions:getChoices(missionForm,"mission"),days:getDriverDays(),periods:getChoices(periodForm,"period"),on_call:onCallForm.elements.onCall.value==="yes",area:areaForm.elements.area.value.trim(),mobility_interest:mobilityForm.elements.mobility.value==="yes",address:{street:addressForm.elements.street.value.trim(),city:addressForm.elements.city.value.trim(),postal_code:addressForm.elements.postalCode.value.trim()}}};
      const result=await client.rpc("ovr_driver_submit_onboarding",payload);
      if(result.error || result.data!==true) {report("Le profil n’a pas été transmis. Vérifiez votre invitation ou contactez OVR.");return;}
      photo=null;code=null;showPreview(null);photoForm.reset();photoForm.hidden=true;byId("driver-invite-done").hidden=false;

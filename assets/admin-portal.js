@@ -82,6 +82,9 @@
       const line=(label,value)=>details.append(node("dt",label),node("dd",value||"Non renseigné"));
       const p=row.onboarding_preferences||{};
       line("Adresse e-mail",row.email);
+      if(p.address&&typeof p.address==="object"){
+        line("Adresse",p.address.street);line("Ville",p.address.city);line("Code postal",p.address.postal_code);
+      }
       line("Missions choisies",format(row,"missions"));
       line("Jours disponibles",format(row,"days"));
       line("Moments disponibles",format(row,"periods"));
