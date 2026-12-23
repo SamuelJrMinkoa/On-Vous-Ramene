@@ -93,6 +93,17 @@
       line("Intérêt pour la location vélo ou trottinette",yesno(p.mobility_interest));
       if(row.photo_reason)line("Motif du refus de la photo",row.photo_reason);
       panel.append(details);
+      if(row.state==="active"){
+        client.rpc("ovr_driver_approval_email_status",{p_user_id:row.user_id}).then(({data,error})=>{
+          if(error||!data)return;
+          if(data.sent===true){status.textContent="E-mail de validation envoyé.";return;}
+          if(data.status==="not_queued")return;
+          if(data.status==="manual_review"){status.textContent="Envoi à vérifier avant toute relance.";return;}
+          status.textContent="L’envoi de l’e-mail de validation n’est pas encore confirmé.";
+          const retry=button("Réessayer l’envoi");retry.addEventListener("click",()=>{retry.remove();void sendApproval(row,status,panel);});
+          panel.append(retry);
+        }).catch(()=>{});
+      }
       if(row.photo_status){
         const img=node("img",null,"ovr-driver-portrait-large");img.alt="Portrait du chauffeur";img.referrerPolicy="no-referrer";img.hidden=true;
         panel.append(img);
