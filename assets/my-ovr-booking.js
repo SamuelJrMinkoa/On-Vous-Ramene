@@ -8,6 +8,12 @@
   const mapStyle = 'osm-carto'; // Keep the map clear and readable in all My OVR themes.
   const inputs = { origin: form.elements.origin, destination: form.elements.destination };
   const chosen = {};
+  const addressFields = form.querySelector('.myovr-map-addresses');
+  const addressHome = addressFields?.parentElement;
+  const addressAnchor = addressFields?.nextElementSibling;
+  const keysSection = form.querySelector('#myovr-keys-address-section');
+  const keysAddress = form.elements.key_pickup_address;
+  let addressStepSlot;
   // These values are enforced by the already deployed consent RPC.
   const TERMS_VERSION = 'cgv-ovr-experimentation-2026-11-v1';
   const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
@@ -82,6 +88,7 @@
     const methodLabel = method === 'card_on_site' ? 'Carte bancaire sur place' : method === 'cash_on_site' ? 'Espèces sur place' : 'À sélectionner';
     const price = points?.quote?.label || document.getElementById('myovr-route-price')?.textContent?.trim() || 'À calculer';
     const entries = [['Prise en charge', chosen.origin?.label || 'À renseigner'], ['Destination', chosen.destination?.label || 'À renseigner'], ['Date et heure', pickup ? pickup.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) : 'À renseigner'], ['Durée et distance estimées', points ? `${Math.ceil(points.duration / 60)} min · ${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km` : 'À calculer'], ['Véhicule', vehicle ? [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') || vehicle.label : 'À sélectionner'], ['Tarif total', price], ['Moyen de paiement', methodLabel]];
+    if (serviceType() === 'vehicle_only') entries.splice(2, 0, ['Récupération des clés', keysAddress?.value.trim() || 'À renseigner']);
     list.replaceChildren(...entries.map(([label, value]) => { const dt=document.createElement('dt'); dt.textContent=label; const dd=document.createElement('dd'); dd.textContent=value; return [dt,dd]; }).flat());
   }
   function updateSubmitPrice() {
@@ -101,6 +108,7 @@
       [!chosen.origin, inputs.origin, 'Choisissez une adresse de départ dans les suggestions.'],
       [!chosen.destination, inputs.destination, 'Choisissez une adresse d’arrivée dans les suggestions.'],
       [!points, inputs.origin, 'L’itinéraire est en cours de calcul ou indisponible. Vérifiez les adresses.'],
+      [serviceType() === 'vehicle_only' && !keysAddress?.value.trim(), keysAddress, 'Indiquez à quelle adresse récupérer les clés de la voiture.'],
       [!vehicles.length, form.querySelector('[data-myovr-view="vehicles"]'), 'Ajoutez d’abord un véhicule dans « Mes véhicules ».'],
       [!form.elements.vehicle_id.value, form.elements.vehicle_id, 'Sélectionnez le véhicule qui sera pris en charge.'],
       [!form.elements.pickup_date.value, form.elements.pickup_date, 'Choisissez une date de récupération.'],
@@ -148,6 +156,10 @@
       const fill = document.createElement('span'); fill.style.width = `${((index + 1) / 3) * 100}%`; progress.append(fill);
       heading.append(eyebrow, title, progress); section.append(heading);
     });
+    addressStepSlot = document.createElement('section');
+    addressStepSlot.className = 'myovr-booking-trip-addresses';
+    addressStepSlot.setAttribute('aria-label', 'Adresses du trajet');
+    stepOne.append(addressStepSlot);
     original.forEach((node, index) => {
       if (index < paymentIndex) stepOne.append(node);
       else if (index < recapIndex) stepTwo.append(node);
@@ -342,7 +354,7 @@
       const estimateCta = document.getElementById('myovr-estimate-booking-cta');
       if (estimateCta) estimateCta.hidden = false;
       result?.classList.remove('is-calculating'); result?.classList.add('is-ready');
-      note('Itinéraire calculé. Complétez la réservation sous la carte.'); updateSubmitState();
+      note('Itinéraire calculé. Vous pouvez continuer la réservation.'); updateSubmitState();
     } catch (error) {
       if (error.name === 'AbortError' || sequence !== routeSequence) return;
       points = null; result?.classList.remove('is-calculating', 'is-ready');
@@ -399,7 +411,8 @@
             const point = feature.properties, button = document.createElement('button'); button.type = 'button'; button.role = 'option'; button.textContent = point.formatted;
             button.addEventListener('click', async () => {
               input.value = point.formatted; chosen[name] = { label: point.formatted, coordinates: [Number(point.lon), Number(point.lat)] }; box.hidden = true;
-              try { await loadMap(); if (name === 'origin' && currentLocation) setCurrentPosition(currentLocation); scheduleCalculate(); } catch (error) { note(error.message, true); }
+              scheduleCalculate();
+              if (map && name === 'origin' && currentLocation) setCurrentPosition(currentLocation);
             }); box.append(button);
           }); box.hidden = !box.childElementCount;
         } catch (error) { if (error.name !== 'AbortError') note(error.message || 'Les suggestions d’adresses sont momentanément indisponibles.', true); }
@@ -444,7 +457,7 @@
       inputs.destination.value = profile.home_address;
       try { chosen.destination = await resolve(profile.home_address); } catch { /* The customer can still select another saved address. */ }
     }
-    await loadMap();
+    try { await loadMap(); } catch { /* The map is visual only: address lookup and routing still work. */ }
     const restoredEstimate = await restorePublicEstimate();
     if (!restoredEstimate) await loadPendingBooking();
     subscribeBookings();
@@ -470,7 +483,6 @@
       const amountCents = Number.isFinite(trip.amountCents) ? trip.amountCents : null;
       const quote = amountCents === null ? null : { amountCents, label: `${(amountCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` };
       points = { origin: chosen.origin, destination: chosen.destination, geometry: trip.routeGeometry, duration: trip.durationSeconds, distance: trip.distanceMeters, quote, quoteReady: true };
-      await loadMap();
       drawRoute(points);
       document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
       document.getElementById('myovr-booking-estimate').textContent = `${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km · ${Math.ceil(points.duration / 60)} min`;
@@ -486,6 +498,9 @@
     }
   }
   function setServiceSelection() {
+    const vehicleOnly = serviceType() === 'vehicle_only';
+    if (keysSection) keysSection.hidden = !vehicleOnly;
+    if (keysAddress) { keysAddress.required = vehicleOnly; keysAddress.disabled = !vehicleOnly; }
     form.querySelectorAll('.myovr-service-option').forEach((card) => card.classList.toggle('is-selected', card.querySelector('input').checked));
   }
   function showPending(record) {
@@ -538,6 +553,8 @@
 
   for (const name of Object.keys(inputs)) bindAutocomplete(name);
   setupBookingSteps();
+  setServiceSelection();
+  keysAddress?.addEventListener('input', updateSubmitState);
   form.querySelector('[data-myovr-geolocate]')?.addEventListener('click', useCurrentLocation);
   form.querySelectorAll('[name="service_type"]').forEach((input) => input.addEventListener('change', () => { confirmedQuoteCents = null; setServiceSelection(); if (points) { points.quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(points.duration) : null; document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif à confirmer'; } updateSubmitState(); }));
   const pickupDateInput = form.elements.pickup_date;
@@ -609,7 +626,7 @@
         p_pickup_at: pickupAt.toISOString(),
         p_vehicle_id: form.elements.vehicle_id.value,
         p_allow_foldable_transport: form.elements.allow_foldable_transport.checked,
-        p_additional_info: form.elements.additional_info?.value?.trim() || '',
+        p_additional_info: [selectedService === 'vehicle_only' && keysAddress?.value.trim() ? `Adresse de récupération des clés : ${keysAddress.value.trim()}` : '', form.elements.additional_info?.value?.trim() || ''].filter(Boolean).join('\n'),
         p_terms_accepted: form.elements.terms_accepted.checked,
         p_terms_version: TERMS_VERSION,
         p_privacy_accepted: form.elements.privacy_accepted.checked,
@@ -670,8 +687,13 @@
   const mapPanelObserver = new MutationObserver(() => { if (map) requestAnimationFrame(() => map.resize()); });
   document.querySelectorAll('[data-myovr-panel="overview"],[data-myovr-panel="booking"]').forEach((panel) => mapPanelObserver.observe(panel, { attributes: true, attributeFilter: ['hidden'] }));
   window.addEventListener('myovr:view-changed', (event) => {
-    const destination = event.detail?.view === 'booking' ? document.getElementById('myovr-booking-panel-mount') : document.getElementById('myovr-booking-mount');
+    const isBookingView = event.detail?.view === 'booking';
+    const destination = document.getElementById(isBookingView ? 'myovr-booking-panel-mount' : 'myovr-booking-mount');
     if (destination && layout.parentElement !== destination) destination.append(layout);
+    if (addressFields && addressStepSlot && addressHome) {
+      if (isBookingView && addressFields.parentElement !== addressStepSlot) addressStepSlot.append(addressFields);
+      else if (!isBookingView && addressFields.parentElement !== addressHome) addressHome.insertBefore(addressFields, addressAnchor);
+    }
     if (map) requestAnimationFrame(() => map.resize());
   });
   window.addEventListener('myovr:ready', async (event) => { try { user = event.detail.user; profile = event.detail.profile; await loadOwned(); } catch (error) { note(error.message || 'Le parcours de réservation est indisponible.', true); } });

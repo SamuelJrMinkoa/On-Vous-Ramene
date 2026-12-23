@@ -8,7 +8,7 @@
   <meta name="description" content="Accédez à votre espace personnel OVR.">
   <title>Espace personnel — OVR</title>
   <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png">
-  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css?v=20261223-booking-addresses">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.runtime.js"></script>
   <script src="assets/supabase-client.js" defer></script>
@@ -16,7 +16,7 @@
   <script src="assets/ovr-idle-timeout.js" defer></script>
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="route-simulator.js" defer></script>
-  <script src="assets/my-ovr-booking.js" defer></script>
+  <script src="assets/my-ovr-booking.js?v=20261223-booking-addresses" defer></script>
   <script src="assets/account-portal.js?v=20261219-account-delete-otp-server" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 </head>
@@ -154,6 +154,11 @@
                     <div class="myovr-service-options" role="radiogroup" aria-label="Type de service">
                       <label class="myovr-service-option is-selected"><input type="radio" name="service_type" value="personal_return" checked><span class="myovr-service-icons" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 14 1.4-5.2A2.4 2.4 0 0 1 6.7 7h10.6a2.4 2.4 0 0 1 2.3 1.8L21 14v4h-2v-2H5v2H3z"/><path d="M5 14h14M7 18v2m10-2v2"/><circle cx="7" cy="14" r="1"/><circle cx="17" cy="14" r="1"/></svg><svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="7" r="3"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg></span><span><strong>Prise en charge de moi et de ma voiture</strong><small>Un voiturier OVR prend le volant de votre v&eacute;hicule et vous raccompagne &agrave; votre destination.</small></span></label>
                       <label class="myovr-service-option"><input type="radio" name="service_type" value="vehicle_only"><span class="myovr-service-icons" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 14 1.4-5.2A2.4 2.4 0 0 1 6.7 7h10.6a2.4 2.4 0 0 1 2.3 1.8L21 14v4h-2v-2H5v2H3z"/><path d="M5 14h14M7 18v2m10-2v2"/><circle cx="7" cy="14" r="1"/><circle cx="17" cy="14" r="1"/></svg><svg viewBox="0 0 24 24" focusable="false"><circle cx="8" cy="8" r="4"/><path d="m11 11 9 9m-4-4 2-2m-5-1 2-2"/></svg></span><span><strong>Prise en charge de ma voiture uniquement</strong><small>Un voiturier OVR r&eacute;cup&egrave;re votre v&eacute;hicule et le conduit jusqu&rsquo;&agrave; la destination souhait&eacute;e, sans que vous ayez besoin d&rsquo;&ecirc;tre pr&eacute;sent pendant le trajet.</small></span></label>
+                    </div>
+                    <div class="myovr-keys-address" id="myovr-keys-address-section" hidden>
+                      <label>À quelle adresse faut-il récupérer les clés de la voiture ?
+                        <input type="text" name="key_pickup_address" maxlength="250" placeholder="Numéro, rue, code postal et ville" disabled>
+                      </label>
                     </div>
                     <div class="myovr-form-row"><label>V&eacute;hicule<select name="vehicle_id"><option value="">S&eacute;lectionner un v&eacute;hicule</option></select></label><button type="button" class="myovr-button myovr-button-secondary" data-myovr-view="vehicles">Ajouter un v&eacute;hicule</button></div>
                     <div class="myovr-form-row myovr-pickup-fields"><label for="myovr-pickup-date">Date de r&eacute;cup&eacute;ration<input id="myovr-pickup-date" name="pickup_date" type="date" required></label><label for="myovr-pickup-time">Heure de r&eacute;cup&eacute;ration<select id="myovr-pickup-time" name="pickup_time" required><option value="">Choisir une heure</option></select></label></div>
