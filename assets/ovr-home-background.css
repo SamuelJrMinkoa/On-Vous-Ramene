@@ -32,3 +32,5 @@ body.ovr-home-fade .home-mascot{padding-top:106px}
 .ovr-home-myovr:focus-visible{outline:2px solid #b9e4ff;outline-offset:5px}
 body.ovr-home-fade .home-social-links{bottom:82px}
 @media(max-width:700px){body.ovr-home-fade .home-social-links{bottom:92px}}
+
+.ovr-estimator-myovr{margin-block:0 10px;text-align:center;color:#fff;font:650 clamp(15px,1.6vw,18px)/1.5 Manrope,var(--font-display),sans-serif}.ovr-estimator-myovr a{color:#c9e7ff;text-decoration:underline;text-underline-offset:.2em;font-weight:800}
