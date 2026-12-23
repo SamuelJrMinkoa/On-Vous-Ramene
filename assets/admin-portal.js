@@ -35,21 +35,40 @@
     } catch { output.textContent="Impossible de générer le code. Réessayez."; }
     finally {button.disabled=false;}
   });
-  document.getElementById("ovr-driver-review-refresh")?.addEventListener("click", async () => {
+  (() => {
+    const refresh = document.getElementById("ovr-driver-review-refresh");
+    if (!refresh) return;
+    const day = document.getElementById("ovr-driver-filter-day"), period = document.getElementById("ovr-driver-filter-period");
+    let rows = null;
     const list = document.getElementById("ovr-driver-review-list");
     const renderNote = (el,msg) => {el.textContent=msg;};
-    const load = async () => {
-      renderNote(list,"Chargement…");
-      const {data,error}=await client.rpc("ovr_driver_admin_photo_list");
-      if (error || !Array.isArray(data)) {renderNote(list,"Impossible de charger les profils.");return;}
-      if (!data.length) {renderNote(list,"Aucune photo à vérifier.");return;}
+    const names={"missions":{"with_customer":"Raccompagner un client chez lui dans sa voiture","vehicle_only":"Conduire la voiture d’un client sans lui à bord"},"days":{"mon":"Lundi","tue":"Mardi","wed":"Mercredi","thu":"Jeudi","fri":"Vendredi","sat":"Samedi","sun":"Dimanche"},"periods":{"morning":"Matin","afternoon":"Après-midi","evening":"Soir","night":"Nuit"}};
+    const render=()=>{
+      if(!rows)return;
+      const filtered=rows.filter(row=>{
+        const p=row.onboarding_preferences||{}, selected=Array.isArray(p.periods)?p.periods:[];
+        return (!day.value || (Array.isArray(p.days)&&p.days.includes(day.value))) &&
+          (!period.value || (period.value==="daytime" ? selected.includes("morning")||selected.includes("afternoon") : selected.includes(period.value)));
+      });
+      if(!filtered.length){renderNote(list,rows.length?"Aucun chauffeur ne correspond à ces filtres.":"Aucun profil chauffeur.");return;}
       list.replaceChildren();
-      for(const row of data){
+      for(const row of filtered){
         const card=document.createElement("article");
         card.className="portal-card";
         const title=document.createElement("h3");title.textContent=row.first_name+" "+row.last_name;
         const status=document.createElement("p");status.setAttribute("role","status");
         card.append(title,status);list.append(card);
+        const info=document.createElement("dl");info.className="admin-booking-details";
+        const line=(label,value)=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"Non renseigné";info.append(dt,dd);};
+        const prefs=row.onboarding_preferences||{};
+        const labels=(key)=>Array.isArray(prefs[key])?prefs[key].map(value=>names[key][value]).filter(Boolean).join(" · "):"";
+        line("Adresse e-mail",row.email);
+        line("Missions choisies",labels("missions"));
+        line("Jours disponibles",labels("days"));
+        line("Moments disponibles",labels("periods"));
+        card.append(info);
+        if(row.state==="active"){status.textContent="Profil actif";continue;}
+        if(row.state==="suspended"){status.textContent="Profil suspendu";continue;}
         if(row.photo_status==="rejected"){status.textContent="En attente d’une nouvelle photo : "+(row.photo_reason||"photo à remplacer");continue;}
         const show=document.createElement("button");show.type="button";show.className="button button-secondary";show.textContent="Voir la photo";
         const img=document.createElement("img");img.hidden=true;img.alt="Portrait proposé par le chauffeur";img.style.cssText="display:block;max-width:min(100%,240px);height:auto;margin:12px 0";
@@ -73,6 +92,7 @@
           try{
             const r=await client.rpc("ovr_driver_admin_photo_review",{p_user_id:row.user_id,p_approved:accepted,p_reason:reason?.trim()??null});
             if(r.error||!r.data){status.textContent="Décision non enregistrée. Actualisez la liste.";approve.disabled=false;reject.disabled=false;return;}
+            row.state=accepted?"active":"pending";row.photo_status=accepted?"approved":"rejected";row.photo_reason=reason?.trim()||null;
             status.textContent=accepted?"Photo validée. Profil chauffeur actif.":"Photo refusée. Le chauffeur pourra la remplacer.";
             img.remove();show.remove();approve.remove();reject.remove();
           }catch{status.textContent="Décision non enregistrée.";approve.disabled=false;reject.disabled=false;}
@@ -81,8 +101,14 @@
         card.append(show,img,approve,reject);
       }
     };
-    try {await load();} catch {renderNote(list,"Impossible de charger les profils.");}
-  });
+    day.addEventListener("change",render);period.addEventListener("change",render);
+    refresh.addEventListener("click",async()=>{
+      renderNote(list,"Chargement…");refresh.disabled=true;
+      try{const {data,error}=await client.rpc("ovr_driver_admin_profile_list");
+        if(error||!Array.isArray(data))throw new Error();rows=data;render();
+      }catch{renderNote(list,"Impossible de charger les profils.");}finally{refresh.disabled=false;}
+    });
+  })();
   function setupAdminNavigation() {
     if (workspace.dataset.navigationReady) return;
     workspace.dataset.navigationReady = "true";
