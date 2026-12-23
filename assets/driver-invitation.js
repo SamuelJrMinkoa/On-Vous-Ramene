@@ -26,7 +26,7 @@
  const steps={welcome,email:emailForm,code:codeForm,profile:profileForm,address:addressForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,auth:authForm,photo:photoForm};
  onCallForm.addEventListener("submit",event=>{event.preventDefault();if(!onCallForm.reportValidity())return;showStep("area");});
  areaForm.addEventListener("submit",event=>{event.preventDefault();if(!areaForm.reportValidity()||areaForm.elements.area.value.trim().length<2){report("Indiquez au moins une commune ou un secteur.");return;}showStep("mobility");});
- mobilityForm.addEventListener("submit",event=>{event.preventDefault();if(!mobilityForm.reportValidity())return;showStep("auth");});
+ mobilityForm.addEventListener("submit",event=>{event.preventDefault();if(!mobilityForm.reportValidity())return;showStep("photo");});
  const getChoices=(form,name)=>Array.from(form.querySelectorAll('input[name="'+name+'"]:checked'),el=>el.value);
  for(const [form,name,next,message] of [
    [missionForm,"mission","days","Choisissez au moins un type de mission."],
@@ -44,7 +44,7 @@
    el?.focus();
  }
  document.querySelectorAll("[data-driver-back]").forEach(button=>button.addEventListener("click",()=>{
-   if(retake && button.dataset.driverBack==="auth"){location.href="/espace-chauffeur";return;}
+   if(retake && button.dataset.driverBack==="mobility"){location.href="/espace-chauffeur";return;}
    showStep(button.dataset.driverBack);
  }));
  byId("driver-invite-next").addEventListener("click",()=>showStep("email"));
@@ -76,35 +76,69 @@
    showStep("address");
  });
  addressForm.addEventListener("submit",event=>{event.preventDefault();if(!addressForm.reportValidity())return;if(["street","city","postalCode"].some(key=>addressForm.elements[key].value.trim().length<2)){report("Renseignez l’adresse, la ville et le code postal.");return;}showStep("missions");});
+ const preferences=()=>({
+   missions:getChoices(missionForm,"mission"),days:getDriverDays(),periods:getChoices(periodForm,"period"),
+   on_call:onCallForm.elements.onCall.value==="yes",area:areaForm.elements.area.value.trim(),
+   mobility_interest:mobilityForm.elements.mobility.value==="yes",address:{street:addressForm.elements.street.value.trim(),
+   city:addressForm.elements.city.value.trim(),postal_code:addressForm.elements.postalCode.value.trim()}
+ });
+ const photoBase64=async blob=>{
+   const bytes=new Uint8Array(await blob.arrayBuffer());
+   let data="";for(let i=0;i<bytes.length;i+=32768)data+=String.fromCharCode(...bytes.subarray(i,i+32768));
+   return btoa(data);
+ };
+ const sendPortrait=async (u,portrait)=>client.storage.from("ovr-driver-portraits")
+   .upload(u.id+"/portrait.jpg",portrait,{upsert:true,contentType:"image/jpeg",cacheControl:"60"});
  authForm.addEventListener("submit", async e => {
    e.preventDefault();
    if(!accountMode){showStep("email");return;}
+   if(!photo){showStep("photo");report("Ajoutez votre portrait avant de terminer.");return;}
    const existing=accountMode==="existing",password=authForm.elements.password.value;
-   const question=authForm.elements.secretQuestion.value, answer=authForm.elements.secretAnswer.value.trim();
+   const question=authForm.elements.secretQuestion.value,answer=authForm.elements.secretAnswer.value.trim();
    const length=new TextEncoder().encode(answer).length;
    if(!question || length<12 || length>64){report("Choisissez une question et une réponse secrète de 12 à 64 octets.");return;}
    if(answer===password){report("La réponse secrète doit être différente de votre mot de passe.");return;}
-   if (!existing && password.length < 12) {report("Choisissez un mot de passe de 12 caractères minimum."); return;}
+   if(!existing && password.length<12){report("Choisissez un mot de passe de 12 caractères minimum.");return;}
    lock(authForm,true);
    try {
-     if (!existing) {
-       const result = await client.auth.signUp({email,password});
-       if (result.error) {report("La création du compte a échoué. Vérifiez le mot de passe ou réessayez."); return;}
-       if (!result.data?.session) {showAccountMode("existing","Confirmez votre adresse avec l’e-mail reçu, puis revenez ici et saisissez le mot de passe que vous venez de choisir.");report("Vérifiez votre boîte e-mail pour continuer."); return;}
-     } else {
-       const result=await client.auth.signInWithPassword({email,password});
-       if (result.error) {report("Connexion impossible. Vérifiez le mot de passe et la confirmation de votre adresse e-mail."); return;}
+     if(!existing){
+       if(!/^[0-9A-Fa-f]{32}$/.test(code)){report("Cette invitation nécessite une vérification par OVR avant de poursuivre.");return;}
+       report("Enregistrement sécurisé du dossier…");
+       const draft=await client.functions.invoke("driver-stage-signup",{body:{
+         email,code,firstName,lastName,preferences:preferences(),question,answer,photoBase64:await photoBase64(photo)
+       }});
+       const claim=draft.data?.claim;
+       if(draft.error||typeof claim!=="string"||!/^[0-9a-f]{48}$/.test(claim)){
+         report("Le dossier n’a pas pu être enregistré. Vérifiez votre invitation ou réessayez dans deux minutes.");return;
+       }
+       const result=await client.auth.signUp({email,password,options:{
+         data:{ovr_driver_draft_claim:claim},emailRedirectTo:location.origin+"/espace-chauffeur?confirmation=1"
+       }});
+       if(result.error||!result.data?.user||result.data.user.identities?.length===0){
+         report("La création du compte n’a pas pu être confirmée. Vérifiez votre boîte e-mail avant de réessayer.");return;
+       }
+       if(result.data.session){
+         await client.auth.signOut({scope:"local"});
+         report("La vérification de l’adresse e-mail n’est pas disponible. Contactez OVR.");return;
+       }
+       location.replace("/espace-chauffeur?inscription=verification");
+       return;
      }
+     const result=await client.auth.signInWithPassword({email,password});
+     if(result.error||!result.data?.user){report("Connexion impossible. Vérifiez le mot de passe et la confirmation de votre adresse e-mail.");return;}
      const configured=await client.rpc("ovr_driver_secret_enroll",{p_question_id:question,p_answer:answer,p_invitation_code:code});
      if(configured.error){report("La question secrète n’a pas pu être enregistrée.");return;}
      if(configured.data!==true){
        const check=await client.rpc("ovr_driver_secret_verify",{p_answer:answer});
        if(check.error||check.data!=="verified"){report(check.data==="try_later"?"Trop de tentatives. Réessayez dans 15 minutes.":"La réponse secrète ne correspond pas.");return;}
      }
-     authForm.elements.secretAnswer.value="";
-     showStep("photo");
+     if((await sendPortrait(result.data.user,photo)).error){report("La photo n’a pas été envoyée. Réessayez.");return;}
+     const saved=await client.rpc("ovr_driver_submit_onboarding",{p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:preferences()});
+     if(saved.error||saved.data!==true){report("Le profil n’a pas été transmis. Vérifiez votre invitation ou contactez OVR.");return;}
+     await client.auth.signOut({scope:"local"});
+     location.replace("/espace-chauffeur?inscription=transmise");
    } catch {report("Le service est momentanément indisponible. Réessayez.");}
-   finally {authForm.elements.password.value="";setPasswordShown(false);lock(authForm,false);}
+   finally{authForm.elements.password.value="";authForm.elements.secretAnswer.value="";setPasswordShown(false);lock(authForm,false);}
  });
 
  function showPreview(blob) {
@@ -143,19 +177,17 @@
  });
  photoForm.addEventListener("submit",async e=>{
    e.preventDefault(); if(!photo) return;
+   if(!retake){showStep("auth");return;}
    lock(photoForm,true);photoForm.elements.portrait.disabled=true;report("Envoi de la photo…");
    try {
      const {data:userData,error:userError}=await client.auth.getUser();
-     if(userError || !userData?.user) {report("Votre session a expiré. Reconnectez-vous avant d’envoyer la photo.");return;}
-     const upload=await client.storage.from("ovr-driver-portraits").upload(userData.user.id+"/portrait.jpg",photo,{upsert:true,contentType:"image/jpeg",cacheControl:"60"});
-     if(upload.error) {report("La photo n’a pas été envoyée. Vérifiez votre accès et réessayez.");return;}
-     const payload=retake ? {} : {p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:{missions:getChoices(missionForm,"mission"),days:getDriverDays(),periods:getChoices(periodForm,"period"),on_call:onCallForm.elements.onCall.value==="yes",area:areaForm.elements.area.value.trim(),mobility_interest:mobilityForm.elements.mobility.value==="yes",address:{street:addressForm.elements.street.value.trim(),city:addressForm.elements.city.value.trim(),postal_code:addressForm.elements.postalCode.value.trim()}}};
-     const result=await client.rpc("ovr_driver_submit_onboarding",payload);
-     if(result.error || result.data!==true) {report("Le profil n’a pas été transmis. Vérifiez votre invitation ou contactez OVR.");return;}
-     photo=null;code=null;showPreview(null);photoForm.reset();photoForm.hidden=true;byId("driver-invite-done").hidden=false;
-     report("Votre photo a été transmise. OVR la vérifiera avant d’activer votre profil.");
-   } catch {report("Le service est momentanément indisponible. Réessayez.");}
-   finally {lock(photoForm,false);photoButton.disabled=!photo;photoForm.elements.portrait.disabled=false;}
+     if(userError||!userData?.user){report("Votre session a expiré. Reconnectez-vous avant d’envoyer la photo.");return;}
+     if((await sendPortrait(userData.user,photo)).error){report("La photo n’a pas été envoyée. Réessayez.");return;}
+     const result=await client.rpc("ovr_driver_submit_onboarding",{});
+     if(result.error||result.data!==true){report("La nouvelle photo n’a pas été confirmée. Contactez OVR si le problème persiste.");return;}
+     location.replace("/espace-chauffeur");
+   }catch{report("Le service est momentanément indisponible. Réessayez.");}
+   finally{lock(photoForm,false);photoButton.disabled=!photo;photoForm.elements.portrait.disabled=false;}
  });
  if(new URLSearchParams(location.search).get("photo")==="remplacer") {
    welcome.hidden=true;
