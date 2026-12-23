@@ -36,80 +36,138 @@
     finally {button.disabled=false;}
   });
   (() => {
-    const refresh = document.getElementById("ovr-driver-review-refresh");
-    if (!refresh) return;
-    const day = document.getElementById("ovr-driver-filter-day"), period = document.getElementById("ovr-driver-filter-period");
-    let rows = null;
-    const list = document.getElementById("ovr-driver-review-list");
-    const renderNote = (el,msg) => {el.textContent=msg;};
-    const names={"missions":{"with_customer":"Raccompagner un client chez lui dans sa voiture","vehicle_only":"Conduire la voiture d’un client sans lui à bord"},"days":{"mon":"Lundi","tue":"Mardi","wed":"Mercredi","thu":"Jeudi","fri":"Vendredi","sat":"Samedi","sun":"Dimanche"},"periods":{"morning":"Matin","afternoon":"Après-midi","evening":"Soir","night":"Nuit"}};
-    const render=()=>{
-      if(!rows)return;
-      const filtered=rows.filter(row=>{
-        const p=row.onboarding_preferences||{}, selected=Array.isArray(p.periods)?p.periods:[];
-        return (!day.value || (Array.isArray(p.days)&&p.days.includes(day.value))) &&
-          (!period.value || (period.value==="daytime" ? selected.includes("morning")||selected.includes("afternoon") : selected.includes(period.value)));
-      });
-      if(!filtered.length){renderNote(list,rows.length?"Aucun chauffeur ne correspond à ces filtres.":"Aucun profil chauffeur.");return;}
-      list.replaceChildren();
-      for(const row of filtered){
-        const card=document.createElement("article");
-        card.className="portal-card";
-        const title=document.createElement("h3");title.textContent=row.first_name+" "+row.last_name;
-        const status=document.createElement("p");status.setAttribute("role","status");
-        card.append(title,status);list.append(card);
-        const info=document.createElement("dl");info.className="admin-booking-details";
-        const line=(label,value)=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"Non renseigné";info.append(dt,dd);};
-        const prefs=row.onboarding_preferences||{};
-        const labels=(key)=>Array.isArray(prefs[key])?prefs[key].map(value=>names[key][value]).filter(Boolean).join(" · "):"";
-        line("Adresse e-mail",row.email);
-        line("Missions choisies",labels("missions"));
-        line("Jours disponibles",labels("days"));
-        line("Moments disponibles",labels("periods"));
-        line("Secteur de départ",typeof prefs.area==="string"?prefs.area:"");
-        line("Intérêt pour la location vélo ou trottinette",typeof prefs.mobility_interest==="boolean"?(prefs.mobility_interest?"Oui":"Non"):"Non renseigné");
-        line("Intérêt pour l’astreinte",typeof prefs.on_call==="boolean"?(prefs.on_call?"Oui":"Non"):"Non renseigné");
-        card.append(info);
-        if(row.state==="active"){status.textContent="Profil actif";continue;}
-        if(row.state==="suspended"){status.textContent="Profil suspendu";continue;}
-        if(row.photo_status==="rejected"){status.textContent="En attente d’une nouvelle photo : "+(row.photo_reason||"photo à remplacer");continue;}
-        const show=document.createElement("button");show.type="button";show.className="button button-secondary";show.textContent="Voir la photo";
-        const img=document.createElement("img");img.hidden=true;img.alt="Portrait proposé par le chauffeur";img.style.cssText="display:block;max-width:min(100%,240px);height:auto;margin:12px 0";
-        img.style.display="none";img.referrerPolicy="no-referrer";
-        const approve=document.createElement("button");approve.type="button";approve.className="button button-primary";approve.textContent="Valider la photo";approve.disabled=true;
-        const reject=document.createElement("button");reject.type="button";reject.className="button button-secondary";reject.textContent="Refuser la photo";reject.disabled=true;
-        img.addEventListener("load",()=>{img.hidden=false;img.style.display="block";approve.disabled=false;reject.disabled=false;status.textContent="";});
-        img.addEventListener("error",()=>{img.hidden=true;img.style.display="none";status.textContent="L’aperçu n’a pas pu être chargé.";approve.disabled=true;reject.disabled=true;});
-        show.addEventListener("click",async()=>{
-          show.disabled=true;
-          try {
-            const result=await client.storage.from("ovr-driver-portraits").createSignedUrl(row.user_id+"/portrait.jpg",120);
-            if(result.error||!result.data?.signedUrl){status.textContent="Photo indisponible.";return;}
-            status.textContent="Chargement de la photo…";img.src=result.data.signedUrl;
-          } catch {status.textContent="Photo indisponible.";} finally {show.disabled=false;}
-        });
-        const review=async accepted=>{
+    const byId=id=>document.getElementById(id);
+    const refresh=byId("ovr-driver-review-refresh");
+    if(!refresh)return;
+    const day=byId("ovr-driver-filter-day"),moment=byId("ovr-driver-filter-period"),filterStatus=byId("ovr-driver-filter-status");
+    const list=byId("ovr-driver-review-list"),notice=byId("ovr-driver-directory-status");
+    const prev=byId("ovr-driver-page-prev"),next=byId("ovr-driver-page-next");
+    const names={"days":{"mon":"Lundi","tue":"Mardi","wed":"Mercredi","thu":"Jeudi","fri":"Vendredi","sat":"Samedi","sun":"Dimanche"},"periods":{"morning":"Matin","afternoon":"Après-midi","evening":"Soir","night":"Nuit"},"missions":{"with_customer":"Raccompagner un client chez lui dans sa voiture","vehicle_only":"Conduire la voiture d’un client sans lui à bord"}};
+    let rows=null,page=0,renderId=0;const limit=18;
+    const name=row=>[row.first_name,row.last_name].filter(Boolean).join(" ")||"Chauffeur";
+    const state=row=>row.state==="active"?"active":row.state==="suspended"?"suspended":row.photo_status==="rejected"?"rejected":"awaiting";
+    const stateName=row=>({active:"Actif",suspended:"Suspendu",rejected:"Photo à remplacer",awaiting:"À vérifier"})[state(row)];
+    const say=msg=>{notice.textContent=msg;};
+    const node=(type,value,style)=>{const e=document.createElement(type);if(value)e.textContent=value;if(style)e.className=style;return e;};
+    const button=(value,style="button button-secondary")=>{const e=node("button",value,style);e.type="button";return e;};
+    const format=(row,key)=>Array.isArray(row.onboarding_preferences?.[key])?row.onboarding_preferences[key].map(value=>names[key][value]).filter(Boolean).join(" · "):"";
+    const yesno=value=>typeof value==="boolean"?(value?"Oui":"Non"):"Non renseigné";
+    const canReview=row=>row.state==="pending"&&row.photo_status==="pending";
+    let modal;
+    async function sendApproval(row,status,panel){
+      status.textContent="Profil validé. Envoi de l’e-mail de confirmation…";
+      let delivery;
+      try{delivery=await client.functions.invoke("driver-account-approved-email",{body:{user_id:row.user_id}});}catch{}
+      if(!delivery?.error&&delivery?.data?.sent===true){
+        status.textContent=delivery.data.already_sent?"Profil validé. L’e-mail de confirmation avait déjà été envoyé.":"Profil validé. E-mail de confirmation envoyé.";
+        return true;
+      }
+      status.textContent=delivery?.data?.status==="manual_review"?"Profil validé. L’envoi a un statut incertain : à vérifier avant de le relancer.":"Profil validé. L’envoi de l’e-mail n’est pas confirmé.";
+      if(delivery?.data?.status!=="manual_review"){
+        const retry=button("Réessayer l’envoi");
+        retry.addEventListener("click",()=>{retry.remove();void sendApproval(row,status,panel);});
+        panel.append(retry);
+      }
+      return false;
+    }
+    function open(row,{review=false}={}){
+      modal?.close();
+      modal=node("dialog",null,"ovr-driver-dialog");
+      modal.setAttribute("aria-label","Fiche chauffeur : "+name(row));
+      const panel=node("div",null,"ovr-driver-dialog-panel"), close=button("Fermer");
+      const heading=node("h3",name(row));panel.append(heading,node("p",stateName(row)),close);
+      close.addEventListener("click",()=>modal?.close());
+      const status=node("p");status.setAttribute("role","status");panel.append(status);
+      const details=node("dl",null,"admin-booking-details");
+      const line=(label,value)=>details.append(node("dt",label),node("dd",value||"Non renseigné"));
+      const p=row.onboarding_preferences||{};
+      line("Adresse e-mail",row.email);
+      line("Missions choisies",format(row,"missions"));
+      line("Jours disponibles",format(row,"days"));
+      line("Moments disponibles",format(row,"periods"));
+      line("Secteur de départ",typeof p.area==="string"?p.area:"");
+      line("Astreinte",yesno(p.on_call));
+      line("Intérêt pour la location vélo ou trottinette",yesno(p.mobility_interest));
+      if(row.photo_reason)line("Motif du refus de la photo",row.photo_reason);
+      panel.append(details);
+      if(row.photo_status){
+        const img=node("img",null,"ovr-driver-portrait-large");img.alt="Portrait du chauffeur";img.referrerPolicy="no-referrer";img.hidden=true;
+        panel.append(img);
+        const approve=button("Valider le profil","button button-primary"),reject=button("Refuser la photo");
+        if(canReview(row)){approve.disabled=true;reject.disabled=true;panel.append(approve,reject);}
+        img.addEventListener("load",()=>{img.hidden=false;approve.disabled=false;reject.disabled=false;});
+        img.addEventListener("error",()=>{status.textContent="Aperçu de la photo indisponible.";approve.disabled=true;reject.disabled=true;});
+        const portrait=async()=>{
+          try{const result=await client.storage.from("ovr-driver-portraits").createSignedUrl(row.user_id+"/portrait.jpg",120);
+          if(result.error||!result.data?.signedUrl)throw new Error();
+          img.src=result.data.signedUrl;}catch{status.textContent="Aperçu de la photo indisponible.";}
+        };
+        portrait();
+        const decide=async accepted=>{
+          if(accepted&&!window.confirm("Valider le profil de "+name(row)+" ?"))return;
           const reason=accepted?null:window.prompt("Motif à afficher au chauffeur (300 caractères maximum) :");
           if(!accepted && (!reason?.trim()||reason.trim().length>300))return;
           approve.disabled=true;reject.disabled=true;
           try{
             const r=await client.rpc("ovr_driver_admin_photo_review",{p_user_id:row.user_id,p_approved:accepted,p_reason:reason?.trim()??null});
-            if(r.error||!r.data){status.textContent="Décision non enregistrée. Actualisez la liste.";approve.disabled=false;reject.disabled=false;return;}
+            if(r.error||!r.data)throw new Error();
             row.state=accepted?"active":"pending";row.photo_status=accepted?"approved":"rejected";row.photo_reason=reason?.trim()||null;
-            status.textContent=accepted?"Photo validée. Profil chauffeur actif.":"Photo refusée. Le chauffeur pourra la remplacer.";
-            img.remove();show.remove();approve.remove();reject.remove();
+            status.textContent=accepted?"Profil chauffeur validé.":"Photo refusée. Le chauffeur pourra la remplacer.";
+            approve.remove();reject.remove();render();if(accepted)await sendApproval(row,status,panel);
           }catch{status.textContent="Décision non enregistrée.";approve.disabled=false;reject.disabled=false;}
         };
-        approve.addEventListener("click",()=>review(true));reject.addEventListener("click",()=>review(false));
-        card.append(show,img,approve,reject);
+        approve.addEventListener("click",()=>decide(true));reject.addEventListener("click",()=>decide(false));
       }
-    };
-    day.addEventListener("change",render);period.addEventListener("change",render);
+      const opened=modal;
+      panel.append(node("p",review?"Vérifiez la photo avant de valider le profil.":"",null));
+      opened.append(panel);document.body.append(opened);
+      opened.addEventListener("close",()=>{opened.remove();if(modal===opened)modal=null;});
+      opened.showModal();
+    }
+    function render(){
+      const id=++renderId;if(!rows)return;
+      const filtered=rows.filter(row=>{
+        const p=row.onboarding_preferences||{}, selected=Array.isArray(p.periods)?p.periods:[];
+        return (!day.value || (Array.isArray(p.days)&&p.days.includes(day.value))) &&
+          (!moment.value || (moment.value==="daytime" ? selected.includes("morning")||selected.includes("afternoon") : selected.includes(moment.value))) &&
+          (!filterStatus.value||state(row)===filterStatus.value);
+      });
+      list.replaceChildren();page=Math.min(page,Math.max(0,Math.ceil(filtered.length/limit)-1));
+      prev.hidden=page===0;next.hidden=(page+1)*limit>=filtered.length;
+      if(!filtered.length){say(rows.length?"Aucun chauffeur ne correspond à ces filtres.":"Aucun profil chauffeur.");return;}
+      say(filtered.length===1?"1 chauffeur":filtered.length+" chauffeurs");
+      const avatars=new Map();
+      for(const row of filtered.slice(page*limit,(page+1)*limit)){
+        const item=node("article",null,"ovr-driver-row");
+        const avatar=node("div",null,"ovr-driver-avatar");avatar.setAttribute("aria-hidden","true");
+        const initials=[row.first_name,row.last_name].filter(Boolean).map(s=>s.trim().slice(0,1)).join("").toUpperCase()||"OVR";
+        avatar.append(node("span",initials));
+        if(row.photo_status){
+          const img=node("img");img.alt="";img.referrerPolicy="no-referrer";img.hidden=true;
+          img.addEventListener("load",()=>{img.hidden=false;});img.addEventListener("error",()=>{img.hidden=true;});
+          avatar.append(img);avatars.set(row.user_id+"/portrait.jpg",img);
+        }
+        const identity=node("div",null,"ovr-driver-identity");
+        identity.append(node("strong",name(row)),node("small",row.email||""));
+        const status=node("span",stateName(row),"ovr-driver-badge ovr-driver-badge-"+state(row));
+        const actions=node("div",null,"ovr-driver-actions");
+        if(canReview(row)){const validate=button("Valider","button button-primary");validate.addEventListener("click",()=>open(row,{review:true}));actions.append(validate);}
+        const detail=button("Ouvrir");detail.setAttribute("aria-label","Ouvrir la fiche de "+name(row));detail.addEventListener("click",()=>open(row));actions.append(detail);
+        item.append(avatar,identity,status,actions);list.append(item);
+      }
+      if(avatars.size)client.storage.from("ovr-driver-portraits").createSignedUrls([...avatars.keys()],120).then(({data,error})=>{
+        if(id!==renderId||error||!Array.isArray(data))return;
+        for(const row of data){const img=avatars.get(row.path);if(img&&row.signedUrl&&!row.error)img.src=row.signedUrl;}
+      }).catch(()=>{});
+    }
+    for(const filter of [day,moment,filterStatus])filter.addEventListener("change",()=>{page=0;render();});
+    prev.addEventListener("click",()=>{page=Math.max(0,page-1);render();});
+    next.addEventListener("click",()=>{page++;render();});
     refresh.addEventListener("click",async()=>{
-      renderNote(list,"Chargement…");refresh.disabled=true;
+      say("Chargement…");refresh.disabled=true;
       try{const {data,error}=await client.rpc("ovr_driver_admin_profile_list");
-        if(error||!Array.isArray(data))throw new Error();rows=data;render();
-      }catch{renderNote(list,"Impossible de charger les profils.");}finally{refresh.disabled=false;}
+        if(error||!Array.isArray(data))throw new Error();rows=data;page=0;render();
+      }catch{say("Impossible de charger les profils.");}finally{refresh.disabled=false;}
     });
   })();
   function setupAdminNavigation() {
@@ -140,6 +198,7 @@
       button.addEventListener("click", () => {
         content.querySelectorAll("[data-admin-page]").forEach((page) => { page.hidden = page.dataset.adminPage !== key; });
         nav.querySelectorAll("[data-admin-nav]").forEach((item) => item.setAttribute("aria-current", item.dataset.adminNav === key ? "page" : "false"));
+        if(key==="drivers")document.getElementById("ovr-driver-review-refresh")?.click();
       });
     });
     content.querySelectorAll(":scope > .portal-card:not([data-admin-page])").forEach((card) => { card.dataset.adminPage = "overview"; card.hidden = true; });
