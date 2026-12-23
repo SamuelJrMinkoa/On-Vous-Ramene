@@ -72,7 +72,7 @@
     let panel = document.getElementById("admin-customer-booking-action");
     if (!panel) {
       panel = document.createElement("section"); panel.id = "admin-customer-booking-action"; panel.className = "portal-card admin-booking-action";
-      panel.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATION MY OVR</p><h2>Traitement sécurisé d’une demande</h2></div></div><p class="portal-copy" data-booking-action-notice>Chargement de la demande…</p><dl class="admin-booking-details" data-booking-action-details></dl><label class="admin-booking-reason-wrap" data-booking-reason-wrap hidden>Motif obligatoire du refus<textarea data-booking-reason rows="3" maxlength="2000"></textarea></label><div class="myovr-booking-actions admin-booking-actions"><button class="button button-secondary" type="button" data-booking-admin-action="under_review">Étudier la demande</button><button class="button button-primary" type="button" data-booking-admin-action="accepted">Accepter</button><button class="button button-danger" type="button" data-booking-admin-action="refused">Refuser</button><button class="button button-secondary" type="button" data-booking-admin-action="in_progress">Course en cours</button><button class="button button-secondary" type="button" data-booking-admin-action="completed">Terminer la course</button></div>';
+      panel.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATION MY OVR</p><h2>Traitement sécurisé d’une demande</h2></div></div><p class="portal-copy" data-booking-action-notice>Chargement de la demande…</p><dl class="admin-booking-details" data-booking-action-details></dl><label class="admin-booking-reason-wrap" data-booking-reason-wrap hidden>Motif obligatoire du refus<textarea data-booking-reason rows="3" maxlength="2000"></textarea></label><div class="myovr-booking-actions admin-booking-actions"><button class="button button-secondary" type="button" data-booking-admin-action="under_review">Étudier la demande</button><button class="button button-primary" type="button" data-booking-admin-action="accepted">Accepter</button><button class="button button-danger" type="button" data-booking-admin-action="refused">Refuser</button></div>';
       workspace.prepend(panel);
     }
     panel = panel.cloneNode(true);
@@ -83,7 +83,10 @@
       const { data: row, error } = await client.from("customer_bookings").select("id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,customer_first_name,customer_last_name,customer_email,customer_phone,preferred_valet,additional_info,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference").eq("id", id).maybeSingle();
       if (error) throw error;
       if (!row) throw new Error("Réservation introuvable ou accès refusé.");
-      noticeNode.textContent = `${row.reservation_number} · statut actuel : ${bookingLabels[row.status] || row.status}. Choisissez une action, puis confirmez-la.`;
+      const showDecisionActions = quickBookingChoices(row.status).length > 0;
+      const decisionPanel = panel.querySelector(".admin-booking-actions");
+      if (decisionPanel) { decisionPanel.hidden = !showDecisionActions; if (!showDecisionActions) decisionPanel.replaceChildren(); }
+      noticeNode.textContent = `${row.reservation_number} · statut actuel : ${bookingLabels[row.status] || row.status}.${showDecisionActions ? " Choisissez une action, puis confirmez-la." : ""}`;
       const vehicle = row.vehicle_snapshot || {};
       const values = [
         ["Client", [row.customer_first_name, row.customer_last_name].filter(Boolean).join(" ") || "Non renseigné"], ["Téléphone", row.customer_phone], ["E-mail", row.customer_email],
@@ -105,7 +108,7 @@
         reasonWrap.hidden = status !== "refused";
         const reason = panel.querySelector("[data-booking-reason]").value.trim();
         if (status === "refused" && reason.length < 3) { noticeNode.textContent = "Saisissez le motif du refus avant de continuer."; panel.querySelector("[data-booking-reason]").focus(); return; }
-        const confirmation = status === "accepted" ? "Confirmer l’acceptation et envoyer l’e-mail au client ?" : status === "refused" ? "Confirmer le refus et envoyer son motif au client ?" : status === "under_review" ? "Passer la demande en cours d’étude et prévenir le client ?" : status === "in_progress" ? "Indiquer que la course a commencé ?" : "Confirmer que la course est terminée ?";
+        const confirmation = status === "accepted" ? "Confirmer l’acceptation et envoyer l’e-mail au client ?" : status === "refused" ? "Confirmer le refus et envoyer son motif au client ?" : "Passer la demande en cours d’étude et prévenir le client ?";
         if (!window.confirm(confirmation)) return;
         panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.disabled = true; });
         try {
@@ -118,7 +121,7 @@
         } catch (actionError) { noticeNode.textContent = actionError.message || "La demande n’a pas pu être traitée."; panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.disabled = false; }); }
       }));
       const intent = params.get("booking_action");
-      if (intent && ["accepted", "under_review", "refused", "in_progress", "completed"].includes(intent)) {
+      if (showDecisionActions && intent && ["accepted", "under_review", "refused"].includes(intent)) {
         panel.querySelector(`[data-booking-admin-action="${intent}"]`)?.classList.add("is-email-action");
         if (intent === "refused") reasonWrap.hidden = false;
       }
@@ -126,12 +129,15 @@
   }
 
   function quickBookingChoices(status) {
-    if (!["pending_validation", "under_review"].includes(status)) return [];
-    return [["accepted", "Accepter"], ["under_review", "Étudier la demande"], ["refused", "Refuser"]].filter(([value]) => value !== status);
+    if (status !== "pending_validation") return [];
+    return [["accepted", "Accepter"], ["under_review", "Étudier la demande"], ["refused", "Refuser"]];
   }
   function quickBookingActions(booking) {
     const choices = quickBookingChoices(booking.status);
-    if (!choices.length) return '<span class="admin-quick-booking-muted">—</span>';
+    if (!choices.length) {
+      const decisions = { accepted: "Acceptée", under_review: "En cours d’étude", refused: "Refusée" };
+      return decisions[booking.status] ? `<strong>${decisions[booking.status]}</strong>` : '<span class="admin-quick-booking-muted">—</span>';
+    }
     return `<select class="admin-status-select" data-quick-booking-id="${txt(booking.id)}" aria-label="Actions pour la réservation ${txt(booking.reservation_number)}"><option value="">Choisir une action</option>${choices.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select>`;
   }
   async function loadData() {
