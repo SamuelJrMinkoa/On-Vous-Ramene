@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=2" defer></script></head><body><main class="account-page" id="driver-invite-flow">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=3" defer></script></head><body><main class="account-page" id="driver-invite-flow">
 <a class="portal-text-button" href="/espace-chauffeur">Retour à mon espace chauffeur</a>
 <p class="eyebrow">NOUVEAU CHAUFFEUR</p><h1>Bienvenue chez On Vous Ramène</h1>
 
@@ -22,6 +22,11 @@
 <button class="button button-secondary" type="submit" value="existing">J’ai déjà un compte OVR</button>
 <p class="driver-step-note">Après avoir confirmé votre e-mail, revenez sur cette page, renseignez de nouveau votre code et choisissez « J’ai déjà un compte OVR » pour activer votre profil.</p>
 </form>
+<form id="driver-invite-photo" class="portal-form account-form" hidden>
+<h2>Ajoutez votre photo de profil</h2><div class="driver-photo-layout"><div><p><strong>Choisissez un portrait professionnel</strong></p><ul><li>Une seule personne, face à l’objectif.</li><li>Visage bien dégagé, bien éclairé et net.</li><li>Tenue soignée et fond simple.</li><li>Pas de photo de vacances, de lunettes de soleil ni de filtre.</li></ul></div><div>
+<label>Choisir une photo<input name="portrait" type="file" accept="image/jpeg,image/png,image/webp" required></label><img id="driver-photo-preview" alt="Aperçu de votre photo de profil" hidden></div></div>
+<p>Votre photo est vérifiée par OVR avant d’activer votre profil.</p>
+<button class="button button-primary" type="submit" disabled>Suivant</button></form>
 <p id="driver-invite-done" hidden><a class="button button-primary" href="/espace-chauffeur">Accéder à mon espace chauffeur</a></p>
 </section>
 </main></body></html>

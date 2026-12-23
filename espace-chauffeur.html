@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mon espace chauffeur | OVR</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/my-ovr-dashboard.css?v=20261223-booking-action-buttons">
-<style>#driver-login[hidden],#driver-signout[hidden]{display:none!important}.driver-login-layout .account-brand img{width:128px;height:auto}.driver-login-layout .myovr-login-visual img{object-position:center 35%}.driver-login-layout #driver-status:empty{display:none}.driver-login-layout .driver-back{display:inline-block;margin-top:1.2rem}</style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-portal.js" defer></script></head>
+<style>#driver-login[hidden],#driver-signout[hidden],#driver-replace-photo[hidden]{display:none!important}.driver-login-layout .account-brand img{width:128px;height:auto}.driver-login-layout .myovr-login-visual img{object-position:center 35%}.driver-login-layout #driver-status:empty{display:none}.driver-login-layout .driver-back{display:inline-block;margin-top:1.2rem}</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-portal.js?v=20261223-photo" defer></script></head>
 <body><main class="account-page portal-account-page">
 <div class="myovr-login-layout driver-login-layout">
 <aside class="myovr-login-visual" aria-label="Bienvenue chez OVR">
@@ -23,6 +23,7 @@
 <p class="account-switch"><a class="button button-secondary" href="/nouveau-chauffeur">Nouveau chauffeur</a></p>
 </form>
 <button class="button button-secondary" id="driver-signout" type="button" hidden>Se déconnecter</button>
+<a class="button button-primary" id="driver-replace-photo" href="/nouveau-chauffeur?photo=remplacer" hidden>Remplacer ma photo</a>
 <noscript>Activez JavaScript pour accéder à l’espace chauffeur.</noscript>
 </div>
 <a class="portal-text-button driver-back" href="/devenir-voiturier.html">Retour à « Devenir voiturier »</a>

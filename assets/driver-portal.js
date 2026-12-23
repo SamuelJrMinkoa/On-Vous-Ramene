@@ -2,6 +2,7 @@
   const form = document.getElementById("driver-login");
   const status = document.getElementById("driver-status");
   const logout = document.getElementById("driver-signout");
+  const replacePhoto = document.getElementById("driver-replace-photo");
   const cfg = window.OVR_SUPABASE_CONFIG;
   if (!cfg?.url || !cfg?.anonKey || !window.supabase) {
     status.textContent = "Le service de connexion est momentanément indisponible.";
@@ -13,14 +14,20 @@
   async function render(session) {
     form.hidden = Boolean(session);
     logout.hidden = !session;
+    if (replacePhoto) replacePhoto.hidden = true;
     if (!session) { status.textContent = ""; return; }
     const { data, error } = await client.rpc("ovr_driver_profile_self");
     if (error) {
       status.textContent = "L’accès chauffeur ne peut pas être vérifié pour le moment.";
       return;
     }
+    if (data?.state === "pending" && data?.photo_status === "rejected") {
+      status.textContent = "Photo refusée : " + (data.photo_reason || "Veuillez envoyer une autre photo.");
+      if (replacePhoto) replacePhoto.hidden = false;
+      return;
+    }
     status.textContent = data?.state === "active" ? "Votre espace chauffeur est ouvert."
-      : data?.state === "pending" ? "Votre accès chauffeur est en attente de validation."
+      : data?.state === "pending" ? "Votre photo est en attente de validation par OVR."
       : "Ce compte ne dispose pas d’un accès chauffeur actif.";
   }
   form.addEventListener("submit", async (e) => {

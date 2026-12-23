@@ -35,6 +35,54 @@
     } catch { output.textContent="Impossible de générer le code. Réessayez."; }
     finally {button.disabled=false;}
   });
+  document.getElementById("ovr-driver-review-refresh")?.addEventListener("click", async () => {
+    const list = document.getElementById("ovr-driver-review-list");
+    const renderNote = (el,msg) => {el.textContent=msg;};
+    const load = async () => {
+      renderNote(list,"Chargement…");
+      const {data,error}=await client.rpc("ovr_driver_admin_photo_list");
+      if (error || !Array.isArray(data)) {renderNote(list,"Impossible de charger les profils.");return;}
+      if (!data.length) {renderNote(list,"Aucune photo à vérifier.");return;}
+      list.replaceChildren();
+      for(const row of data){
+        const card=document.createElement("article");
+        card.className="portal-card";
+        const title=document.createElement("h3");title.textContent=row.first_name+" "+row.last_name;
+        const status=document.createElement("p");status.setAttribute("role","status");
+        card.append(title,status);list.append(card);
+        if(row.photo_status==="rejected"){status.textContent="En attente d’une nouvelle photo : "+(row.photo_reason||"photo à remplacer");continue;}
+        const show=document.createElement("button");show.type="button";show.className="button button-secondary";show.textContent="Voir la photo";
+        const img=document.createElement("img");img.hidden=true;img.alt="Portrait proposé par le chauffeur";img.style.cssText="display:block;max-width:min(100%,240px);height:auto;margin:12px 0";
+        img.style.display="none";img.referrerPolicy="no-referrer";
+        const approve=document.createElement("button");approve.type="button";approve.className="button button-primary";approve.textContent="Valider la photo";approve.disabled=true;
+        const reject=document.createElement("button");reject.type="button";reject.className="button button-secondary";reject.textContent="Refuser la photo";reject.disabled=true;
+        img.addEventListener("load",()=>{img.hidden=false;img.style.display="block";approve.disabled=false;reject.disabled=false;status.textContent="";});
+        img.addEventListener("error",()=>{img.hidden=true;img.style.display="none";status.textContent="L’aperçu n’a pas pu être chargé.";approve.disabled=true;reject.disabled=true;});
+        show.addEventListener("click",async()=>{
+          show.disabled=true;
+          try {
+            const result=await client.storage.from("ovr-driver-portraits").createSignedUrl(row.user_id+"/portrait.jpg",120);
+            if(result.error||!result.data?.signedUrl){status.textContent="Photo indisponible.";return;}
+            status.textContent="Chargement de la photo…";img.src=result.data.signedUrl;
+          } catch {status.textContent="Photo indisponible.";} finally {show.disabled=false;}
+        });
+        const review=async accepted=>{
+          const reason=accepted?null:window.prompt("Motif à afficher au chauffeur (300 caractères maximum) :");
+          if(!accepted && (!reason?.trim()||reason.trim().length>300))return;
+          approve.disabled=true;reject.disabled=true;
+          try{
+            const r=await client.rpc("ovr_driver_admin_photo_review",{p_user_id:row.user_id,p_approved:accepted,p_reason:reason?.trim()??null});
+            if(r.error||!r.data){status.textContent="Décision non enregistrée. Actualisez la liste.";approve.disabled=false;reject.disabled=false;return;}
+            status.textContent=accepted?"Photo validée. Profil chauffeur actif.":"Photo refusée. Le chauffeur pourra la remplacer.";
+            img.remove();show.remove();approve.remove();reject.remove();
+          }catch{status.textContent="Décision non enregistrée.";approve.disabled=false;reject.disabled=false;}
+        };
+        approve.addEventListener("click",()=>review(true));reject.addEventListener("click",()=>review(false));
+        card.append(show,img,approve,reject);
+      }
+    };
+    try {await load();} catch {renderNote(list,"Impossible de charger les profils.");}
+  });
   function setupAdminNavigation() {
     if (workspace.dataset.navigationReady) return;
     workspace.dataset.navigationReady = "true";
