@@ -1,7 +1,7 @@
 begin;
 create table public.ovr_driver_secret_answers (
  user_id uuid primary key references auth.users(id) on delete cascade,
- question_id text not null check (question_id in ('phrase','surnom','mot')),
+ question_id text not null check (question_id in ('premier_amour','animal','equipe','pays','film','voiture')),
  answer_hash text not null,
  attempts smallint not null default 0,
  locked_until timestamptz
@@ -27,7 +27,7 @@ create function public.ovr_driver_secret_enroll(p_question_id text,p_answer text
  returns boolean language plpgsql security definer set search_path='' as $$
  declare v_id uuid:=auth.uid(); v_session uuid:=public.ovr_driver_current_session(); v_email text; v_created uuid;
  begin
-  if v_id is null or v_session is null or p_question_id is null or p_question_id not in ('phrase','surnom','mot')
+  if v_id is null or v_session is null or p_question_id is null or p_question_id not in ('premier_amour','animal','equipe','pays','film','voiture')
   or p_answer is null or octet_length(btrim(p_answer)) not between 12 and 64 then return false; end if;
   select lower(email) into v_email from auth.users where id=v_id and email_confirmed_at is not null;
   if not found or v_email is null then return false; end if;

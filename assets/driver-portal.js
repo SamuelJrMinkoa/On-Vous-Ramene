@@ -6,7 +6,7 @@
   const secretCheck=document.getElementById("driver-secret-check");
   const secretSetup=document.getElementById("driver-secret-setup");
   const secretQuestion=document.getElementById("driver-secret-question");
-  const questions={"phrase":"Quelle phrase secrète avez-vous choisie ?","surnom":"Quel surnom fictif avez-vous choisi ?","mot":"Quel mot de code avez-vous inventé ?"};
+  const questions={"premier_amour":"Quel était le prénom de votre première copine ?","animal":"Quel était le nom de votre premier animal de compagnie ?","equipe":"Quelle est votre équipe sportive préférée ?","pays":"Quel est le premier pays que vous avez visité ?","film":"Quel est votre film ou série préféré ?","voiture":"Quel était le modèle de votre première voiture ?"};
   const cfg = window.OVR_SUPABASE_CONFIG;
   if (!cfg?.url || !cfg?.anonKey || !window.supabase) {
     status.textContent = "Le service de connexion est momentanément indisponible.";
