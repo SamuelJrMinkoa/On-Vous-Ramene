@@ -107,10 +107,10 @@ Deno.serve(async (request) => {
   if (!systemWebhook && ((outbox.event_type === 'booking_created' && !isOwner && !isAdmin) || (outbox.event_type === 'status_changed' && !isAdmin))) return json(request, { error: 'Acc\u00e8s refus\u00e9.' }, 403);
   if (outbox.delivery_status === 'sent') return json(request, { sent: true, duplicate: true });
 
-  if (booking.vehicle_id && !booking.vehicle_snapshot?.registration) {
+  if (booking.vehicle_id && !Object.prototype.hasOwnProperty.call(booking.vehicle_snapshot || {}, 'registration')) {
     const { data: vehicle, error: vehicleError } = await adminClient.from('customer_vehicles')
       .select('registration').eq('id', booking.vehicle_id).eq('user_id', booking.user_id).maybeSingle();
-    if (vehicleError) return json(request, { error: 'Les informations du véhicule n’ont pas pu être lues.' }, 500);
+    if (vehicleError) console.error('OVR booking optional registration lookup failed', vehicleError.code || 'database');
     booking.vehicle_snapshot = { ...(booking.vehicle_snapshot || {}), registration: vehicle?.registration || '' };
   }
 
