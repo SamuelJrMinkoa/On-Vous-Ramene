@@ -19,3 +19,5 @@ body.driver-onboarding-page{min-height:100vh;min-height:100svh;color:#102747;bac
 .driver-onboarding #driver-invite-status:not(:empty){border-radius:10px;background:#edf6ff;padding:11px 13px;color:#163e73;margin:0 0 16px}
 .driver-onboarding #driver-invite-status:empty{display:none}
 @media(max-width:680px){.driver-onboarding-grid{grid-template-columns:minmax(0,1fr);gap:10px}.driver-onboarding-guide{grid-row:2;display:flex;align-items:center;justify-content:center;gap:8px}.driver-onboarding-guide img{width:52px;margin:0}.driver-onboarding .driver-onboarding-card{border-radius:19px}}
+
+@media (prefers-reduced-motion:no-preference) and (min-width:681px){.driver-onboarding-guide img{transform-origin:50% 88%;animation:driver-guide-hello 1.65s ease-in-out 2}@keyframes driver-guide-hello{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-5px) rotate(2deg)}72%{transform:translateY(0) rotate(-1deg)}}
