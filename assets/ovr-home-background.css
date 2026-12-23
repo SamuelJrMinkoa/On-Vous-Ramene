@@ -33,4 +33,18 @@ body.ovr-home-fade .home-mascot{padding-top:106px}
 body.ovr-home-fade .home-social-links{bottom:82px}
 @media(max-width:700px){body.ovr-home-fade .home-social-links{bottom:92px}}
 
-.ovr-estimator-myovr{margin-block:0 10px;text-align:center;color:#fff;font:650 clamp(15px,1.6vw,18px)/1.5 Manrope,var(--font-display),sans-serif}.ovr-estimator-myovr a{color:#c9e7ff;text-decoration:underline;text-underline-offset:.2em;font-weight:800}
+
+/* myOVR visual introduction: original logo, illustrative interface and no people. */
+.ovr-myovr-showcase{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,.6fr);align-items:center;gap:clamp(28px,6vw,80px);max-width:970px;margin-block:12px 40px;padding:12px 0;color:#fff}
+.ovr-myovr-showcase-logo{display:block;width:clamp(120px,17vw,185px);height:auto;margin-bottom:14px}
+.ovr-myovr-showcase h2{font-size:clamp(32px,5.2vw,58px);line-height:1.04;letter-spacing:-.055em;margin:0 0 14px}
+.ovr-myovr-showcase-punch{font-size:clamp(18px,2.65vw,28px);font-weight:800;color:#cce7ff;line-height:1.25;margin:0 0 9px}
+.ovr-myovr-showcase-detail{color:#f2f8ff;font-size:clamp(15px,1.6vw,18px);line-height:1.6;max-width:35ch;margin:0}
+.ovr-myovr-phone{position:relative;justify-self:center;width:min(220px,100%);padding:7px;border:1px solid rgba(202,228,255,.66);border-radius:28px;background:#0c122d;box-shadow:0 14px 34px rgba(4,10,26,.52),0 0 42px rgba(150,190,255,.22)}
+.ovr-myovr-phone-island{position:absolute;z-index:1;top:14px;left:50%;width:43px;height:9px;border-radius:10px;background:#13182c;transform:translateX(-50%)}
+.ovr-myovr-phone-screen{display:grid;gap:8px;min-height:256px;padding:30px 14px 15px;border-radius:21px;background:linear-gradient(155deg,#fcfdff 43%,#e3eafe);color:#172a55;font-family:Manrope,var(--font-display),sans-serif}
+.ovr-myovr-phone-screen>img{width:68px;height:auto}.ovr-myovr-phone-kicker{font-size:7px;letter-spacing:.12em;font-weight:800;color:#5235a2}
+.ovr-myovr-phone-screen>strong{font-size:17px;line-height:1.15;letter-spacing:-.03em}
+.ovr-myovr-phone-field{display:flex;align-items:center;gap:6px;padding:7px 6px;border:1px solid #d7dff4;border-radius:8px;background:white;font-size:9px;font-weight:700}
+.ovr-myovr-phone-field>span{width:6px;height:6px;border-radius:50%;background:#6656cc}.ovr-myovr-phone-preview{border-radius:8px;background:#5228a5;color:#fff;text-align:center;padding:6px;font-size:9px;font-weight:800}
+@media(max-width:610px){.ovr-myovr-showcase{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:22px;margin-block:12px 28px}.ovr-myovr-showcase-logo,.ovr-myovr-showcase-detail{margin-inline:auto}.ovr-myovr-phone{width:min(192px,100%)}.ovr-myovr-phone-screen{text-align:left}}
