@@ -3,6 +3,7 @@
   const status = document.getElementById("driver-status");
   const logout = document.getElementById("driver-signout");
   const replacePhoto = document.getElementById("driver-replace-photo");
+  const draftRetry=document.getElementById("driver-draft-retry");
   const secretCheck=document.getElementById("driver-secret-check");
   const secretSetup=document.getElementById("driver-secret-setup");
   const secretQuestion=document.getElementById("driver-secret-question");
@@ -20,10 +21,19 @@
     form.hidden = Boolean(session);
     logout.hidden = !session;
     if (replacePhoto) replacePhoto.hidden = true;
+    draftRetry.hidden=true;
     secretCheck.hidden=true;secretSetup.hidden=true;
     if (!session) {
       status.textContent = ["confirmer","verification"].includes(postSignup) ? "Merci de valider votre e-mail. Ouvrez le lien reçu, puis connectez-vous ici." : ["recue","transmise"].includes(postSignup) ? "Votre dossier a bien été reçu. Connectez-vous pour suivre sa validation par OVR." : "";
       return;
+    }
+    if(typeof window.ovrResumeDriverRegistration==="function"){
+      let draft;
+      try{draft=await window.ovrResumeDriverRegistration(client);}catch{draft="retryable";}
+      if(draft==="retryable"){
+        status.textContent="Votre dossier est enregistré mais n’a pas encore pu être finalisé. Réessayez.";
+        draftRetry.hidden=false;return;
+      }
     }
     const { data, error } = await client.rpc("ovr_driver_profile_self");
     if (error) {
@@ -77,6 +87,7 @@
     }catch{status.textContent="Le service est momentanément indisponible. Réessayez.";}
     finally{f.elements.secretAnswer.value="";button.disabled=false;}
   });
+  draftRetry.addEventListener("click",async()=>{draftRetry.disabled=true;try{const {data}=await client.auth.getSession();await render(data.session);}finally{draftRetry.disabled=false;}});
   logout.addEventListener("click", async () => {
     const { error } = await client.auth.signOut({ scope: "local" });
     if (error) { status.textContent = "Déconnexion impossible. Réessayez."; return; }
