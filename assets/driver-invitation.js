@@ -1,6 +1,9 @@
 (() => {
  const byId = id => document.getElementById(id);
  const codeForm = byId("driver-invite-code"), profileForm = byId("driver-invite-profile"), authForm = byId("driver-invite-auth");
+ const passwordInput=byId("driver-create-password"), passwordEye=byId("driver-create-password-eye");
+ const setPasswordShown=(shown)=>{passwordInput.type=shown?"text":"password";passwordEye.dataset.visible=String(shown);passwordEye.setAttribute("aria-label",shown?"Masquer le mot de passe":"Afficher le mot de passe");};
+ passwordEye.addEventListener("click",()=>setPasswordShown(passwordInput.type==="password"));
  const notice = byId("driver-invite-status");
  const photoForm=byId("driver-invite-photo"), preview=byId("driver-photo-preview");
  const photoButton=photoForm.querySelector("button");
@@ -20,6 +23,7 @@
  const steps={welcome,email:emailForm,code:codeForm,profile:profileForm,auth:authForm,photo:photoForm};
  function showStep(key) {
    for(const [name,step] of Object.entries(steps))step.hidden=name!==key;
+   if(key!=="auth")setPasswordShown(false);
    report("");
    const el=steps[key].querySelector(key==="welcome"?"button":"input");
    el?.focus();
@@ -84,7 +88,7 @@
      authForm.elements.secretAnswer.value="";
      showStep("photo");
    } catch {report("Le service est momentanément indisponible. Réessayez.");}
-   finally {authForm.elements.password.value=""; lock(authForm,false);}
+   finally {authForm.elements.password.value="";setPasswordShown(false);lock(authForm,false);}
  });
 
  function showPreview(blob) {
