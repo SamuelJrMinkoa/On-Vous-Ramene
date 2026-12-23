@@ -66,6 +66,7 @@
         line("Missions choisies",labels("missions"));
         line("Jours disponibles",labels("days"));
         line("Moments disponibles",labels("periods"));
+        line("Secteur de départ",typeof prefs.area==="string"?prefs.area:"");
         line("Intérêt pour l’astreinte",typeof prefs.on_call==="boolean"?(prefs.on_call?"Oui":"Non"):"Non renseigné");
         card.append(info);
         if(row.state==="active"){status.textContent="Profil actif";continue;}
