@@ -7,8 +7,9 @@ body.driver-onboarding-page{min-height:100vh;min-height:100svh;color:#102747;bac
 .driver-onboarding-guide p{font-size:.92rem;font-weight:750;margin:0}
 .driver-onboarding .driver-onboarding-card{width:100%;margin:0;min-width:0;padding:clamp(24px,5vw,47px);border:1px solid #c6ddf7;border-radius:26px;background:#fff;color:#102747;box-shadow:0 20px 52px #20538d1f}
 .driver-onboarding .driver-onboarding-card .eyebrow{margin:0 0 7px;color:#245e9e;letter-spacing:.14em}
-.driver-onboarding .driver-onboarding-card h1{margin:0 0 22px;color:#122c53;font-size:clamp(27px,4vw,43px);line-height:1.05;letter-spacing:-.04em}
-.driver-onboarding .driver-onboarding-card h2{color:#122c53;font-size:clamp(20px,3vw,27px);line-height:1.23;letter-spacing:-.025em;margin:0 0 10px}
+.driver-onboarding .driver-onboarding-card h1{margin:0 0 22px;color:#122c53;font-size:clamp(18px,2.1vw,22px);line-height:1.05;letter-spacing:-.04em}
+.driver-onboarding .driver-onboarding-card h2{color:#122c53;font-size:clamp(28px,4.4vw,43px);line-height:1.23;letter-spacing:-.025em;margin:0 0 16px}
+.driver-onboarding #driver-invite-welcome p{font-size:clamp(17px,2.4vw,21px);line-height:1.55}
 .driver-onboarding .driver-onboarding-card p,.driver-onboarding .driver-onboarding-card label,.driver-onboarding .driver-onboarding-card li{color:#304f70}
 .driver-onboarding .driver-onboarding-card input{background:#f5faff;border:1px solid #a9c7e9;color:#102747}
 .driver-onboarding .driver-onboarding-card .button-primary{background:#195caf;color:#fff;border:1px solid #195caf;box-shadow:none}
