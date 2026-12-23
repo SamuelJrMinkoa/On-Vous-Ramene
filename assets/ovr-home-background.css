@@ -16,3 +16,13 @@ body.ovr-home-fade{
       url('/assets/fond-ovr-sans-texte.png');
   }
 }
+
+/* Homepage fare: typographic stack instead of a neon capsule. */
+body.ovr-home-fade .home-mascot{padding-top:90px}
+.ovr-home-price{position:absolute;top:2px;left:50%;z-index:3;display:grid;justify-items:center;isolation:isolate;gap:3px;width:max-content;max-width:100%;text-align:center;transform:translateX(-50%);font-family:Manrope,var(--font-display),sans-serif;color:#fff}
+.ovr-home-price::before{position:absolute;z-index:-1;inset:-15px -32px;content:'';pointer-events:none;background:radial-gradient(ellipse at center,rgba(13,27,62,.72),rgba(13,27,62,.31) 49%,transparent 73%)}
+.ovr-home-price-label{font-size:clamp(13px,1.6vw,17px);font-weight:750;letter-spacing:.005em;line-height:1.3;text-shadow:0 1px 5px #10274c}
+.ovr-home-price-value{display:flex;align-items:baseline;justify-content:center;gap:8px;line-height:1;color:#fff;white-space:nowrap;text-shadow:0 1px 5px #10274c}
+.ovr-home-price-value>span{font-size:clamp(12px,1.35vw,15px);font-weight:650}
+.ovr-home-price-value strong{color:#fff;font-size:clamp(34px,4vw,51px);font-weight:850;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+@media(max-width:760px){body.ovr-home-fade .home-mascot{padding-top:76px}.ovr-home-price{top:4px}}
