@@ -22,6 +22,9 @@
   );
   const isAdminAuthPage = ["administration", "admin"].includes(pageName)
     || (pageName === "reinitialiser-mot-de-passe" && new URLSearchParams(location.search).get("space") === "admin");
+  const isDriverRecoveryPage = pageName === "mot-de-passe-oublie-chauffeur" || (
+    pageName === "reinitialiser-mot-de-passe" && new URLSearchParams(location.search).get("space") === "driver"
+  );
   const projectRef = new URL(config.url).hostname.split(".")[0];
   const professionalStorageKey = `ovr-professional-${projectRef}-auth-token`;
   const adminStorageKey = `ovr-admin-${projectRef}-auth-token`;
@@ -48,6 +51,7 @@
       detectSessionInUrl: true,
       ...(isProfessionalAuthPage ? { storageKey: professionalStorageKey } : {}),
       ...(isAdminAuthPage ? { storageKey: adminStorageKey } : {}),
+      ...(isDriverRecoveryPage ? { storageKey: "ovr-driver-" + new URL(config.url).hostname + "-auth" } : {}),
     },
   });
 })();

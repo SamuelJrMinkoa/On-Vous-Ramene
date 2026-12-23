@@ -23,7 +23,7 @@
     if (submit) submit.disabled = true;
     authFeedback?.show(form, "");
     try {
-      const targetSpace = space === "professional" ? "professional" : "customer";
+      const targetSpace = space === "driver" ? "driver" : space === "professional" ? "professional" : "customer";
       const redirectTo = new URL("/reinitialiser-mot-de-passe.html?space=" + targetSpace, location.origin).href;
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
       if (error) {
