@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Espace chauffeur | OVR</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-portal.js" defer></script></head>
+<body class="admin-private-theme"><main class="page-wrap" style="max-width:680px;padding-block:2rem">
+<a href="/devenir-voiturier.html">Retour à « Devenir chauffeur »</a>
+<section class="portal-card" style="margin-top:1.5rem">
+<p class="eyebrow">ON VOUS RAMÈNE</p><h1>Espace chauffeur</h1>
+<p id="driver-status" role="status" aria-live="polite"></p>
+<form class="portal-form" id="driver-login" hidden>
+<label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
+<label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="button button-primary" type="submit">Se connecter</button>
+</form>
+<button class="button button-secondary" id="driver-signout" type="button" hidden>Se déconnecter</button>
+<noscript>Activez JavaScript pour accéder à l’espace chauffeur.</noscript>
+</section></main></body></html>
