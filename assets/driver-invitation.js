@@ -56,17 +56,28 @@
  authForm.addEventListener("submit", async e => {
    e.preventDefault();
    const existing = e.submitter?.value === "existing", password = authForm.elements.password.value;
+   const question=authForm.elements.secretQuestion.value, answer=authForm.elements.secretAnswer.value.trim();
+   const length=new TextEncoder().encode(answer).length;
+   if(!question || length<12 || length>64){report("Choisissez une question et une réponse secrète de 12 à 64 octets.");return;}
+   if(answer===password){report("La réponse secrète doit être différente de votre mot de passe.");return;}
    if (!existing && password.length < 12) {report("Choisissez un mot de passe de 12 caractères minimum."); return;}
    lock(authForm,true);
    try {
      if (!existing) {
        const result = await client.auth.signUp({email,password});
        if (result.error) {report("La création de l’accès a échoué. Si vous avez déjà un compte OVR, utilisez l’option correspondante."); return;}
-       if (!result.data?.session) {report("Consultez votre boîte e-mail pour confirmer votre adresse. Si vous avez déjà un compte, choisissez « J’ai déjà un compte OVR »."); return;}
+       if (!result.data?.session) {report("Consultez votre boîte e-mail pour confirmer votre adresse. Si vous avez déjà un compte, choisissez « J’ai confirmé mon adresse e-mail »."); return;}
      } else {
        const result=await client.auth.signInWithPassword({email,password});
        if (result.error) {report("Connexion impossible. Vérifiez le mot de passe et la confirmation de votre adresse e-mail."); return;}
      }
+     const configured=await client.rpc("ovr_driver_secret_enroll",{p_question_id:question,p_answer:answer,p_invitation_code:code});
+     if(configured.error){report("La question secrète n’a pas pu être enregistrée.");return;}
+     if(configured.data!==true){
+       const check=await client.rpc("ovr_driver_secret_verify",{p_answer:answer});
+       if(check.error||check.data!=="verified"){report(check.data==="try_later"?"Trop de tentatives. Réessayez dans 15 minutes.":"La réponse secrète ne correspond pas.");return;}
+     }
+     authForm.elements.secretAnswer.value="";
      showStep("photo");
    } catch {report("Le service est momentanément indisponible. Réessayez.");}
    finally {authForm.elements.password.value=""; lock(authForm,false);}

@@ -3,6 +3,10 @@
   const status = document.getElementById("driver-status");
   const logout = document.getElementById("driver-signout");
   const replacePhoto = document.getElementById("driver-replace-photo");
+  const secretCheck=document.getElementById("driver-secret-check");
+  const secretSetup=document.getElementById("driver-secret-setup");
+  const secretQuestion=document.getElementById("driver-secret-question");
+  const questions={"phrase":"Quelle phrase secrète avez-vous choisie ?","surnom":"Quel surnom fictif avez-vous choisi ?","mot":"Quel mot de code avez-vous inventé ?"};
   const cfg = window.OVR_SUPABASE_CONFIG;
   if (!cfg?.url || !cfg?.anonKey || !window.supabase) {
     status.textContent = "Le service de connexion est momentanément indisponible.";
@@ -15,11 +19,20 @@
     form.hidden = Boolean(session);
     logout.hidden = !session;
     if (replacePhoto) replacePhoto.hidden = true;
+    secretCheck.hidden=true;secretSetup.hidden=true;
     if (!session) { status.textContent = ""; return; }
     const { data, error } = await client.rpc("ovr_driver_profile_self");
     if (error) {
       status.textContent = "L’accès chauffeur ne peut pas être vérifié pour le moment.";
       return;
+    }
+    if(data?.state==="secret_required"){
+      secretQuestion.textContent=questions[data.question_id]||"Quelle est votre réponse secrète ?";
+      secretCheck.hidden=false;status.textContent="Confirmez votre identité pour accéder à l’espace chauffeur.";
+      secretCheck.elements.secretAnswer.focus();return;
+    }
+    if(data?.state==="secret_setup"){
+      secretSetup.hidden=false;status.textContent="Ajoutez ce contrôle supplémentaire à votre connexion chauffeur.";return;
     }
     if (data?.state === "pending" && data?.photo_status === "rejected") {
       status.textContent = "Photo refusée : " + (data.photo_reason || "Veuillez envoyer une autre photo.");
@@ -45,6 +58,23 @@
     } catch {
       status.textContent = "Le service de connexion est momentanément indisponible.";
     } finally { form.elements.password.value = ""; button.disabled = false; }
+  });
+  for(const [f,enroll] of [[secretCheck,false],[secretSetup,true]])f.addEventListener("submit",async e=>{
+    e.preventDefault();const button=f.querySelector("button");
+    button.disabled=true;const answer=f.elements.secretAnswer.value.trim();
+    try{
+       const r=enroll
+         ? await client.rpc("ovr_driver_secret_enroll",{p_question_id:f.elements.secretQuestion.value,p_answer:answer})
+         : await client.rpc("ovr_driver_secret_verify",{p_answer:answer});
+       if (r.error || (enroll?r.data!==true:r.data!=="verified")) {
+         status.textContent=r.data==="try_later"?"Trop de tentatives. Réessayez dans 15 minutes."
+           : enroll?"Impossible d’enregistrer la réponse. Choisissez une réponse secrète de 12 à 64 caractères simples."
+           :"La réponse secrète ne correspond pas.";
+         return;
+       }
+       const {data}=await client.auth.getSession();await render(data.session);
+    }catch{status.textContent="Le service est momentanément indisponible. Réessayez.";}
+    finally{f.elements.secretAnswer.value="";button.disabled=false;}
   });
   logout.addEventListener("click", async () => {
     const { error } = await client.auth.signOut({ scope: "local" });
