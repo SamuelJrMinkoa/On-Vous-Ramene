@@ -11,7 +11,9 @@
    welcome.hidden = true; notice.textContent = "Le service est momentanément indisponible."; return;
  }
  const client = window.supabase.createClient(cfg.url, cfg.anonKey, {auth:{storageKey:"ovr-driver-" + new URL(cfg.url).hostname + "-auth",detectSessionInUrl:false}});
- let code, email, firstName, lastName;
+ let code, email, firstName, lastName, accountMode;
+ const passwordTitle=byId("driver-password-heading"),passwordNote=byId("driver-password-note");
+ const showAccountMode=(mode,message="")=>{accountMode=mode;passwordTitle.textContent=mode==="existing"?"Connectez-vous pour continuer":"Créez votre mot de passe";authForm.elements.password.autocomplete=mode==="existing"?"current-password":"new-password";passwordNote.hidden=!message;passwordNote.textContent=message;};
  const report = msg => { notice.textContent = msg; };
  function lock(form, locked) { form.querySelectorAll("button").forEach(button => {button.disabled = locked;}); }
 
@@ -41,9 +43,10 @@
    if(!code){report("Saisissez le code remis par OVR.");return;}
    lock(codeForm,true);report("Vérification du code…");
    try{
-     const {data,error}=await client.rpc("ovr_driver_invite_check",{p_email:email,p_code:code});
+     const {data,error}=await client.rpc("ovr_driver_invite_account_state",{p_email:email,p_code:code});
      if(error){report("La vérification est indisponible. Réessayez.");return;}
-     if(!data){report("Ce code ne correspond pas à cette adresse, a expiré ou a déjà été utilisé.");return;}
+     if(data!=="new"&&data!=="existing"){report("Ce code ne correspond pas à cette adresse, a expiré ou a déjà été utilisé.");return;}
+     showAccountMode(data,data==="existing"?"Un compte OVR utilise déjà cette adresse. Connectez-vous avec son mot de passe pour continuer, sans créer de deuxième compte.":"");
      showStep("profile");
    }catch{report("La vérification est indisponible. Réessayez.");}
    finally{lock(codeForm,false);}
@@ -55,7 +58,8 @@
  });
  authForm.addEventListener("submit", async e => {
    e.preventDefault();
-   const existing = e.submitter?.value === "existing", password = authForm.elements.password.value;
+   if(!accountMode){showStep("email");return;}
+   const existing=accountMode==="existing",password=authForm.elements.password.value;
    const question=authForm.elements.secretQuestion.value, answer=authForm.elements.secretAnswer.value.trim();
    const length=new TextEncoder().encode(answer).length;
    if(!question || length<12 || length>64){report("Choisissez une question et une réponse secrète de 12 à 64 octets.");return;}
@@ -65,8 +69,8 @@
    try {
      if (!existing) {
        const result = await client.auth.signUp({email,password});
-       if (result.error) {report("La création de l’accès a échoué. Si vous avez déjà un compte OVR, utilisez l’option correspondante."); return;}
-       if (!result.data?.session) {report("Consultez votre boîte e-mail pour confirmer votre adresse. Si vous avez déjà un compte, choisissez « J’ai confirmé mon adresse e-mail »."); return;}
+       if (result.error) {report("La création du compte a échoué. Vérifiez le mot de passe ou réessayez."); return;}
+       if (!result.data?.session) {showAccountMode("existing","Confirmez votre adresse avec l’e-mail reçu, puis revenez ici et saisissez le mot de passe que vous venez de choisir.");report("Vérifiez votre boîte e-mail pour continuer."); return;}
      } else {
        const result=await client.auth.signInWithPassword({email,password});
        if (result.error) {report("Connexion impossible. Vérifiez le mot de passe et la confirmation de votre adresse e-mail."); return;}
