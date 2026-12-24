@@ -1,0 +1,5 @@
+#club-avatar-form [hidden]{display:none!important}
+.club-avatar-preview{width:7rem;height:7rem;max-width:100%;margin:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#302618;border:1px solid #695023;color:#ffe4a0}
+.club-avatar-preview img{width:100%;height:100%;object-fit:cover}
+#club-avatar-form input[type=file]{min-height:44px;font:inherit;width:100%;box-sizing:border-box}
+#club-avatar-form :disabled{opacity:.6}

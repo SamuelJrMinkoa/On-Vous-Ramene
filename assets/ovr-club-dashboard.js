@@ -302,46 +302,6 @@
   document.getElementById("club-session-local-signout")?.addEventListener("click",()=>{
     if(clubLockedToBrowser()&&window.confirm("Se déconnecter d’OVR Club sur ce navigateur ?"))document.getElementById("sign-out")?.click();
   });
-  const closureForm=document.getElementById("club-closure-confirm"), closureStart=document.getElementById("club-closure-start");
-  let closureToken=null, closureBusy=false;
-  function closureFeedback(text,error=false){
-    const target=document.getElementById("club-closure-feedback");
-    if(target){target.textContent=text;target.classList.toggle("is-error",error);}
-  }
-  async function closureAction(body){
-    if(closureBusy||!user||!closureForm||!closureStart)return;
-    const owner=user.id, buttons=[closureStart,...closureForm.querySelectorAll("button")];
-    closureBusy=true;
-    buttons.forEach(button=>button.disabled=true);
-    closureFeedback(body.action==="start"?"Envoi du code…":"Vérification…");
-    try{
-      const {data,error}=await client.functions.invoke("ovrclub-close-account",{body});
-      if(user?.id!==owner)return;
-      if(error)throw error;
-      if(data?.status==="sent"&&data.token){
-        closureToken=data.token;closureForm.reset();closureForm.hidden=false;closureStart.hidden=true;
-        closureFeedback("Code envoyé à votre adresse de connexion. Il est valable 10 minutes.");
-        closureForm.elements.code.focus();
-      }else if(data?.status==="closed"){
-        closureToken=null;closureForm.reset();closureForm.hidden=true;closureStart.hidden=true;
-        showGate("Votre accès OVR Club est fermé. Votre compte personnel myOVR n’a pas été supprimé.");
-      }else{
-        const labels={active_work:"La fermeture est impossible tant que l’entreprise a une demande ou un événement en cours.",too_soon:"Un code vient d’être demandé. Attendez une minute avant de recommencer.",wrong_code:"Le code est incorrect.",expired:"Ce code a expiré. Annulez puis demandez un nouveau code.",too_many_attempts:"Trop d’essais. Annulez puis demandez un nouveau code."};
-        closureFeedback(labels[data?.status]||"La fermeture n’a pas pu être confirmée.",true);
-      }
-    }catch{closureFeedback("La fermeture est temporairement indisponible.",true);}
-    finally{closureBusy=false;buttons.forEach(button=>button.disabled=false);}
-  }
-  closureStart?.addEventListener("click",()=>void closureAction({action:"start"}));
-  document.getElementById("club-closure-cancel")?.addEventListener("click",()=>{
-    if(closureBusy)return;
-    closureToken=null;closureForm.reset();closureForm.hidden=true;closureStart.hidden=false;
-    closureFeedback("");closureStart.focus();
-  });
-  closureForm?.addEventListener("submit",event=>{
-    event.preventDefault();
-    if(closureToken)void closureAction({action:"verify",token:closureToken,code:closureForm.elements.code.value,confirmation:closureForm.elements.confirmation.value});
-  });
   const capabilities=document.querySelector('[data-club-panel="settings-capabilities"]');
   const capabilityText=(key,text)=>{const target=capabilities?.querySelector('[data-capability-'+key+']');if(target)target.textContent=text;};
   function showCapabilities(profile,events,quotes,quoteError){
@@ -469,8 +429,10 @@
       const photoFallback = document.querySelector("[data-club-topbar-initials]");
       if (photo) { photo.hidden = true; photo.removeAttribute("src"); }
       if (photoFallback) photoFallback.hidden = false;
+      let avatarUrl=null;
       if (profile.avatar_path) {
         const { data: avatar } = await client.storage.from("my-ovr-avatars").createSignedUrl(profile.avatar_path, 3600);
+        avatarUrl=avatar?.signedUrl||null;
         if (avatar?.signedUrl && photo) {
           photo.src = avatar.signedUrl;
           photo.hidden = false;
@@ -479,6 +441,7 @@
         }
       }
 
+      window.OVRClubAvatar?.hydrate({client,user,profile,avatarUrl,refresh:loadDashboard});
       const badge = document.getElementById("business-status");
       badge.textContent = business ? statusText(business.status) : "Entreprise à renseigner";
       badge.className = "ovrclub-status " + (business ? "status-" + business.status : "status-pending");

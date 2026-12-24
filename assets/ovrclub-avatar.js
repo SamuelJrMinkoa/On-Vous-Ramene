@@ -1,0 +1,71 @@
+(()=>{
+ const form=document.getElementById("club-avatar-form");
+ if(!form)return;
+ const input=form.elements.avatar, submit=form.querySelector("[type=submit]");
+ const photo=form.querySelector("img"),feedback=form.querySelector("[role=status]"),fallback=form.querySelector("[data-club-avatar-placeholder]");
+ const mime=new Map([["image/jpeg","jpg"],["image/png","png"],["image/webp","webp"]]);
+ let context=null, inFlight=false, viewVersion=0;
+ const note=(message,error=false)=>{feedback.textContent=message;feedback.classList.toggle("is-error",error);};
+ function preview(url){
+  photo.hidden=true;photo.removeAttribute("src");fallback.hidden=false;
+  if(url){
+   photo.onload=()=>{photo.hidden=false;fallback.hidden=true;};
+   photo.onerror=()=>{photo.hidden=true;fallback.hidden=false;};
+   photo.src=url;
+  }
+ }
+ function hydrate({client,user,profile,avatarUrl,refresh}){
+  if(!user?.id||profile?.id!==user.id||profile.account_status!=="active"){
+   context=null;++viewVersion;preview(null);input.disabled=true;submit.disabled=true;return;
+  }
+  const changed=context?.id!==user.id||context?.oldPath!==(profile.avatar_path||null);
+  if(context?.id!==user.id){++viewVersion;form.reset();note("");}
+  context={client,id:user.id,oldPath:profile.avatar_path||null,refresh};
+  if(changed||!photo.getAttribute("src"))preview(avatarUrl);
+  input.disabled=inFlight;
+  submit.disabled=inFlight||!input.files?.length;
+ }
+ input.addEventListener("change",()=>{
+  note("");submit.disabled=inFlight||!context||!input.files?.length;
+ });
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const file=input.files?.[0], snapshot=context, version=viewVersion;
+  if(!file||!snapshot||inFlight)return;
+  if(!mime.has(file.type)||file.size<1||file.size>3*1024*1024){
+   note("Choisissez une image JPG, PNG ou WebP de 3 Mo maximum.",true);return;
+  }
+  const {client,id,oldPath,refresh}=snapshot;
+  inFlight=true;input.disabled=submit.disabled=true;note("Enregistrement de la photo…");
+  try{
+   const image=await createImageBitmap(file);
+   const usable=image.width>0&&image.height>0;image.close();
+   if(!usable)throw Error("bad_image");
+   const newPath=id+"/"+crypto.randomUUID()+"."+mime.get(file.type);
+   const bucket=client.storage.from("my-ovr-avatars");
+   const {error:uploadError}=await bucket.upload(newPath,file,{contentType:file.type,upsert:false});
+   if(uploadError)throw Error("upload_failed");
+   let change=client.from("profiles").update({avatar_path:newPath}).eq("id",id);
+   change=oldPath===null?change.is("avatar_path",null):change.eq("avatar_path",oldPath);
+   const {data,error}=await change.select("avatar_path").maybeSingle();
+   if(error)throw Error("save_unconfirmed");
+   if(data?.avatar_path!==newPath){
+    try{await bucket.remove([newPath]);}catch{}
+    throw Error("not_saved");
+   }
+   if(version===viewVersion&&context?.id===id){
+    const signed=await bucket.createSignedUrl(newPath,3600).catch(()=>null);
+    if(version===viewVersion&&context?.id===id){
+     preview(signed?.data?.signedUrl);context.oldPath=newPath;form.reset();
+     note("Photo de profil mise à jour.");
+     try{await refresh();}catch{}
+    }
+   }
+   if(oldPath&&oldPath.startsWith(id+"/")&&/^[a-f0-9-]+\.(jpg|png|webp)$/i.test(oldPath.slice(id.length+1))){
+    try{await bucket.remove([oldPath]);}catch{}
+   }
+  }catch{if(version===viewVersion)note("La photo n’a pas pu être enregistrée. Vérifiez le fichier et réessayez.",true);}
+  finally{inFlight=false;input.disabled=!context;submit.disabled=!context||!input.files?.length;}
+ });
+ window.OVRClubAvatar=Object.freeze({hydrate});
+})();
