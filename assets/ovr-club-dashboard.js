@@ -348,6 +348,7 @@
   function showView(name,route=false) {
     if(route){const url=new URL(location.href);if(settingsPages[name])url.hash=settingsPages[name];else if(viewFromUrl())url.hash="";if(url.href!==location.href)history.pushState(null,"",url);}
     document.querySelectorAll("[data-club-panel]").forEach((panel) => { panel.hidden = panel.dataset.clubPanel !== name; });
+    window.OVRClubAvatar?.mount(name);
     if (name === "business") window.OVRClubSettings?.opened();
     if (name === "rates") window.OVRClubRates?.open();
     document.querySelectorAll("[data-club-view]").forEach((button) => {

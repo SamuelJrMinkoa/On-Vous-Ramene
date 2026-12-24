@@ -55,9 +55,79 @@
     if(opts.maxLength)x.maxLength=opts.maxLength;
     l.append(x);return l;
   }
+  function pickupConflict(error){
+    return error?.code==="23P01";
+  }
+  function pickupPicker(client,eventId,draft={}){
+    const mount=E("div",null,"myovr-event-slot-picker");
+    const notice=E("p","Créneau obligatoire pour tous les salariés","myovr-event-slot-notice");
+    const help=E("p","Les créneaux sont espacés de 30 minutes. Choisissez un horaire disponible, en heure de Paris.");
+    const status=E("p",null,"myovr-event-slot-feedback");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+    const dateSelect=E("select"),timeSelect=E("select");
+    dateSelect.name="pickup_date";timeSelect.name="pickup_time";dateSelect.required=timeSelect.required=true;
+    dateSelect.setAttribute("aria-label","Date de prise en charge");timeSelect.setAttribute("aria-label","Créneau de prise en charge");
+    const dateLabel=E("label","Date de prise en charge"),timeLabel=E("label","Créneau de prise en charge");
+    dateLabel.append(dateSelect);timeLabel.append(timeSelect);
+    const refresh=action("Actualiser les créneaux");
+    refresh.type="button";
+    const choices=E("div",null,"myovr-event-slot-fields");choices.append(dateLabel,timeLabel);
+    mount.append(notice,help,choices,status,refresh);
+    const option=(label,value)=>{const item=E("option",label);item.value=value;return item;};
+    const dateLabelFor=key=>{const [y,m,d]=key.split("-");return d+"/"+m+"/"+y;};
+    const timeLabelFor=key=>key.slice(11,13)+" h "+key.slice(14,16);
+    const valid=s=>typeof s==="string"&&/^\d{4}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])T([01][0-9]|2[0-3]):(00|30):00$/.test(s);
+    let loadNumber=0,loading=false,selectedDate=draft.pickup_date||"",selectedTime=draft.pickup_time||"";
+    let available=[];
+    function renderDates(){
+      const dates=[...new Set(available.map(value=>value.slice(0,10)))];
+      dateSelect.replaceChildren(option("Choisir une date",""),...dates.map(x=>option(dateLabelFor(x),x)));
+      dateSelect.value=dates.includes(selectedDate)?selectedDate:(dates.length===1?dates[0]:"");
+      selectedDate=dateSelect.value;
+      dateSelect.disabled=loading||!dates.length;
+    }
+    function renderTimes(){
+      const times=available.filter(value=>selectedDate&&value.startsWith(selectedDate+"T"));
+      timeSelect.replaceChildren(option("Choisir un créneau",""),...times.map(x=>option(timeLabelFor(x),x)));
+      timeSelect.value=times.includes(selectedTime)?selectedTime:"";
+      selectedTime=timeSelect.value;
+      timeSelect.disabled=loading||!times.length;
+    }
+    async function reload({conflict=false}={}){
+      const generation=++loadNumber;
+      const previousTime=selectedTime;
+      loading=true;
+      if(conflict)selectedTime="";
+      dateSelect.disabled=timeSelect.disabled=refresh.disabled=true;
+      status.textContent=conflict?"Ce créneau n’est plus disponible. Actualisation des horaires…":"Recherche des horaires disponibles…";
+      try{
+        const {data,error}=await client.rpc("myovr_list_club_event_pickup_slots",{p_event_id:eventId});
+        if(generation!==loadNumber||!mount.isConnected)return;
+        if(error||!Array.isArray(data))throw new Error();
+        available=[...new Set(data.map(row=>String(row?.pickup_local||"").replace(" ","T")).filter(valid))].sort();
+        loading=false;renderDates();renderTimes();
+        status.textContent=!available.length?"Aucun créneau disponible pour le moment."
+          :conflict||(previousTime&&!selectedTime)?"Ce créneau n’est plus disponible. Choisissez un autre horaire."
+          :selectedDate?"Choisissez l’un des créneaux de cette date.":"Choisissez d’abord une date disponible.";
+      }catch{
+        if(generation!==loadNumber||!mount.isConnected)return;
+        available=[];loading=false;renderDates();renderTimes();
+        status.textContent="Impossible de charger les créneaux. Actualisez pour réessayer.";
+      }finally{if(generation===loadNumber&&mount.isConnected){loading=false;refresh.disabled=false;}}
+    }
+    dateSelect.addEventListener("change",()=>{selectedDate=dateSelect.value;selectedTime="";renderTimes();void reload();});
+    timeSelect.addEventListener("change",()=>{selectedTime=timeSelect.value;});
+    refresh.addEventListener("click",()=>void reload());
+    dateSelect.replaceChildren(option("Choisir une date",""));
+    timeSelect.replaceChildren(option("Choisir un créneau",""));
+    dateSelect.disabled=timeSelect.disabled=true;
+    return {mount,reload,value:()=>!loading&&available.includes(timeSelect.value)&&timeSelect.value.startsWith(dateSelect.value+"T")?timeSelect.value:null};
+  }
   async function setParticipation(client, params) {
     const {data,error}=await client.rpc("myovr_set_club_event_participation",params);
-    if(error || !data)throw new Error("Impossible d’enregistrer votre réponse pour l’instant.");
+    if(error || !data){
+      const failure=new Error("Impossible d’enregistrer votre réponse pour l’instant.");
+      failure.code=error?.code;throw failure;
+    }
     return data;
   }
   function showParticipation(client,entry,slot,details,profile,current,showForm=false){
@@ -86,18 +156,20 @@
         field("first_name","Prénom","text",info.first_name||profile?.first_name,{autocomplete:"given-name",maxLength:100}),
         field("destination_line","Adresse de destination","text",info.destination_line||profile?.home_address,{autocomplete:"street-address",maxLength:240}),
         field("destination_city","Ville","text",info.destination_city,{autocomplete:"address-level2",maxLength:100}),
-        field("destination_postcode","Code postal","text",info.destination_postcode,{autocomplete:"postal-code",maxLength:12}),
-        field("pickup_date","Date de prise en charge","date",local.slice(0,10)||entry.event_date),
-        field("pickup_time","Heure souhaitée de prise en charge (heure de Paris)","time",local.slice(11,16))
+        field("destination_postcode","Code postal","text",info.destination_postcode,{autocomplete:"postal-code",maxLength:12})
       );
+      const picker=pickupPicker(client,id,{pickup_date:local.slice(0,10)||entry.event_date,pickup_time:local});
+      f.append(picker.mount);
       const save=action("Confirmer ma demande de course",true);
       save.type="submit";
       const back=action("Retour");
       back.addEventListener("click",()=>showParticipation(client,entry,slot,{...info,state:info.attends===true?"invited":info.state},profile,current));
-      f.append(save,back);slot.append(f,feedback);
+      f.append(save,back);slot.append(f,feedback);void picker.reload();
       f.addEventListener("submit",async e=>{
         e.preventDefault();
         if(save.disabled||!f.reportValidity())return;
+        const pickup=picker.value();
+        if(!pickup){feedback.textContent="Choisissez un créneau disponible avant de continuer.";return;}
         const v=Object.fromEntries(new FormData(f).entries());
         save.disabled=back.disabled=true;
         feedback.textContent="Enregistrement en cours…";
@@ -105,10 +177,19 @@
           const answer=await setParticipation(client,{p_event_id:id,p_attends:true,
             p_first_name:v.first_name.trim(),p_last_name:v.last_name.trim(),
             p_destination_line:v.destination_line.trim(),p_destination_postcode:v.destination_postcode.trim(),p_destination_city:v.destination_city.trim(),
-            p_pickup_local:v.pickup_date+"T"+v.pickup_time+":00"});
+            p_pickup_local:pickup});
           if(current===generation&&answer.booking_id)window.dispatchEvent(new Event('myovr:club-ride-saved'));
           showParticipation(client,entry,slot,answer,profile,current);
-        }catch(error){if(current===generation&&slot.isConnected)feedback.textContent=error.message;}
+        }catch(error){
+          if(current!==generation||!slot.isConnected)return;
+          if(pickupConflict(error)){
+            feedback.textContent="Vos informations sont conservées. Sélectionnez un autre créneau.";
+            await picker.reload({conflict:true});
+          }else{
+            feedback.textContent=error.message;
+            if(error?.code==="22023")await picker.reload();
+          }
+        }
         finally{save.disabled=back.disabled=false;}
       });
       return;
@@ -181,6 +262,7 @@
     extra.hidden=one;extra.replaceChildren();
     if(!one){
       const f=E("form",null,"myovr-invitation-form");
+      let picker=null;
       const add=(name,label,type,opts={})=>f.append(field(name,label,type,draft[name],opts));
       if(step===2){
         add("first_name","Prénom","text",{autocomplete:"given-name",maxLength:100});
@@ -194,14 +276,16 @@
       }else{
         const departure=E("p","Départ : "+(entry.venue||"lieu de l’événement"),"myovr-invitation-pickup");
         extra.append(departure);
-        add("pickup_date","Date de prise en charge","date");
-        add("pickup_time","Heure souhaitée (heure de Paris)","time");
+        picker=pickupPicker(context.client,entry.event_id,draft);
+        context.pickupPicker=picker;
+        f.append(picker.mount);
       }
       const buttons=E("div",null,"myovr-invitation-actions");
       const next=E("button",step===4?"Envoyer ma demande de course":"Suivant","myovr-invitation-primary");
       next.type="submit";
       const back=E("button","Retour","myovr-invitation-secondary");back.type="button";
       buttons.append(next,back);f.append(buttons);extra.append(f);
+      if(picker)void picker.reload();
       const saveDraft=()=>Object.assign(draft,Object.fromEntries(new FormData(f).entries()));
       back.addEventListener("click",()=>{if(context.waiting)return;saveDraft();updateStep(context,step-1);});
       f.addEventListener("submit",event=>{
@@ -209,7 +293,11 @@
         if(context.waiting||!f.reportValidity())return;
         saveDraft();
         if(step<4)updateStep(context,step+1);
-        else void answer(true, {...draft});
+        else {
+          const pickup=picker?.value();
+          if(!pickup){dialog.querySelector("[data-answer-feedback]").textContent="Choisissez un créneau disponible avant de continuer.";return;}
+          void answer(true, {...draft,pickup_local:pickup});
+        }
       });
     }
     heading.focus();
@@ -245,9 +333,16 @@
       const payload={p_event_id:entry.event_id,p_attends:attends};
       if(draft)Object.assign(payload,{p_first_name:String(draft.first_name||"").trim(),p_last_name:String(draft.last_name||"").trim(),
         p_destination_line:String(draft.destination_line||"").trim(),p_destination_postcode:String(draft.destination_postcode||"").trim(),
-        p_destination_city:String(draft.destination_city||"").trim(),p_pickup_local:draft.pickup_date+"T"+draft.pickup_time+":00"});
+        p_destination_city:String(draft.destination_city||"").trim(),p_pickup_local:draft.pickup_local});
       const {data,error}=await context.client.rpc("myovr_set_club_event_participation",payload);
       if(context.current!==generation||answering!==context)return;
+      if(draft&&pickupConflict(error)){
+        const stored=context.drafts.get(entry.event_id);
+        if(stored)stored.pickup_time="";
+        feedback.textContent="Vos coordonnées et votre adresse sont conservées. Choisissez un nouveau créneau.";
+        await context.pickupPicker?.reload({conflict:true});
+        return;
+      }
       if(["22023","42501","23505"].includes(error?.code)){
         const latest=await pendingRequests(context.client);
         if(context.current!==generation||answering!==context)return;
@@ -259,7 +354,9 @@
       }
       if(error||data?.attends!==attends||(draft&&!data?.booking_id)){
         if(draft&&error?.code==="22023"){
-          feedback.textContent="Vérifiez l’adresse, vos coordonnées et que l’horaire est dans la plage de l’événement.";return;
+          feedback.textContent="Vérifiez l’adresse, vos coordonnées et choisissez un créneau disponible.";
+          await context.pickupPicker?.reload();
+          return;
         }
         throw new Error();
       }

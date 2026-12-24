@@ -67,5 +67,10 @@
   }catch{if(version===viewVersion)note("La photo n’a pas pu être enregistrée. Vérifiez le fichier et réessayez.",true);}
   finally{inFlight=false;input.disabled=!context;submit.disabled=!context||!input.files?.length;}
  });
- window.OVRClubAvatar=Object.freeze({hydrate});
+ function mount(view){
+  const id=view==="business"?"club-avatar-account-slot":view==="personal"?"club-avatar-personal-slot":null;
+  const target=id&&document.getElementById(id);
+  if(target&&form.parentElement!==target)target.append(form);
+ }
+ window.OVRClubAvatar=Object.freeze({hydrate,mount});
 })();

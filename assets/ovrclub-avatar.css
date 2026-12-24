@@ -3,3 +3,7 @@
 .club-avatar-preview img{width:100%;height:100%;object-fit:cover}
 #club-avatar-form input[type=file]{min-height:44px;font:inherit;width:100%;box-sizing:border-box}
 #club-avatar-form :disabled{opacity:.6}
+#club-avatar-account-slot:not(:empty){margin-bottom:1rem}
+#club-avatar-form input[type=file]::file-selector-button{min-height:44px;background:#edc76c;color:#261c0b;border:0;border-radius:.65rem;padding:.65rem 1rem;margin-inline-end:.8rem;font:inherit;font-weight:750;cursor:pointer}
+#club-avatar-form input[type=file]:focus-visible{outline:2px solid #9a6a00;outline-offset:3px}
+#club-avatar-form input[type=file]:disabled::file-selector-button{cursor:not-allowed}
