@@ -248,3 +248,7 @@
   .ovrclub-app :is([data-club-panel="bookings"],[data-club-panel="quotes"]) :is(button,a).button.button-gold{transition:none}
   .ovrclub-app :is([data-club-panel="bookings"],[data-club-panel="quotes"]) :is(button,a).button.button-gold:hover:not(:disabled){transform:none}
 }
+.ovrclub-app .ovrclub-mobilisation-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 13px;margin:12px 0 0;color:#fae3b2}
+.ovrclub-app .ovrclub-mobilisation-price strong{font-size:clamp(23px,3vw,34px);line-height:1.15;color:#ffdf80;white-space:nowrap}
+.ovrclub-app .ovrclub-mobilisation-price span{font-size:15px;font-weight:650;white-space:nowrap}
+.ovrclub-app .ovrclub-mobilisation-note{margin:4px 0 14px}

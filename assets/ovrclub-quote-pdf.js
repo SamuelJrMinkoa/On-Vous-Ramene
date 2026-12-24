@@ -6,6 +6,12 @@
   const text = value => String(value ?? "").replace(/[\u00a0\u202f]/g," ").replace(/[\u0000-\u001f]/g,c=>c==="\n"?"\n":" ");
   const hex = value=>Array.from(text(value),c=>{const n=c.codePointAt(0);return (n<256?n:CP[n]||63).toString(16).padStart(2,"0");}).join("");
   const money = cents=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(cents/100);
+  function mobilisationAmounts(htCents){
+    const vatRate=20;
+    const vatCents=Math.round(htCents*vatRate/100);
+    return {htCents,vatRate,vatCents,ttcCents:htCents+vatCents};
+  }
+
   const number = value=>new Intl.NumberFormat("fr-FR").format(value);
   const date = value=>{ if(!value)return "";const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]:""; };
   const time = value=>text(value).match(/^\d{2}:\d{2}/)?.[0]||"";
@@ -49,12 +55,11 @@
     const bands=Object.values(request.ride_counts || {}).map(Number);
     const specified=bands.reduce((a,b)=>a+(Number.isInteger(b)&&b>0?b:0),0);
     const audience=Number(request.potential_clients);
-    // Taux de travail pour le forfait seul ; à valider avant publication.
-    const mobilisationVatRate=20;
-    const vatCents=Math.round(quote.fixed_ht_cents*mobilisationVatRate/100);
-    const total=money(quote.fixed_ht_cents);
-    const vat=money(vatCents);
-    const totalTtc=money(quote.fixed_ht_cents+vatCents);
+    const amounts=mobilisationAmounts(quote.fixed_ht_cents);
+    const mobilisationVatRate=amounts.vatRate;
+    const total=money(amounts.htCents);
+    const vat=money(amounts.vatCents);
+    const totalTtc=money(amounts.ttcCents);
     const pages=[];
     let page=[];
     const Y=v=>H-v;
@@ -298,5 +303,5 @@
     document.body.append(anchor);anchor.click();anchor.remove();
     setTimeout(()=>URL.revokeObjectURL(href),60000);
   }
-  root.OVRClubQuotePDF=Object.freeze({create,download});
+  root.OVRClubQuotePDF=Object.freeze({create,download,mobilisationAmounts});
 })(typeof window==="undefined"?globalThis:window);
