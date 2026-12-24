@@ -184,42 +184,92 @@
       }catch{say("Impossible de charger les profils.");}finally{refresh.disabled=false;}
     });
   })();
+  let openAdminWorkspace=()=>{};
   function setupAdminNavigation() {
     if (workspace.dataset.navigationReady) return;
     workspace.dataset.navigationReady = "true";
-    const categories = [
-      ["overview", "Tableau de bord", ["#admin-account-stats"]],
-      ["customers", "Comptes myOVR", ["#admin-customer-list"]],
-      ["drivers", "Chauffeurs", ["#ovr-driver-invite-admin"]],
-      ["bookings", "Réservations myOVR", ["#admin-booking-list"]],
-      ["finances", "Finances myOVR", ["#admin-financial-stats"]],
-      ["club", "OVR Club", ["#business-list", "#admin-professional-onboarding-list"]],
-      ["requests", "Demandes", ["#admin-request-list"]],
-      ["pricing", "Tarification", ["#admin-ovrclub-tariffs", "#admin-route-tariffs"]],
-      ["notifications", "Notifications", ["#admin-notification-list"]],
-      ["security", "Accès & sécurité", ["#admin-role-list"]],
-    ];
-    const shell = document.createElement("div"); shell.className = "admin-workspace-layout";
-    const nav = document.createElement("nav"); nav.className = "admin-sidebar"; nav.setAttribute("aria-label", "Navigation OVR Admin");
-    const content = document.createElement("div"); content.className = "admin-section-content";
-    const existing = Array.from(workspace.children); existing.forEach((element) => content.append(element));
-    categories.forEach(([key, label, selectors], index) => {
-      selectors.forEach((selector) => {
-        const target = content.querySelector(selector)?.closest(".portal-card");
-        if (target) { target.dataset.adminPage = key; target.hidden = index !== 0; }
-      });
-      const button = document.createElement("button"); button.type = "button"; button.className = "admin-nav-item"; button.dataset.adminNav = key; button.textContent = label; button.setAttribute("aria-current", index === 0 ? "page" : "false"); nav.append(button);
-      button.addEventListener("click", () => {
-        content.querySelectorAll("[data-admin-page]").forEach((page) => { page.hidden = page.dataset.adminPage !== key; });
-        nav.querySelectorAll("[data-admin-nav]").forEach((item) => item.setAttribute("aria-current", item.dataset.adminNav === key ? "page" : "false"));
-        if(key==="drivers")document.getElementById("ovr-driver-review-refresh")?.click();
-      });
-    });
-    content.querySelectorAll(":scope > .portal-card:not([data-admin-page])").forEach((card) => { card.dataset.adminPage = "overview"; card.hidden = true; });
-    const firstPage = content.querySelector('[data-admin-page="overview"]'); if (firstPage) firstPage.hidden = false;
-    const logout = document.createElement("button"); logout.type = "button"; logout.className = "admin-nav-item admin-nav-logout"; logout.textContent = "Déconnexion"; logout.addEventListener("click", () => document.getElementById("admin-sign-out")?.click()); nav.append(logout);
-    const oldLogout = content.querySelector("#admin-sign-out"); if (oldLogout) oldLogout.hidden = true;
-    shell.append(nav, content); workspace.append(shell);
+    const universes = {
+      myovr:{name:"myOVR", description:"Comptes particuliers, réservations, encaissements et tarifs des trajets.", pages:[
+        ["bookings","Réservations",["#admin-booking-list"]],["customers","Comptes myOVR",["#admin-customer-list"]],
+        ["finances","Finances",["#admin-financial-stats"]],["myovr-pricing","Tarifs des trajets",["#admin-route-tariffs"]]
+      ]},
+      club:{name:"OVR Club",description:"Demandes événementielles, entreprises et tarifs professionnels.",pages:[
+        ["requests","Demandes et événements",["#admin-request-list"]],["businesses","Entreprises",["#business-list","#admin-professional-onboarding-list"]],
+        ["club-pricing","Tarifs professionnels",["#admin-ovrclub-tariffs"]]
+      ]},
+      drivers:{name:"OVR Chauffeur",description:"Profils, disponibilités et invitations des chauffeurs.",pages:[
+        ["driver-profiles","Profils et invitations",["#ovr-driver-invite-admin"]]
+      ]},
+      shared:{name:"Accès et notifications",description:"Réglages communs aux trois univers.",pages:[
+        ["notifications","Notifications",["#admin-notification-list"]],["security","Accès et rôles",["#admin-role-list"]],
+        ["stats","Vue d’ensemble",["#admin-account-stats"]]
+      ]}
+    };
+    const E=(tag,cls,label)=>{
+      const el=document.createElement(tag);if(cls)el.className=cls;if(label)el.textContent=label;return el;
+    };
+    const button=(cls,label)=>{const b=E("button",cls,label);b.type="button";return b;};
+    const shell=E("div","admin-universe-shell");
+    const toolbar=E("nav","admin-universe-nav");toolbar.setAttribute("aria-label","Navigation OVR Admin");
+    const landing=E("section","admin-universe-landing");landing.setAttribute("aria-labelledby","admin-universe-home-title");
+    const homeTitle=E("h2","", "Choisissez votre univers");homeTitle.id="admin-universe-home-title";homeTitle.tabIndex=-1;
+    const grid=E("div","admin-universe-grid");
+    const content=E("div","admin-section-content"),subnav=E("nav","admin-universe-subnav");
+    subnav.setAttribute("aria-label","Rubriques de l’univers");
+    const heading=E("h2","admin-universe-heading");heading.tabIndex=-1;
+    const activeArea=E("section","admin-universe-area");activeArea.hidden=true;
+    activeArea.append(heading,subnav,content);
+    landing.append(homeTitle,grid);
+    const home=button("admin-nav-item","Accueil des univers");
+    home.addEventListener("click",()=>openAdminWorkspace("home"));toolbar.append(home);
+    const pages=new Map(), navButtons=new Map([["home",home]]);
+    for(const [key,universe] of Object.entries(universes)){
+      const nav=button("admin-nav-item",universe.name);nav.dataset.adminUniverseNav=key;
+      toolbar.append(nav);navButtons.set(key,nav);
+      nav.addEventListener("click",()=>openAdminWorkspace(key));
+      if(key!=="shared"){
+        const card=button("admin-universe-card");card.dataset.adminUniverse=key;
+        card.append(E("span","admin-universe-kicker","Univers"),E("strong","",universe.name),E("span","admin-universe-description",universe.description),E("span","admin-universe-enter","Ouvrir l’univers →"));
+        card.addEventListener("click",()=>openAdminWorkspace(key));grid.append(card);
+      }
+      for(const [id,,selectors] of universe.pages){
+        const pane=E("div","admin-universe-pane");pane.id="admin-page-"+id;pane.hidden=true;
+        for(const selector of selectors){
+          const section=workspace.querySelector(selector)?.closest(".portal-card");
+          if(section){pane.append(section);section.hidden=false;}
+        }
+        pages.set(id,pane);content.append(pane);
+      }
+    }
+    const originalLogout=workspace.querySelector("#admin-sign-out");
+    if(originalLogout)originalLogout.hidden=true;
+    const logout=button("admin-nav-item admin-nav-logout","Déconnexion");
+    logout.addEventListener("click",()=>originalLogout?.click());toolbar.append(logout);
+    let activeUniverse, activePage;
+    openAdminWorkspace=(key,page,focus=true)=>{
+      if(key!=="home"&&!Object.hasOwn(universes,key))key="home";
+      const universe=universes[key];
+      const nextPage=universe?(universe.pages.some(([id])=>id===page)?page:universe.pages[0][0]):null;
+      const changed=activeUniverse!==key||activePage!==nextPage;
+      activeUniverse=key;activePage=nextPage;
+      landing.hidden=Boolean(universe);activeArea.hidden=!universe;
+      for(const [id,node] of navButtons)node.setAttribute("aria-current",id===key?"page":"false");
+      for(const [id,pane] of pages)pane.hidden=id!==nextPage;
+      subnav.replaceChildren();subnav.hidden=!universe||universe.pages.length<2;
+      if(universe){
+        heading.textContent=key==="shared"?universe.name:"Univers "+universe.name;
+        for(const [id,label] of universe.pages){
+          const item=button("admin-nav-item",label);item.dataset.adminSection=id;
+          item.setAttribute("aria-current",id===nextPage?"page":"false");
+          item.setAttribute("aria-controls","admin-page-"+id);
+          item.addEventListener("click",()=>openAdminWorkspace(key,id));subnav.append(item);
+        }
+      }
+      if(changed&&nextPage==="driver-profiles")document.getElementById("ovr-driver-review-refresh")?.click();
+      if(focus)(universe?heading:homeTitle).focus();
+    };
+    shell.append(toolbar,landing,activeArea);workspace.append(shell);
+    openAdminWorkspace("home",undefined,false);
   }
   const businessStatuses = { pending: "En attente", approved: "Validé", rejected: "Refusé", suspended: "Suspendu", needs_information: "Demander des informations" };
   const requestStatuses = { submitted: "Transmise", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" };
@@ -276,8 +326,9 @@
     if (!panel) {
       panel = document.createElement("section"); panel.id = "admin-customer-booking-action"; panel.className = "portal-card admin-booking-action";
       panel.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATION MY OVR</p><h2>Traitement sécurisé d’une demande</h2></div></div><p class="portal-copy" data-booking-action-notice>Chargement de la demande…</p><dl class="admin-booking-details" data-booking-action-details></dl><label class="admin-booking-reason-wrap" data-booking-reason-wrap hidden>Motif obligatoire du refus<textarea data-booking-reason rows="3" maxlength="2000"></textarea></label><div class="myovr-booking-actions admin-booking-actions"><button class="button button-secondary" type="button" data-booking-admin-action="under_review">Étudier la demande</button><button class="button button-primary" type="button" data-booking-admin-action="accepted">Accepter</button><button class="button button-danger" type="button" data-booking-admin-action="refused">Refuser</button></div>';
-      workspace.prepend(panel);
+      (workspace.querySelector("#admin-page-bookings")||workspace).prepend(panel);
     }
+    openAdminWorkspace("myovr","bookings",false);
     panel = panel.cloneNode(true);
     document.getElementById("admin-customer-booking-action").replaceWith(panel);
     const noticeNode = panel.querySelector("[data-booking-action-notice]");
@@ -654,8 +705,11 @@
       workspace.prepend(rolesSection);
       const qualificationSection = document.createElement("section"); qualificationSection.className = "portal-card"; qualificationSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> OVR CLUB</p><h2>Qualification des entreprises</h2></div></div><p class="portal-copy">Réponses transmises par les représentants. Les secrets MFA ne sont jamais affichés.</p><div class="admin-qualification-filters"><label>Recherche<input id="admin-professional-onboarding-search" type="search" placeholder="Entreprise, besoin, zone, budget…"></label><label>Souhait de contact<select id="admin-professional-advisor-filter"><option value="all">Tous</option><option value="yes">Souhaite être accompagné</option><option value="no">Ne souhaite pas être accompagné</option></select></label></div><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Entreprise / représentant</th><th>Secteur / effectif / zone</th><th>Besoins / budget</th><th>Échéance / contact / sécurité</th><th>Parcours et réponses</th></tr></thead><tbody id="admin-professional-onboarding-list"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>';
       workspace.append(qualificationSection);
-      const tariffSection = document.createElement("section"); tariffSection.className = "portal-card"; tariffSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> OVR CLUB</p><h2>Grille tarifaire professionnelle</h2></div></div><p class="portal-copy">Les changements créent une nouvelle version datée ; ils ne changent pas les devis déjà enregistrés. Les prestations non tarifées restent à chiffrer par OVR.</p><div id="admin-ovrclub-tariffs"><p>Chargement de la grille…</p></div><hr><h3>Tarification des trajets myOVR</h3><div id="admin-route-tariffs"><p>Chargement de la grille…</p></div>';
+      const tariffSection = document.createElement("section"); tariffSection.className = "portal-card"; tariffSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> OVR CLUB</p><h2>Grille tarifaire professionnelle</h2></div></div><p class="portal-copy">Les changements créent une nouvelle version datée ; ils ne changent pas les devis déjà enregistrés. Les prestations non tarifées restent à chiffrer par OVR.</p><div id="admin-ovrclub-tariffs"><p>Chargement de la grille…</p></div>';
       workspace.append(tariffSection);
+      const myovrTariffs = document.createElement("section");myovrTariffs.className="portal-card";
+      myovrTariffs.innerHTML='<div class="portal-card-heading"><div><p class="eyebrow"><span></span> MYOVR</p><h2>Tarification des trajets myOVR</h2></div></div><div id="admin-route-tariffs"><p>Chargement de la grille…</p></div>';
+      workspace.append(myovrTariffs);
       const applyQualificationFilters = () => {
         const search = document.getElementById("admin-professional-onboarding-search").value.toLowerCase();
         const advisor = document.getElementById("admin-professional-advisor-filter").value;
