@@ -1,6 +1,30 @@
 (function () {
   const client = window.ovrSupabase;
   const form = document.getElementById("signup-form");
+  const emailInUse = "Cette adresse mail est déjà utilisée";
+  const isAddressConflict = error => error?.details === "OVR_CLUB_EMAIL_IN_USE" || error?.message === emailInUse;
+  const normalizeEmail = value => String(value || "").trim().toLowerCase();
+  async function checkSignedInAddress(email) {
+    const config = window.OVR_SUPABASE_CONFIG;
+    if (!config?.url || !config.anonKey || !window.supabase) return false;
+    const host = new URL(config.url).hostname;
+    const keys = ["sb-" + host.split(".")[0] + "-auth-token", "ovr-driver-" + host + "-auth"];
+    for (const storageKey of keys) {
+      // Only inspect a session already present on this device. The result is
+      // scoped to that verified user, never to an arbitrary input address.
+      if (!localStorage.getItem(storageKey)) continue;
+      const sessionClient = window.supabase.createClient(config.url, config.anonKey, {
+        auth: { storageKey, persistSession:true, autoRefreshToken:false, detectSessionInUrl:false }
+      });
+      const { data: who, error } = await sessionClient.auth.getUser();
+      if (error || normalizeEmail(who?.user?.email) !== email || !who?.user?.email_confirmed_at) continue;
+      const { data, error: policyError } = await sessionClient.rpc("ovr_club_registration_address_blocked_self");
+      if (policyError) continue; // Server provisioning remains authoritative.
+      if (data === true) return true;
+    }
+    return false;
+  }
+
   const notice = document.getElementById("portal-notice");
   const authFeedback = window.ovrAuthFeedback;
   if (form) form.noValidate = true;
@@ -113,7 +137,7 @@
         say("Finalisation du compte professionnel…");
         await completeCompany({ first_name: data.first_name, last_name: data.last_name, phone: data.phone, business_name: data.business_name, siret, address: data.address });
         location.replace("espace-professionnel.html");
-      } catch (error) { console.error("[OVR Club] Registration completion failed", error); authFeedback?.show(form, authFeedback?.normalize(error)); }
+      } catch (error) { authFeedback?.show(form, isAddressConflict(error) ? emailInUse : authFeedback?.normalize(error)); }
       return;
     }
 
@@ -125,20 +149,23 @@
     const submit = form.querySelector('[type="submit"]');
     if (submit) submit.disabled = true;
     try {
-      const { data: result, error } = await client.auth.signUp({ email: data.email.trim(), password: data.password, options });
+      const email = normalizeEmail(data.email);
+      const occupied = await checkSignedInAddress(email).catch(() => false);
+      if (occupied) { say(emailInUse, true); return authFeedback?.show(form, emailInUse); }
+      const { data: result, error } = await client.auth.signUp({ email, password: data.password, options });
       if (error) { console.error("[OVR Club] Signup rejected", error); return authFeedback?.show(form, frenchAuthError(error)); }
       if (!result?.user) return authFeedback?.show(form, "Une erreur est survenue. Veuillez réessayer dans quelques instants.");
       sessionStorage.removeItem("ovr-signup-type");
       if (!result.session || !result.user.email_confirmed_at) {
         const pendingEmail = data.email.trim();
         sessionStorage.setItem("ovr-professional-pending-email", pendingEmail);
-        let confirmationRequested = Boolean(result.user.confirmation_sent_at);
-        if (!confirmationRequested) {
-          const { error: resendError } = await client.auth.resend({ type: "signup", email: pendingEmail, options: { emailRedirectTo: new URL("/espace-professionnel.html?email-confirmed=1", location.origin).href } });
-          confirmationRequested = !resendError;
+        // Supabase intentionally gives an indistinguishable response for some
+        // repeated signups. Do not retry an identity-less response or expose
+        // whether it is an existing confirmed address.
+        if (result.user.identities?.length !== 0 && !result.user.confirmation_sent_at) {
+          await client.auth.resend({ type: "signup", email: pendingEmail, options: { emailRedirectTo: new URL("/espace-professionnel.html?email-confirmed=1", location.origin).href } }).catch(() => {});
         }
-        const delivery = confirmationRequested ? "requested" : "unknown";
-        location.replace("espace-professionnel.html?signup=confirmation&delivery=" + delivery);
+        location.replace("espace-professionnel.html?signup=confirmation");
         return;
       }
       say("Compte créé. Ouverture de votre OVR Club…");
@@ -161,14 +188,16 @@
     if (!session?.user || sessionStorage.getItem("ovr-auth-type") !== "professional" || sessionStorage.getItem("ovr-oauth-consent") !== "yes") return;
     const { data: roleRow, error } = await client.from("user_roles").select("role").eq("user_id", session.user.id).maybeSingle();
     if (error) return say("Nous n’avons pas pu vérifier le type de ce compte. Réessayez.", true);
-    if (roleRow?.role === "customer") {
+    const { data: blocked, error: checkError } = await client.rpc("ovr_club_registration_address_blocked_self");
+    if (checkError) return say("Nous n’avons pas pu vérifier cette adresse. Réessayez.", true);
+    if (blocked === true || roleRow?.role === "customer") {
       await client.auth.signOut({ scope: "local" });
       sessionStorage.removeItem("ovr-auth-type");
       sessionStorage.removeItem("ovr-oauth-consent");
       form.hidden = true;
       signupGate.hidden = false;
       document.getElementById("auth-panel").hidden = false;
-      say("Ce compte est rattaché à myOVR. Utilisez un compte professionnel pour rejoindre OVR Club. Votre session myOVR reste séparée.", true);
+      say(emailInUse, true);
       return;
     }
     if (roleRow?.role === "admin") { location.replace("administration.html"); return; }
