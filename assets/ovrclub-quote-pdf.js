@@ -39,7 +39,7 @@
     push(ascii("xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n"));
     const out=new Uint8Array(length);let off=0;for(const b of parts){out.set(b,off);off+=b.length;}return out;
   }
-  function create(quote,request={},business={},logo,photos=[]) {
+  function create(quote,request={},business={},logo,photos=[],bank) {
     if(!quote || quote.quote_kind!=="preliminary_estimate" || !Number.isInteger(quote.fixed_ht_cents) || quote.fixed_ht_cents<=0) throw new Error("Un devis chiffré est nécessaire.");
     const snap=quote.snapshot || {}, config=request.funding_config || {};
     const drivers=Number(request.requested_driver_count || snap.driver_count || 0);
@@ -203,10 +203,21 @@
       col(x,551,name,{max:13,limit:2,size:8.2,leading:10,bold:true});
     }
     col(368,596,"Les prestations spécifiques et les évènements de grande capacité sont étudiés sur devis.",{max:34,limit:4,size:9});
-    box(15,704,565,92,softGrey);
-    box(174,718,66,21,gold);line(179,733,"OVR CLUB",9,true,white);
-    line(174,755,"Une demande particulière pour votre événement ?",13,true);
-    line(174,775,"Indiquez-la dans votre espace OVR Club.",10,false,muted);
+    if(bank?.holder && bank?.iban && bank?.bic){
+      box(32,681,533,115,softGrey);
+      line(44,701,"Coordonnées bancaires",13,true);
+      line(44,721,"Titulaire du compte : "+text(bank.holder),9.2,true);
+      line(44,740,"IBAN : "+text(bank.iban),9.6);
+      line(325,740,"BIC : "+text(bank.bic),9.6);
+      if(bank.bank)line(44,758,"Banque : "+text(bank.bank),9.4);
+      line(44,781,"Aucun virement n’est demandé à ce stade. Attendez la confirmation d’OVR.",9,false,muted);
+    }else{
+      box(15,704,565,92,softGrey);
+      box(174,718,66,21,gold);line(179,733,"OVR CLUB",9,true,white);
+      line(174,755,"Une demande particulière pour votre événement ?",13,true);
+      line(174,775,"Indiquez-la dans votre espace OVR Club.",10,false,muted);
+    }
+
     endPage();
 
     header(3);
@@ -222,7 +233,7 @@
     }
     step(1,205,"r","Vérifiez votre forfait","Consultez le nombre de voituriers, le forfait de 4 heures et le montant hors courses. Confirmez le devis dans OVR Club.");
     step(2,309,"l","Partagez le lien","Copiez le lien de l’événement et transmettez-le aux salariés concernés. Il devient utilisable après l’envoi final de votre demande.");
-    step(3,419,"r","Relisez et envoyez","Ajoutez vos demandes particulières et vérifiez le récapitulatif. Vous recevrez une réponse d’On Vous Ramène dans les 48 heures.");
+    step(3,419,"r","Relisez et envoyez","Ajoutez vos demandes particulières et vérifiez le récapitulatif. Vous recevrez une réponse de nos équipes dans les 24 heures.");
     step(4,529,"l","Les salariés préparent leur retour","Chaque salarié indique sa participation et prépare son trajet depuis le lieu de l’événement. Sa course reste distincte du forfait de l’entreprise.");
     box(15,681,260,116,softGrey);
     line(26,705,"Une question sur votre devis ?",12,true);
@@ -278,9 +289,9 @@
     });
     return photoCache;
   }
-  async function download(quote,request,business){
+  async function download(quote,request,business,bank){
     const [logo,photos]=await Promise.all([loadLogo(),loadScenes()]);
-    const bytes=create(quote,request,business,logo,photos);
+    const bytes=create(quote,request,business,logo,photos,bank);
     const href=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
     const anchor=document.createElement("a");
     anchor.href=href;anchor.download="OVR-Club-Devis-"+String(quote.quote_number||"mobilisation").replace(/[^\w-]/g,"")+".pdf";

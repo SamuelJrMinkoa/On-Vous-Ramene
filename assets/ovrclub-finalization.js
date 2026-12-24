@@ -20,7 +20,7 @@
     }catch{}
 
     function frame(title,description){
-      panel.replaceChildren();panel.classList.remove("ovrclub-share-page");
+      panel.replaceChildren();panel.classList.remove("ovrclub-share-page","ovrclub-completed-page");
       const eyebrow=E("p","OVR CLUB · DEMANDE DE PRESTATION","myovr-eyebrow");
       const heading=E("h2",title);
       heading.tabIndex=-1;
@@ -33,10 +33,10 @@
       const row=E("div",null,"ovrclub-finalization-actions");
       row.append(...items);panel.append(row);
     }
-    function leave(){panel.replaceChildren();panel.classList.remove("ovrclub-share-page");panel.hidden=true;list.hidden=false;if(returnFocus?.isConnected)returnFocus.focus();}
+    function leave(){panel.replaceChildren();panel.classList.remove("ovrclub-share-page","ovrclub-completed-page");panel.hidden=true;list.hidden=false;if(returnFocus?.isConnected)returnFocus.focus();}
     function share(){
       if(!invitationUrl){if(status?.finalized_at)completed();else special();return;}
-      panel.replaceChildren();panel.classList.add("ovrclub-share-page");
+      panel.replaceChildren();panel.classList.remove("ovrclub-completed-page");panel.classList.add("ovrclub-share-page");
       const content=E("div",null,"ovrclub-share-content");
       const heading=E("h2","Voici le lien à communiquer à vos salariés");
       heading.tabIndex=-1;
@@ -71,12 +71,9 @@
       box.id="club-special-requests";box.rows=4;box.maxLength=1500;box.value=notes;
       const title=E("label","Précisez votre demande");
       title.htmlFor=box.id;panel.append(title,box);
-      const back=button(invitationUrl?"Retour au lien":"Retour aux devis");back.addEventListener("click",invitationUrl?share:leave);
-      const skip=button("Non, passer au récapitulatif");
       const next=button("Voir le récapitulatif",true);
-      skip.addEventListener("click",()=>{notes="";review();});
       next.addEventListener("click",()=>{notes=box.value.trim();review();});
-      controls(back,skip,next);
+      controls(next);
     }
     function review(){
       frame("Récapitulatif de votre demande","Vérifiez les informations avant d’envoyer votre demande à On Vous Ramène.");
@@ -117,11 +114,18 @@
     }
     function completed(){
       frame("Votre demande a bien été prise en compte");
-      panel.append(E("p","Vous recevrez une réponse d’On Vous Ramène dans les 48 heures.","ovrclub-response-delay"));
-      panel.append(E("p","Si nous avons besoin de précisions, notre équipe vous recontactera."));
+      panel.classList.add("ovrclub-completed-page");
+      const content=E("div",null,"ovrclub-completed-content");
+      content.append(...panel.children);
+      content.append(E("p","Vous recevrez une réponse de nos équipes dans les 24 heures.","ovrclub-response-delay"));
+      content.append(E("p","Si nous avons besoin de précisions, un chargé de clientèle vous contactera."));
       const done=button("Retour à Mes devis",true);
       done.addEventListener("click",leave);
-      controls(done);
+      const row=E("div",null,"ovrclub-finalization-actions");row.append(done);content.append(row);
+      const mascot=E("img",null,"ovrclub-completed-mascot");
+      mascot.src="/assets/quokka-ovr-costume.png";mascot.alt="";
+      panel.replaceChildren(content,mascot);
+      content.querySelector("h2").focus();
     }
     if(showShare&&invitationUrl)share(); else if(status?.finalized_at)completed(); else special();
   }

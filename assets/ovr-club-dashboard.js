@@ -15,7 +15,9 @@
   const isMobilisation = quote => quote?.snapshot?.document_scope === "mobilisation_only";
   async function downloadMobilisation(quote) {
     if (!linkedRequest(quote)) throw new Error("Dossier événement introuvable.");
-    await window.OVRClubQuotePDF.download(quote,linkedRequest(quote),business || {});
+    const {data:bank,error:bankError}=await client.rpc("ovrclub_quote_bank_details",{p_quote_id:quote.id});
+    if(bankError)throw new Error("Les coordonnées bancaires du devis sont indisponibles.");
+    await window.OVRClubQuotePDF.download(quote,linkedRequest(quote),business || {},bank);
     downloadedQuotes.add(quote.id);
     for (const card of document.querySelectorAll("[data-club-quote-confirmation]")) {
       if (card.dataset.clubQuoteConfirmation===quote.id && card.dataset.confirmed!=="true" && card.dataset.deferred!=="true") {

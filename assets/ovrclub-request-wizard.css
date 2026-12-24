@@ -214,3 +214,22 @@
   .ovrclub-share-photo{max-width:440px}
 }
 @media (max-width:380px){.ovrclub-share-link{grid-template-columns:minmax(0,1fr)}}
+
+.ovrclub-app [data-club-panel="quotes"]:has(.ovrclub-completed-page:not([hidden])) > .myovr-page-heading{display:none}
+.ovrclub-app .ovrclub-completed-page:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.65fr);align-items:center;
+  gap:clamp(16px,4vw,36px);padding:clamp(21px,5vw,47px);border:1px solid #b3944b;border-radius:22px;
+  background:radial-gradient(ellipse at 98% 20%,#563a19,transparent 65%),#221910;
+}
+.ovrclub-completed-content{min-width:0;color:#faecd3}
+.ovrclub-app .ovrclub-completed-page .ovrclub-response-delay{
+  padding:12px 15px;border-inline-start:4px solid #ffdf80;background:#47351e;
+  color:#fff1cc;font-size:clamp(21px,3.8vw,33px);
+}
+.ovrclub-completed-mascot{display:block;width:100%;height:auto;max-height:290px;object-fit:contain;filter:drop-shadow(0 10px 12px #160e0788)}
+.ovrclub-app .ovrclub-completed-page .button.button-gold{background:#ffdf80;color:#181105;font-weight:850;min-height:48px}
+.ovrclub-app .ovrclub-completed-page .button.button-gold:hover{background:#ffedab;color:#181105}
+@media (max-width:620px){
+  .ovrclub-app .ovrclub-completed-page:not([hidden]){grid-template-columns:minmax(0,1fr)}
+  .ovrclub-completed-mascot{max-height:200px}
+}
