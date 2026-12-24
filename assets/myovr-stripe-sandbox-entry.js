@@ -58,6 +58,12 @@
         openStripe((await call('start',{fixtureId:id})).checkoutUrl);
       },status),shared);
       booking.after(payment);
+      const fullTest=payment.cloneNode(false);
+      fullTest.append(payTitle.cloneNode(true),help.cloneNode(true),button('Lancer le paiement fictif',async () => {
+        const key='myovr-stripe-test-fixture';let id=sessionStorage.getItem(key);if(!id){id=crypto.randomUUID();sessionStorage.setItem(key,id);}
+        openStripe((await call('start',{fixtureId:id})).checkoutUrl);
+      },status));
+      account.insertBefore(fullTest,card.nextSibling);
       if (fromCard && sessionId) {
         const data = await call('cards.confirm',{sessionId});p.textContent = data.cards.map(c => c.brand.toUpperCase() + ' •••• ' + c.last4).join(' · ');
         status.textContent = 'Carte de test enregistrée. Aucun débit.';
