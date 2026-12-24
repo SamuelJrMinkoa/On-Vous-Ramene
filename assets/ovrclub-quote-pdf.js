@@ -200,7 +200,7 @@
     box(qx,qt,w,w,white);
     for(let i=0;i<qr.length;i++)for(let j=0;j<qr[i].length;j++)if(qr[i][j]==="1")box(qx+(j+4)*cell,qt+(i+4)*cell,cell+.01,cell+.01,dark);
     line(377,403,"Accéder à OVR Club",12,true);
-    col(366,423,"Ce QR code ouvre l’espace OVR Club. Il ne lance aucun paiement.",{max:31,limit:3,size:9});
+    col(366,423,"Ce QR code ouvre l’espace OVR Club.",{max:31,limit:3,size:9});
     line(368,491,"Vos options d’accompagnement",12,true);
     for(const [i,name] of ["Retour accompagné","Navettes","Vestiaire de clés"].entries()){
       const x=370+i*65;
@@ -215,7 +215,6 @@
       line(44,740,"IBAN : "+text(bank.iban),9.6);
       line(325,740,"BIC : "+text(bank.bic),9.6);
       if(bank.bank)line(44,758,"Banque : "+text(bank.bank),9.4);
-      line(44,781,"Aucun virement n’est demandé à ce stade. Attendez la confirmation d’OVR.",9,false,muted);
     }else{
       box(15,704,565,92,softGrey);
       box(174,718,66,21,gold);line(179,733,"OVR CLUB",9,true,white);
