@@ -26,6 +26,35 @@
     notice.classList.toggle("is-error", isError);
     notice.classList.toggle("is-success", !isError);
   }
+  const approvalWelcome = document.getElementById("club-approved-welcome");
+  let approvalAccountId;
+  const dismissedApprovalAccounts = new Set();
+  const approvalStorageKey = (userId) => "ovrclub.approval-welcome.v1." + userId;
+  approvalWelcome?.querySelector("[data-club-dismiss-approval]")?.addEventListener("click", () => {
+    if (!approvalAccountId) return;
+    dismissedApprovalAccounts.add(approvalAccountId);
+    try { window.localStorage.setItem(approvalStorageKey(approvalAccountId), "dismissed"); } catch { /* optional browser storage */ }
+    approvalWelcome.hidden = true;
+    const heading = document.getElementById("welcome-title");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  });
+  function showApprovalWelcome(status, userId) {
+    if (!approvalWelcome || !userId) return;
+    approvalAccountId = userId;
+    const storageKey = approvalStorageKey(userId);
+    if (status !== "approved") {
+      approvalWelcome.hidden = true;
+      dismissedApprovalAccounts.delete(userId);
+      try { window.localStorage.removeItem(storageKey); } catch { /* optional browser storage */ }
+      return;
+    }
+    let dismissed = dismissedApprovalAccounts.has(userId);
+    try { dismissed ||= window.localStorage.getItem(storageKey) === "dismissed"; } catch { /* optional browser storage */ }
+    approvalWelcome.hidden = dismissed;
+  }
   function redirectToLogin(reason) {
     if (reason) loginUrl.searchParams.set(reason, "1");
     location.replace(loginUrl.href);
@@ -196,7 +225,8 @@
       gate.hidden = true;
       workspace.hidden = false;
       showView("overview");
-      showMessage(locked ? "Votre espace est ouvert. Les demandes se débloqueront après validation de votre entreprise." : "Votre entreprise est validée. Vous pouvez transmettre vos demandes événementielles.");
+      showApprovalWelcome(business?.status, user.id);
+      if (locked) showMessage("Votre espace est ouvert. Les demandes se débloqueront après validation de votre entreprise.");
       await window.OVRClubOnboarding?.renderSecurity();
     } finally { loading = false; }
   }
