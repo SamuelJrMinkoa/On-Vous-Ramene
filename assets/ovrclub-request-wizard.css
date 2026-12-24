@@ -73,13 +73,13 @@
 .ovrclub-wizard-actions{align-items:center;column-gap:20px}
 .ovrclub-wizard-actions .ovrclub-wizard-next{order:1}
 .ovrclub-wizard-actions .ovrclub-wizard-back{order:0}
-.ovrclub-wizard-actions .ovrclub-wizard-next.ovrclub-is-next{
+.ovrclub-app .ovrclub-wizard-actions .button.ovrclub-wizard-next{
   display:inline-flex;align-items:center;justify-content:center;gap:18px;min-width:176px;min-height:57px;
   padding:12px 25px;border:1px solid #fff2bd;border-radius:12px;
   background:#ffdf80;color:#181105;font-size:clamp(17px,2.4vw,21px);font-weight:850;
   box-shadow:0 6px 21px #e4ad5238;
 }
-.ovrclub-wizard-actions .ovrclub-wizard-next.ovrclub-is-next:hover{background:#ffedab;color:#181105}
+.ovrclub-app .ovrclub-wizard-actions .button.ovrclub-wizard-next:hover{background:#ffedab;color:#181105}
 .ovrclub-is-next::after{content:"";width:.46em;height:.46em;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);animation:ovrclub-forward 1.65s ease-in-out infinite}
 @keyframes ovrclub-forward{0%,100%{transform:translateX(-1px) rotate(45deg)}50%{transform:translateX(5px) rotate(45deg)}}
 .ovrclub-wizard-actions .ovrclub-wizard-back,.ovrclub-finalization .ovrclub-wizard-back{
