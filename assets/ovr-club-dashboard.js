@@ -49,7 +49,9 @@
       const linkValid=href&&href.origin===location.origin&&/^\/espace-personnel(?:\.html)?$/.test(href.pathname);
       if (linkValid || (data.confirmed_at&&data.finalized_at)) {
         ask.hidden=true; restore.hidden=true; advance.hidden=false;
-        state.textContent=data.finalized_at?"Votre demande a été envoyée.":"Devis confirmé.";
+        state.textContent=linkValid
+          ? (data.finalized_at?"Lien à partager avec vos salariés pour votre événement.":"Lien à partager avec vos salariés après l’envoi final de votre demande.")
+          : "Le lien d’invitation n’est plus actif.";
         advance.textContent=linkValid?"Ouvrir le lien à partager":"Voir la confirmation";
         if(open)openInvitation();
       } else if (data.confirmed_at) {
