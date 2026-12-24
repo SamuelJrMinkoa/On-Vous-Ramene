@@ -64,8 +64,11 @@
       card.className = 'myovr-card'; const title = document.createElement('h2'); title.textContent = 'Carte bancaire · mode test';
       const p = document.createElement('p'); p.textContent = saved || 'Aucune carte enregistrée. Ajouter une carte de test ne déclenche aucun débit.';
       const cardList=showCards(cards); if(cards.length)p.textContent='Votre carte est prête pour votre prochain paiement.';
-      card.append(title,p,cardList,button('Ajouter une carte de test', async () => openStripe((await call('cards.add',{requestId:crypto.randomUUID()})).url),status));
-      account.prepend(card);
+      const addCard=button('Ajouter une carte de test', async () => openStripe((await call('cards.add',{requestId:crypto.randomUUID()})).url),status);
+      addCard.dataset.myovrStripeTestCardAdd='';
+      card.append(title,p,cardList,addCard);
+      const heading=account.querySelector('[data-myovr-payment-heading]');
+      if(heading)heading.after(card);else account.prepend(card);
       const payment = document.createElement('section');
       payment.className = 'myovr-card'; const payTitle = document.createElement('h3'); payTitle.textContent = 'Payer maintenant · mode test';
       const help = document.createElement('p'); help.textContent = (saved || 'Saisissez une carte de test dans Stripe.') + ' Tarif fictif : 14,90 €. Aucune course réelle ne sera créée.';
