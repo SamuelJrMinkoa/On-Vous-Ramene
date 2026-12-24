@@ -226,6 +226,48 @@
   function statusSelect(current, values, attr, id) { return `<select class="admin-status-select" aria-label="Modifier le statut" data-${attr}="${txt(id)}">${Object.entries(values).map(([key, name]) => `<option value="${key}" ${key === current ? "selected" : ""}>${name}</option>`).join("")}</select>`; }
   const bookingLabels = { pending_validation: "En attente de validation", under_review: "En cours d’étude", accepted: "Acceptée", refused: "Refusée", in_progress: "En cours", completed: "Terminée", cancelled: "Annulée" };
 
+  function renderDriverResponses(panel, bookingId) {
+    panel.querySelector("[data-driver-response-panel]")?.remove();
+    const block = document.createElement("section");
+    block.dataset.driverResponsePanel = "";
+    block.className = "portal-card";
+    const title = document.createElement("h3");
+    title.textContent = "Réponses des chauffeurs";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    const rows = document.createElement("ul");
+    const refresh = document.createElement("button");
+    refresh.type = "button";
+    refresh.className = "button button-secondary";
+    refresh.textContent = "Actualiser les réponses";
+    async function read() {
+      refresh.disabled = true;
+      status.textContent = "Chargement…";
+      try {
+        const { data, error } = await client.rpc("ovr_admin_myovr_driver_responses", { p_booking_id: bookingId });
+        if (error || !Array.isArray(data)) throw error || new Error("invalid response");
+        rows.replaceChildren();
+        for (const response of data) {
+          const line = document.createElement("li");
+          const name = [response.first_name, response.last_name].filter(Boolean).join(" ") || "Chauffeur";
+          const action = response.state === "accepted" ? "A accepté" : "A refusé";
+          const time = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(response.decided_at));
+          line.textContent = name + " · " + action + " · " + time + (response.driver_active ? "" : " · Profil non actif");
+          rows.append(line);
+        }
+        status.textContent = data.length ? "" : "Aucune réponse chauffeur pour l’instant.";
+      } catch {
+        status.textContent = "Les réponses chauffeur n’ont pas pu être chargées.";
+      } finally {
+        refresh.disabled = false;
+      }
+    }
+    refresh.addEventListener("click", read);
+    block.append(title, status, rows, refresh);
+    panel.append(block);
+    void read();
+  }
+
   async function openBookingFromLink() {
     const params = new URLSearchParams(location.search);
     const id = params.get("booking_id");
@@ -263,6 +305,7 @@
       ];
       detailsNode.replaceChildren();
       values.forEach(([label, value]) => { const dt = document.createElement("dt"); dt.textContent = label; const dd = document.createElement("dd"); dd.textContent = value; detailsNode.append(dt, dd); });
+      renderDriverResponses(panel, row.id);
       const reasonWrap = panel.querySelector("[data-booking-reason-wrap]");
       panel.querySelectorAll("[data-booking-admin-action]").forEach((button) => button.addEventListener("click", async () => {
         const status = button.dataset.bookingAdminAction;

@@ -7,16 +7,20 @@
  menu.addEventListener("click",()=>toggleMenu(!app.classList.contains("sidebar-open")));backdrop.addEventListener("click",()=>toggleMenu(false));
  document.addEventListener("keydown",event=>{if(event.key==="Escape")toggleMenu(false);});
  const views=Array.from(document.querySelectorAll("[data-driver-view]"));
+ let myovrRequests=null;
  for(const button of views)button.addEventListener("click",()=>{const view=button.dataset.driverView;
+   if(view==="requests"&&!myovrRequests)return;
    document.querySelectorAll("[data-driver-panel]").forEach(panel=>{panel.hidden=panel.dataset.driverPanel!==view;});
    for(const link of views){link.classList.toggle("is-active",link===button);if(link===button)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}
    toggleMenu(false);
+   if(view==="requests")myovrRequests.refresh();
  });
  const cfg=window.OVR_SUPABASE_CONFIG;
  function unavailable(){heading.textContent="Accès indisponible";status.textContent="Votre profil n’a pas pu être vérifié. Réessayez depuis la connexion chauffeur.";back.hidden=false;}
  if(!cfg?.url||!cfg?.anonKey||!window.supabase){unavailable();return;}
  const client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{storageKey:"ovr-driver-"+new URL(cfg.url).hostname+"-auth",detectSessionInUrl:false}});
- const go=()=>location.replace("/espace-chauffeur");
+ const go=()=>{myovrRequests?.stop();myovrRequests=null;location.replace("/espace-chauffeur");};
+ client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")go();});
  logout.addEventListener("click",async()=>{logout.disabled=true;
  try{const r=await client.auth.signOut({scope:"local"});if(r.error)throw r.error;go();}
  catch{status.textContent="Déconnexion impossible. Réessayez.";logout.disabled=false;}});
@@ -44,6 +48,10 @@
      status.textContent="L’équipe OVR vérifie votre profil. Vous recevrez un e-mail dès qu’il sera validé.";return;
    }
    badge.textContent="Profil actif";heading.textContent="Votre compte chauffeur est validé";status.textContent="Bienvenue dans votre espace chauffeur OVR.";
+   if(typeof window.createOvrMyovrRequests==="function"){
+     myovrRequests=window.createOvrMyovrRequests(client,go);
+     myovrRequests.start();
+   }
   }catch{unavailable();}
  })();
 })();
