@@ -29,27 +29,29 @@
     const no=node.querySelector("[data-club-quote-no]");
     const ask=node.querySelector("[data-club-quote-ask]");
     const restore=node.querySelector("[data-club-quote-restore]");
-    const link=node.querySelector("[data-club-quote-link]");
     const state=node.querySelector("[data-club-quote-state]");
-    const copy=node.querySelector("[data-club-quote-copy]");
     const advance=node.querySelector("[data-club-quote-continue]");
     let inviteState=null;
-    advance.addEventListener("click",()=>{
-      window.OVRClubFinalization?.open({client,quote,request:linkedRequest(quote),business,status:inviteState});
-    });
+    function openInvitation(){
+      if(!inviteState)return;
+      window.OVRClubFinalization?.open({client,quote,request:linkedRequest(quote),business,status:inviteState,showShare:true,returnFocus:advance});
+    }
+    advance.addEventListener("click",openInvitation);
     ask.hidden=!downloadedQuotes.has(quote.id);
-    function showInvitation(data) {
+    function showInvitation(data,open=false) {
       if (!data || !node.isConnected) return;
       inviteState=data;
       if(data.confirmed_at) node.dataset.confirmed="true";
-      const href = data.href ? new URL(data.href,location.origin) : null;
-      if (href && href.origin === location.origin && /^\/espace-personnel(?:\.html)?$/.test(href.pathname)) {
-        ask.hidden=true; restore.hidden=true;
-        state.textContent=data.finalized_at?"Votre demande a été envoyée. Voici le lien à communiquer à vos salariés.":"Voici le lien à communiquer à vos salariés." ;
-        link.value=href.href; link.hidden=false; copy.hidden=false; advance.hidden=false;
-        advance.textContent=data.finalized_at?"Voir la confirmation":"Confirmer";
+      let href;
+      try{href=data.href ? new URL(data.href,location.origin) : null;}catch{}
+      const linkValid=href&&href.origin===location.origin&&/^\/espace-personnel(?:\.html)?$/.test(href.pathname);
+      if (linkValid || (data.confirmed_at&&data.finalized_at)) {
+        ask.hidden=true; restore.hidden=true; advance.hidden=false;
+        state.textContent=data.finalized_at?"Votre demande a été envoyée.":"Devis confirmé.";
+        advance.textContent=linkValid?"Ouvrir le lien à partager":"Voir la confirmation";
+        if(open)openInvitation();
       } else if (data.confirmed_at) {
-        ask.hidden=true; restore.hidden=true;
+        ask.hidden=true; restore.hidden=true; advance.hidden=true;
         state.textContent="Devis confirmé. Le lien d’invitation n’est plus actif.";
       }
     }
@@ -60,7 +62,7 @@
       try {
         const { data,error }=await client.rpc("ovrclub_confirm_quote_and_get_event_invite",{p_quote_id:quote.id});
         if(error || !data?.confirmed_at) throw new Error("Confirmation non enregistrée.");
-        showInvitation(data);
+        showInvitation(data,true);
       } catch {
         if(node.isConnected) state.textContent="La confirmation n’a pas abouti. Réessayez dans quelques instants.";
       } finally {yes.disabled = no.disabled = false;}
@@ -73,10 +75,6 @@
     restore.addEventListener("click",()=>{
       node.dataset.deferred="false";
       restore.hidden=true;ask.hidden=false;state.textContent="";yes.focus();
-    });
-    copy.addEventListener("click",async()=>{
-      try{await navigator.clipboard.writeText(link.value);state.textContent="Lien d’invitation copié.";}
-      catch{link.focus();link.select();state.textContent="Copiez le lien sélectionné pour le partager.";}
     });
     client.rpc("ovrclub_get_event_invitation",{p_quote_id:quote.id})
       .then(({data,error})=>{if(!error&&data?.confirmed_at)showInvitation(data);})
@@ -258,7 +256,7 @@
         const unknown = snapshot.unknown_destinations ? "<p>Les destinations ne sont pas encore connues. Les courses variables ne sont pas incluses dans ce montant.</p>" : "";
         if (quote.quote_kind === "custom_quote_required") return `<article class="myovr-card ovrclub-quote-card"><p class="myovr-eyebrow">${safe(quote.quote_number)}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p><strong>Sur devis</strong></p><p>Cette prestation nécessite un chiffrage par OVR.</p>${isMobilisation(quote)?`<button class="button button-gold" type="button" data-club-custom-finalization="${safe(quote.id)}">${request?.company_finalized_at?"Voir la confirmation":"Continuer ma demande"}</button>`:""}</article>`;
         if (isMobilisation(quote) && request?.request_type==="prebooking") return `<article class="myovr-card ovrclub-quote-card"><p class="myovr-eyebrow">${safe(quote.quote_number)}</p><h2>${safe(request.event_name || "Pré-réservation")}</h2><p><strong>${money(quote.fixed_ht_cents)} HT</strong> · Forfait 4 heures, hors courses</p><button class="button button-secondary" type="button" data-download-mobilisation="${safe(quote.id)}">Télécharger le devis PDF</button><button class="button button-gold" type="button" data-club-custom-finalization="${safe(quote.id)}">${request.company_finalized_at?"Voir la confirmation":"Continuer ma demande"}</button></article>`;
-        if (isMobilisation(quote)) return `<article class="myovr-card ovrclub-quote-card"><p class="myovr-eyebrow">${safe(quote.quote_number)}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p>${safe(status)}</p><p><strong>${money(quote.fixed_ht_cents)} HT</strong> · Forfait 4 heures, hors courses</p><button class="button button-secondary" type="button" data-download-mobilisation="${safe(quote.id)}">Télécharger le devis PDF</button><div class="ovrclub-quote-confirmation" data-club-quote-confirmation="${safe(quote.id)}"><div data-club-quote-ask><h3>Souhaitez-vous confirmer votre devis ?</h3><p class="ovrclub-wizard-slogan">On vous accompagne et on sécurise vos événements. C’est ça, l’esprit tranquille OVR Club.</p><button class="button button-gold" type="button" data-club-quote-yes>Oui, je confirme</button> <button class="button button-secondary" type="button" data-club-quote-no>Non, pas maintenant</button></div><button class="button button-secondary" type="button" data-club-quote-restore hidden>Revenir à la confirmation</button><p role="status" data-club-quote-state></p><div class="ovrclub-copy-row"><input data-club-quote-link aria-label="Lien d’invitation à transmettre aux salariés" readonly hidden><button type="button" class="button button-gold" data-club-quote-copy hidden>Copier le lien</button></div><button type="button" class="button button-gold" data-club-quote-continue hidden>Confirmer</button></div></article>`;
+        if (isMobilisation(quote)) return `<article class="myovr-card ovrclub-quote-card"><p class="myovr-eyebrow">${safe(quote.quote_number)}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p>${safe(status)}</p><p><strong>${money(quote.fixed_ht_cents)} HT</strong> · Forfait 4 heures, hors courses</p><button class="button button-secondary" type="button" data-download-mobilisation="${safe(quote.id)}">Télécharger le devis PDF</button><div class="ovrclub-quote-confirmation" data-club-quote-confirmation="${safe(quote.id)}"><div data-club-quote-ask><h3>Souhaitez-vous confirmer votre devis ?</h3><p class="ovrclub-wizard-slogan">On vous accompagne et on sécurise vos événements. C’est ça, l’esprit tranquille OVR Club.</p><button class="button button-gold" type="button" data-club-quote-yes>Oui, je confirme</button> <button class="button button-secondary" type="button" data-club-quote-no>Non, pas maintenant</button></div><button class="button button-secondary" type="button" data-club-quote-restore hidden>Revenir à la confirmation</button><p role="status" data-club-quote-state></p><button type="button" class="button button-gold" data-club-quote-continue hidden>Confirmer</button></div></article>`;
         const custom = "";
         return `<article class="myovr-card ovrclub-quote-card"><div><p class="myovr-eyebrow">${safe(quote.quote_number)} · ${new Date(quote.created_at).toLocaleDateString("fr-FR")}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p>${safe(status)}${request?.event_date ? " · événement le " + new Date(request.event_date + "T12:00:00").toLocaleDateString("fr-FR") : ""}</p></div><dl><div><dt>Forfait voituriers</dt><dd>${money(quote.fixed_ht_cents)} HT</dd></div><div><dt>Courses estimées</dt><dd>${money(quote.variable_ht_cents)} HT</dd></div><div><dt>Part entreprise sur les courses</dt><dd>${money(quote.company_variable_ht_cents)} HT</dd></div><div class="ovrclub-quote-total"><dt>Estimation entreprise</dt><dd>${money(quote.subtotal_ht_cents)} HT</dd></div></dl><p>TVA non calculée : elle doit être confirmée selon le régime fiscal de l’entité facturante.</p>${unknown}${custom}<button class="button button-secondary" type="button" data-print-quote="${safe(quote.id)}">Imprimer / enregistrer en PDF</button></article>`;
       }).join("") : '<article class="myovr-card"><h2>Aucun devis pour le moment</h2><p>Après l’envoi d’une demande de prestation, une estimation ou une demande de devis personnalisé apparaîtra ici.</p><button class="button button-gold" type="button" data-club-view="bookings">Faire une demande de prestation</button></article>';

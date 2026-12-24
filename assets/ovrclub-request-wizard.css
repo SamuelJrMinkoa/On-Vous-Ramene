@@ -189,3 +189,28 @@
 .ovrclub-app .ovrclub-quote-confirmation :is([data-club-quote-yes],[data-club-quote-no]){
   min-height:46px;margin:2px 6px 6px 0;padding-inline:16px;
 }
+
+.ovrclub-app [data-club-panel="quotes"]:has(.ovrclub-share-page:not([hidden])) > .myovr-page-heading{display:none}
+.ovrclub-app .ovrclub-share-page:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:clamp(20px,4vw,36px);
+  padding:clamp(21px,5vw,47px);border:1px solid #b3944b;border-radius:22px;
+  background:radial-gradient(ellipse at 98% 20%,#5a3f19,transparent 65%),#241a12;
+}
+.ovrclub-share-content{min-width:0;color:#faecd3}
+.ovrclub-app .ovrclub-share-page h2{color:#fff3d4;font-size:clamp(30px,5vw,52px);line-height:1.04}
+.ovrclub-share-photo{
+  width:100%;aspect-ratio:3/2;min-width:0;border-radius:18px;border:1px solid #c09a53;
+  background:#4d361c url("/assets/ovrclub-devis-scenes.jpg") no-repeat right top/200% 200%;
+}
+.ovrclub-share-label{display:block;font-weight:800;margin:20px 0 7px;color:#fff4d8}
+.ovrclub-share-link{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.ovrclub-share-link input{min-width:0;width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #b59452;border-radius:8px;background:#14100d;color:#fff4d6;font-size:14px}
+.ovrclub-share-link .button{min-height:47px}
+.ovrclub-share-feedback{color:#c7efbe;font-weight:700;margin:8px 0}
+.ovrclub-share-feedback:empty{display:none}
+.ovrclub-share-note{color:#f5dc9c;font-size:14px}
+@media (max-width:680px){
+  .ovrclub-app .ovrclub-share-page:not([hidden]){grid-template-columns:minmax(0,1fr)}
+  .ovrclub-share-photo{max-width:440px}
+}
+@media (max-width:380px){.ovrclub-share-link{grid-template-columns:minmax(0,1fr)}}

@@ -7,14 +7,20 @@
   const label = { customer_drive:"Raccompagnement des clients ou collaborateurs dans leur propre voiture", employee_drive:"Raccompagnement des collaborateurs dans leur propre voiture", vehicle_move:"Déplacement de véhicules sans passager", shuttle:"Navettes d’entreprise", key_vestiaire:"Service de vestiaire de clés", van:"Transport en van", valet_staff:"Mise à disposition de voituriers",custom:"Prestation personnalisée" };
   const displayDate = value => String(value||"").replace(/^(\d{4})-(\d{2})-(\d{2}).*/, "$3/$2/$1");
   const cash = n => new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(n/100);
-  function open({client,quote,request={},business={},status}) {
+  function open({client,quote,request={},business={},status,showShare=false,returnFocus}) {
     if (!quote?.id || !client) return;
     let notes="";
     let busy=false;
     list.hidden=true;
     panel.hidden=false;
+    let invitationUrl="";
+    try{
+      const url=new URL(status?.href||"",location.origin);
+      if(status?.href && url.origin===location.origin && /^\/espace-personnel(?:\.html)?$/.test(url.pathname))invitationUrl=url.href;
+    }catch{}
+
     function frame(title,description){
-      panel.replaceChildren();
+      panel.replaceChildren();panel.classList.remove("ovrclub-share-page");
       const eyebrow=E("p","OVR CLUB · DEMANDE DE PRESTATION","myovr-eyebrow");
       const heading=E("h2",title);
       heading.tabIndex=-1;
@@ -27,14 +33,45 @@
       const row=E("div",null,"ovrclub-finalization-actions");
       row.append(...items);panel.append(row);
     }
-    function leave(){panel.replaceChildren();panel.hidden=true;list.hidden=false;}
+    function leave(){panel.replaceChildren();panel.classList.remove("ovrclub-share-page");panel.hidden=true;list.hidden=false;if(returnFocus?.isConnected)returnFocus.focus();}
+    function share(){
+      if(!invitationUrl){if(status?.finalized_at)completed();else special();return;}
+      panel.replaceChildren();panel.classList.add("ovrclub-share-page");
+      const content=E("div",null,"ovrclub-share-content");
+      const heading=E("h2","Voici le lien à communiquer à vos salariés");
+      heading.tabIndex=-1;
+      const intro=E("p","Partagez ce lien avec votre équipe. Vos salariés pourront retrouver l’événement et préparer leur retour.");
+      content.append(E("p","INVITATION À VOTRE ÉVÉNEMENT","ovrclub-wizard-kicker"),heading,
+        E("p","On vous accompagne et on sécurise vos événements. C’est ça, l’esprit tranquille OVR Club.","ovrclub-wizard-slogan"),intro);
+      const label=E("label","Lien d’invitation","ovrclub-share-label");
+      const input=E("input");
+      input.id="club-share-invitation";input.type="text";input.readOnly=true;input.value=invitationUrl;
+      label.htmlFor=input.id;
+      const row=E("div",null,"ovrclub-share-link");
+      const copy=button("Copier le lien",true);
+      row.append(input,copy);
+      const feedback=E("p","","ovrclub-share-feedback");
+      feedback.setAttribute("role","status");
+      copy.addEventListener("click",async()=>{
+        try{await navigator.clipboard.writeText(invitationUrl);feedback.textContent="Lien copié. Il ne reste plus qu’à le partager !";}
+        catch{input.focus();input.select();feedback.textContent="Le lien est sélectionné. Copiez-le pour le partager.";}
+      });
+      const note=E("p",status?.finalized_at?"Le lien est actif.":"Le lien sera utilisable après l’envoi final de votre demande.","ovrclub-share-note");
+      const back=button("Retour aux devis");back.addEventListener("click",leave);
+      const proceed=button(status?.finalized_at?"Voir la confirmation":"Confirmer",true);proceed.addEventListener("click",status?.finalized_at?completed:special);
+      const actions=E("div",null,"ovrclub-finalization-actions");actions.append(back,proceed);
+      content.append(label,row,feedback,note,actions);
+      const photo=E("div",null,"ovrclub-share-photo");
+      photo.setAttribute("aria-hidden","true");
+      panel.append(content,photo);heading.focus();
+    }
     function special(){
       frame("Avez-vous des demandes particulières ?","Ce champ est facultatif.");
       const box=E("textarea");
       box.id="club-special-requests";box.rows=4;box.maxLength=1500;box.value=notes;
       const title=E("label","Précisez votre demande");
       title.htmlFor=box.id;panel.append(title,box);
-      const back=button("Retour au lien");back.addEventListener("click",leave);
+      const back=button(invitationUrl?"Retour au lien":"Retour aux devis");back.addEventListener("click",invitationUrl?share:leave);
       const skip=button("Non, passer au récapitulatif");
       const next=button("Voir le récapitulatif",true);
       skip.addEventListener("click",()=>{notes="";review();});
@@ -86,7 +123,7 @@
       done.addEventListener("click",leave);
       controls(done);
     }
-    if(status?.finalized_at) completed(); else special();
+    if(showShare&&invitationUrl)share(); else if(status?.finalized_at)completed(); else special();
   }
   window.OVRClubFinalization=Object.freeze({open});
 })();
