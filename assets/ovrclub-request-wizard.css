@@ -233,3 +233,18 @@
   .ovrclub-app .ovrclub-completed-page:not([hidden]){grid-template-columns:minmax(0,1fr)}
   .ovrclub-completed-mascot{max-height:200px}
 }
+
+.ovrclub-app :is([data-club-panel="bookings"],[data-club-panel="quotes"]) :is(button,a).button.button-gold{
+  min-height:51px;max-width:100%;padding:11px 20px;box-sizing:border-box;
+  font-family:var(--font-display,system-ui,sans-serif);font-size:clamp(16px,2.4vw,20px);
+  font-weight:850;line-height:1.2;letter-spacing:-.02em;text-align:center;white-space:normal;
+  transition:background-color .2s ease,transform .2s ease,box-shadow .2s ease;
+}
+.ovrclub-app :is([data-club-panel="bookings"],[data-club-panel="quotes"]) :is(button,a).button.button-gold:hover:not(:disabled){
+  transform:translateY(-2px);box-shadow:0 6px 18px #e1b54f44;
+}
+.ovrclub-app :is([data-club-panel="bookings"],[data-club-panel="quotes"]) :is(button,a).button.button-gold:active:not(:disabled){transform:translateY(0)}
+@media(prefers-reduced-motion:reduce){
+  .ovrclub-app :is([data-club-panel="bookings"],[data-club-panel="quotes"]) :is(button,a).button.button-gold{transition:none}
+  .ovrclub-app :is([data-club-panel="bookings"],[data-club-panel="quotes"]) :is(button,a).button.button-gold:hover:not(:disabled){transform:none}
+}
