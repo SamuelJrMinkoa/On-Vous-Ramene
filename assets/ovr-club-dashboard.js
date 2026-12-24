@@ -194,6 +194,114 @@
   }
   employeeRefresh?.addEventListener("click",loadEmployeeFollowup);
 
+  const secondary = document.getElementById("club-secondary-email");
+  let secondaryToken = null;
+  let secondaryBusy = false;
+  function secondaryStatus(text,error=false) {
+    const target=secondary?.querySelector("[data-secondary-status]");
+    if(target){target.textContent=text;target.classList.toggle("is-error",error);}
+  }
+  async function loadSecondaryEmail() {
+    if(!secondary||!user||secondaryBusy)return;
+    const owner=user.id;
+    try{
+      const {data,error}=await client.rpc("ovrclub_secondary_email");
+      if(user?.id!==owner)return;
+      if(error)throw error;
+      secondary.querySelector("[data-secondary-current]").textContent=data?.email ? "Adresse vérifiée : "+data.email : "Aucune adresse secondaire vérifiée.";
+      secondary.querySelector("[data-secondary-remove]").hidden=!data?.email;
+      if(!secondaryToken)secondary.querySelector("[data-secondary-start]").hidden=false;
+    } catch {secondaryStatus("L’adresse secondaire n’a pas pu être chargée.",true);}
+  }
+  async function secondaryAction(form,body){
+    if(secondaryBusy||!user)return;
+    secondaryBusy=true;
+    const owner=user.id;
+    const submit=form.querySelector("[type=submit]");
+    submit.disabled=true;
+    secondaryStatus(body.action==="start"?"Envoi du code…":"Vérification…");
+    try{
+      const {data,error}=await client.functions.invoke("ovrclub-secondary-email",{body});
+      if(user?.id!==owner)return;
+      if(error)throw error;
+      if(data?.status==="sent"&&data.token){
+        secondaryToken=data.token;
+        form.hidden=true;
+        const verify=secondary.querySelector("[data-secondary-verify]");
+        verify.reset();verify.hidden=false;verify.elements.code.focus();
+        secondaryStatus("Code envoyé. Il est valable 10 minutes.");
+      }else if(data?.status==="verified"){
+        secondaryToken=null;
+        secondary.querySelector("[data-secondary-verify]").hidden=true;
+        secondary.querySelector("[data-secondary-start]").reset();
+        secondaryStatus("L’adresse secondaire est vérifiée.");
+      }else {
+        const labels={invalid:"Vérifiez l’adresse. Elle doit être différente de votre adresse de connexion.",limited:"Patientez avant de demander un autre code.",incorrect:"Le code est incorrect.",expired:"Ce code n’est plus valable. Demandez-en un nouveau."};
+        secondaryStatus(labels[data?.status]||"La vérification n’a pas abouti. Réessayez.",true);
+      }
+    } catch {secondaryStatus("La vérification est momentanément indisponible.",true);}
+    finally {
+      submit.disabled=false;secondaryBusy=false;
+      if(!secondaryToken&&user?.id===owner)void loadSecondaryEmail();
+    }
+  }
+  secondary?.querySelector("[data-secondary-start]").addEventListener("submit",event=>{
+    event.preventDefault();const form=event.currentTarget;
+    void secondaryAction(form,{action:"start",email:form.elements.email.value});
+  });
+  secondary?.querySelector("[data-secondary-verify]").addEventListener("submit",event=>{
+    event.preventDefault();const form=event.currentTarget;
+    if(secondaryToken)void secondaryAction(form,{action:"verify",token:secondaryToken,code:form.elements.code.value});
+  });
+  secondary?.querySelector("[data-secondary-cancel]").addEventListener("click",()=>{
+    if(secondaryBusy)return;
+    secondaryToken=null;
+    secondary.querySelector("[data-secondary-verify]").hidden=true;
+    const start=secondary.querySelector("[data-secondary-start]");
+    start.hidden=false;start.elements.email.focus();secondaryStatus("");
+  });
+  secondary?.querySelector("[data-secondary-remove]").addEventListener("click",async()=>{
+    if(secondaryBusy||!user||!window.confirm("Retirer l’adresse e-mail secondaire ?"))return;
+    secondaryBusy=true;
+    const owner=user.id;
+    try{
+      const {error}=await client.rpc("ovrclub_secondary_email",{p_remove:true});
+      if(user?.id!==owner)return;
+      if(error)throw error;
+      secondaryToken=null;
+      secondary.querySelector("[data-secondary-verify]").hidden=true;
+      secondaryStatus("L’adresse secondaire a été retirée.");
+    }catch{secondaryStatus("L’adresse n’a pas pu être retirée.",true);}
+    finally{secondaryBusy=false;if(user?.id===owner)void loadSecondaryEmail();}
+  });
+  let sessionLookup=0;
+  const clubLockedToBrowser=()=>/^ovr-professional-[a-z0-9]+-auth-token$/.test(client?.auth?.storageKey||"");
+  async function refreshPersonalSession(){
+    const status=document.getElementById("club-session-status"),google=document.getElementById("club-session-google"),
+      refresh=document.getElementById("club-session-refresh"),disconnect=document.getElementById("club-session-local-signout");
+    if(!status||!google||!refresh||!disconnect)return;
+    const generation=++sessionLookup,owner=user?.id;
+    const isCurrent=()=>generation===sessionLookup&&owner===user?.id;
+    status.textContent="Vérification de la session…";google.hidden=true;disconnect.disabled=true;refresh.disabled=true;
+    try{
+      if(!owner||!clubLockedToBrowser())throw Error("unavailable");
+      const {data,error}=await client.auth.getUser();
+      if(!isCurrent())return;
+      if(error||data?.user?.id!==owner)throw Error("unverified");
+      status.textContent="Session OVR Club active sur ce navigateur.";
+      disconnect.disabled=false;
+      if(Array.isArray(data.user.identities)){
+        google.textContent=data.user.identities.some(identity=>identity.provider==="google") ?
+          "Google est associé à ce compte." : "Aucune identité Google n’est associée à ce compte.";
+        google.hidden=false;
+      }
+    }catch{if(isCurrent())status.textContent="Impossible de vérifier la session. Actualisez ou reconnectez-vous.";}
+    finally{if(isCurrent())refresh.disabled=false;}
+  }
+  document.getElementById("club-session-refresh")?.addEventListener("click",refreshPersonalSession);
+  document.getElementById("club-session-local-signout")?.addEventListener("click",()=>{
+    if(clubLockedToBrowser()&&window.confirm("Se déconnecter d’OVR Club sur ce navigateur ?"))document.getElementById("sign-out")?.click();
+  });
   const settingsPages = {settings:"settings",personal:"settings-profile",business:"settings-company",security:"settings-security","settings-notifications":"settings-notifications"};
   const viewFromUrl = () => Object.keys(settingsPages).find((key) => "#"+settingsPages[key] === location.hash);
   function showView(name,route=false) {
@@ -210,6 +318,7 @@
     document.querySelector("[data-club-menu-toggle]")?.setAttribute("aria-expanded", "false");
     document.querySelector(".myovr-main")?.scrollTo({ top: 0, behavior: "smooth" });
     if(name==="prebookings")loadEmployeeFollowup();
+    if(name==="personal"){void loadSecondaryEmail();void refreshPersonalSession();}
   }
 
   document.querySelectorAll("[data-club-view]").forEach(button=>button.addEventListener("click",()=>{
