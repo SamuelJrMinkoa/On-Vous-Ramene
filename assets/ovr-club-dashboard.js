@@ -307,6 +307,7 @@
   function showView(name,route=false) {
     if(route){const url=new URL(location.href);if(settingsPages[name])url.hash=settingsPages[name];else if(viewFromUrl())url.hash="";if(url.href!==location.href)history.pushState(null,"",url);}
     document.querySelectorAll("[data-club-panel]").forEach((panel) => { panel.hidden = panel.dataset.clubPanel !== name; });
+    if (name === "business") window.OVRClubSettings?.opened();
     document.querySelectorAll("[data-club-view]").forEach((button) => {
       const active = button.dataset.clubView === name;
       button.classList.toggle("is-active", active);
@@ -368,7 +369,8 @@
         .subscribe();
 
       setValues(document.getElementById("profile-form"), profile);
-      setValues(document.getElementById("business-form"), business || {});
+      if (window.OVRClubSettings) window.OVRClubSettings.hydrate({ client, user, profile, business });
+      else setValues(document.getElementById("business-form"), business || {});
       const firstName = String(profile.first_name || "").trim();
       const lastName = String(profile.last_name || "").trim();
       document.getElementById("event-request-form")?.dispatchEvent(new CustomEvent("ovrclub-account-contact", { detail: {
@@ -614,13 +616,34 @@
   });
   document.getElementById("business-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const form=event.currentTarget;
-    const data = formValues(form);
-    clubSettingsFeedback(form,"Enregistrement de l’entreprise…");
-    const result = await client.rpc("upsert_ovr_business_profile", { business_name: data.name, business_legal_name: data.legal_name || "", business_phone: data.phone || "", business_address: data.address || "", business_siret: data.siret || "" });
-    if (result.error) { console.error("[OVR Club] Business update failed", result.error); clubSettingsFeedback(form,"Les informations de l’entreprise n’ont pas pu être enregistrées. Réessayez.", true); return; }
-    clubSettingsFeedback(form,result.data?.status === "pending" ? "Informations enregistrées. Le compte est en attente de validation OVR." : "Les informations de votre entreprise ont été enregistrées.");
-    await loadDashboard();
+    const form = event.currentTarget;
+    if (form.getAttribute("aria-busy") === "true" || !user?.id || !form.reportValidity()) return;
+    const values = formValues(form);
+    const controls = Array.from(form.elements).filter(item => !item.disabled && !item.readOnly);
+    form.setAttribute("aria-busy", "true");
+    controls.forEach(item => { item.disabled = true; });
+    clubSettingsFeedback(form, "Enregistrement…");
+    try {
+      const { data: result, error } = await client.rpc("upsert_ovr_business_profile", {
+        business_name: values.name,
+        business_legal_name: values.legal_name || "",
+        business_phone: values.phone || "",
+        business_address: values.address || "",
+        business_siret: values.siret || ""
+      });
+      const record = Array.isArray(result) ? result[0] : result;
+      if (error || !record?.id) throw new Error("business_update_unconfirmed");
+      window.OVRClubSettings?.saved(form, record);
+      clubSettingsFeedback(form, record.status === "pending"
+        ? "Informations enregistrées. Votre dossier est en attente de validation OVR."
+        : "Les informations de votre entreprise ont été enregistrées.");
+      try { await loadDashboard(); } catch { /* The update was already confirmed. */ }
+    } catch {
+      clubSettingsFeedback(form, "Les informations n’ont pas pu être enregistrées ou vérifiées. Réessayez.", true);
+    } finally {
+      controls.forEach(item => { item.disabled = false; });
+      form.removeAttribute("aria-busy");
+    }
   });
   document.getElementById("event-request-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css"><link rel="stylesheet" href="assets/ovrclub-onboarding.css"><link rel="stylesheet" href="assets/ovrclub-quotes.css">
 <link rel="stylesheet" href="assets/ovrclub-email-mfa.css?v=1"><link rel="stylesheet" href="assets/ovrclub-home.css?v=2">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/supabase-config.runtime.js"></script><script src="script.js" defer></script><script src="assets/supabase-client.js" defer></script><script src="assets/email-mfa.js" defer></script><script src="assets/ovrclub-onboarding.js?v=real-settings-1" defer></script><link rel="stylesheet" href="assets/ovrclub-request-wizard.css?v=13"><script src="assets/ovrclub-staffing.js?v=1" defer></script><script src="assets/ovrclub-request-wizard.js?v=6" defer></script><script src="assets/ovrclub-quote-pdf.js?v=9" defer></script><script src="assets/ovrclub-finalization.js?v=8" defer></script><script src="assets/ovr-club-dashboard.js?v=club-personal-20261224" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/supabase-config.runtime.js"></script><script src="script.js" defer></script><script src="assets/supabase-client.js" defer></script><script src="assets/email-mfa.js" defer></script><script src="assets/ovrclub-onboarding.js?v=real-settings-1" defer></script><link rel="stylesheet" href="assets/ovrclub-request-wizard.css?v=13"><script src="assets/ovrclub-staffing.js?v=1" defer></script><script src="assets/ovrclub-request-wizard.js?v=6" defer></script><script src="assets/ovrclub-quote-pdf.js?v=9" defer></script><script src="assets/ovrclub-finalization.js?v=8" defer></script><link rel="stylesheet" href="assets/ovrclub-enterprise-settings.css?v=1"><script src="assets/ovrclub-enterprise-settings.js?v=1" defer></script><script src="assets/ovr-club-dashboard.js?v=club-settings-20261224b" defer></script>
 <meta property="og:site_name" content="OVR Club — On Vous Ramène">
 <link rel="stylesheet" href="assets/ovrclub-settings.css?v=club-personal-20261224">
 </head>
@@ -85,6 +85,54 @@
 <p><label><input type="checkbox" name="unread_only" disabled> Afficher uniquement les notifications non lues dans la liste</label></p>
 <button type="submit" class="club-setting-link" disabled>Enregistrer mes préférences</button>
 <p role="status" aria-live="polite" id="club-notification-settings-status"></p></form>
-<p><button class="club-setting-link" data-club-view="settings" type="button">← Retour aux paramètres</button></p></section><section class="myovr-view ovrclub-view club-settings club-settings-detail" data-club-panel="business" hidden><div class="myovr-page-heading"><button class="club-settings-nav" type="button" data-club-view="settings">← Tous les paramètres</button><p class="myovr-eyebrow">OVR CLUB · PARAMÈTRES</p><h1 tabindex="-1">Entreprise</h1><p>Gérez les coordonnées officielles de votre société. Si vous changez le SIRET, OVR doit valider à nouveau le dossier.</p></div><div class="club-settings-content"><form class="portal-form myovr-card" id="business-form"><h2>Informations de l’entreprise</h2><div class="portal-two-fields"><label>Nom de l’entreprise<input name="name" required minlength="2" maxlength="180"></label><label>Raison sociale<input name="legal_name" maxlength="180"></label><label>Téléphone professionnel<input name="phone" type="tel" maxlength="60"></label><label>Adresse du siège<input name="address" maxlength="500"></label><label>SIRET<input name="siret" inputmode="numeric" maxlength="14" pattern="[0-9]{14}" title="14 chiffres" required></label></div><button class="button button-gold" type="submit">Enregistrer les informations</button><p class="club-settings-feedback" data-club-form-feedback role="status" aria-live="polite"></p></form></div></section><section class="myovr-view ovrclub-view" data-club-panel="documents" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">COMPLÉMENT DE DOSSIER</p><h1>Documents demandés par OVR</h1><p>Transférez uniquement le document demandé. Les fichiers sont stockés dans un espace privé et accessibles aux personnes autorisées à examiner votre dossier.</p></div><article class="myovr-card" id="club-document-request-card"><p>Chargement de votre dossier…</p></article></section><section class="myovr-view ovrclub-view" data-club-panel="notifications" hidden><article class="myovr-card"><div class="portal-card-heading"><div><p class="myovr-eyebrow">SUIVI DE VOTRE DOSSIER</p><h2>Notifications OVR Club</h2></div><button class="button button-secondary" type="button" data-club-mark-all-read>Tout marquer comme lu</button></div><ul class="ovrclub-notification-list" id="club-notifications-list"><li>Chargement…</li></ul></article></section><section class="myovr-view ovrclub-view club-settings club-settings-detail" data-club-panel="security" hidden><div class="myovr-page-heading"><button class="club-settings-nav" type="button" data-club-view="settings">← Tous les paramètres</button><p class="myovr-eyebrow">OVR CLUB · PARAMÈTRES</p><h1 tabindex="-1">Sécurité</h1><p>Protégez l’accès à votre compte professionnel.</p></div><div class="club-settings-content"><div id="ovrclub-security-panel"><p role="status">Chargement des réglages de sécurité…</p></div></div></section><section class="myovr-view ovrclub-view" data-club-panel="support" hidden><article class="myovr-card"><h2>Assistance et contact</h2><p>Pour toute question sur un dossier, un devis ou votre entreprise, écrivez à <a href="mailto:contact@onvousramene.fr">contact@onvousramene.fr</a>.</p></article></section>
+<p><button class="club-setting-link" data-club-view="settings" type="button">← Retour aux paramètres</button></p></section><section class="myovr-view ovrclub-view club-settings club-settings-detail club-enterprise-settings" data-club-panel="business" hidden>
+  <div class="myovr-page-heading"><button class="club-settings-nav" type="button" data-club-view="settings">← Tous les paramètres</button><p class="myovr-eyebrow">OVR CLUB · PARAMÈTRES</p><h1 tabindex="-1">Entreprise</h1><p>Gérez votre compte et les informations de votre entreprise.</p></div>
+  <div class="club-settings-tabs" aria-label="Paramètres Entreprise" role="tablist">
+    <button id="club-settings-account-tab" type="button" role="tab" aria-selected="true" aria-controls="club-settings-account">Informations du compte</button>
+    <button id="club-settings-state-tab" type="button" role="tab" aria-selected="false" aria-controls="club-settings-state" tabindex="-1">État du compte</button>
+    <button id="club-settings-company-tab" type="button" role="tab" aria-selected="false" aria-controls="club-settings-company" tabindex="-1">Informations sur votre entreprise</button>
+  </div>
+  <div id="club-settings-account" role="tabpanel" aria-labelledby="club-settings-account-tab" tabindex="0">
+    <article class="myovr-card club-settings-card">
+      <h2>Informations du compte</h2><p class="club-settings-help">Les coordonnées du représentant de ce compte professionnel.</p>
+      <dl class="club-settings-facts"><div><dt>Nom du compte</dt><dd data-club-account-name>Non renseigné</dd></div><div><dt>E-mail de connexion</dt><dd data-club-account-email>Non renseigné</dd></div><div><dt>Téléphone du représentant</dt><dd data-club-account-phone>Non renseigné</dd></div></dl>
+      <p class="club-settings-help">Le numéro de téléphone n’est pas vérifié par SMS.</p>
+      <div class="club-settings-identifier">
+        <label>Identifiant OVR Club<input data-club-account-id type="text" readonly autocomplete="off"></label>
+        <button data-club-copy-account-id class="button button-secondary" type="button" disabled>Copier l’identifiant</button>
+        <p data-club-copy-feedback role="status" aria-live="polite"></p>
+      </div>
+    </article>
+    <div id="club-account-closure-mount"></div>
+  </div>
+  <div id="club-settings-state" role="tabpanel" aria-labelledby="club-settings-state-tab" tabindex="0" hidden>
+    <article class="myovr-card club-settings-card">
+      <h2>État du compte</h2>
+      <dl class="club-settings-facts"><div><dt>Accès au compte</dt><dd data-club-setting-account-state>Non disponible</dd></div><div><dt>Dossier de l’entreprise</dt><dd data-club-setting-business-state>Non disponible</dd></div></dl>
+      <p data-club-setting-status-detail class="club-settings-help"></p>
+    </article>
+    <article class="myovr-card club-settings-card">
+      <h2>Tâches actives</h2><ul data-club-setting-tasks-active></ul>
+      <h2>Tâches terminées</h2><ul data-club-setting-tasks-done></ul>
+      <p class="club-settings-help" data-club-setting-task-feedback role="status" aria-live="polite"></p>
+    </article>
+  </div>
+  <div id="club-settings-company" role="tabpanel" aria-labelledby="club-settings-company-tab" tabindex="0" hidden>
+    <form class="portal-form myovr-card club-settings-card" id="business-form">
+      <h2>Informations sur votre entreprise</h2>
+      <p class="club-settings-help">Une modification du SIRET déclenche une nouvelle validation par OVR.</p>
+      <div class="portal-two-fields"><label>Nom de l’entreprise<input name="name" autocomplete="organization" required minlength="2" maxlength="180"></label><label>Raison sociale<input name="legal_name" maxlength="180"></label></div>
+      <div class="portal-two-fields"><label>SIRET<input name="siret" inputmode="numeric" pattern="[0-9]{14}" maxlength="14" required aria-describedby="club-siret-help"></label><label>Téléphone professionnel<input name="phone" type="tel" maxlength="60"></label></div>
+      <p class="club-settings-help" id="club-siret-help">Saisissez les 14 chiffres sans espace.</p>
+      <label>Adresse du siège<input name="address" autocomplete="street-address" maxlength="500"></label>
+      <p data-club-form-feedback role="status" aria-live="polite"></p>
+      <div class="club-settings-actions"><button data-club-cancel type="button" class="button button-secondary">Annuler</button><button class="button button-gold" type="submit">Enregistrer</button></div>
+    </form>
+    <article class="myovr-card club-settings-card">
+      <h2>Secteur d’activité</h2><p class="club-settings-help">Secteur indiqué dans votre questionnaire OVR Club.</p><p data-club-setting-sector>Non renseigné</p>
+    </article>
+  </div>
+</section>
+<section class="myovr-view ovrclub-view" data-club-panel="documents" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">COMPLÉMENT DE DOSSIER</p><h1>Documents demandés par OVR</h1><p>Transférez uniquement le document demandé. Les fichiers sont stockés dans un espace privé et accessibles aux personnes autorisées à examiner votre dossier.</p></div><article class="myovr-card" id="club-document-request-card"><p>Chargement de votre dossier…</p></article></section><section class="myovr-view ovrclub-view" data-club-panel="notifications" hidden><article class="myovr-card"><div class="portal-card-heading"><div><p class="myovr-eyebrow">SUIVI DE VOTRE DOSSIER</p><h2>Notifications OVR Club</h2></div><button class="button button-secondary" type="button" data-club-mark-all-read>Tout marquer comme lu</button></div><ul class="ovrclub-notification-list" id="club-notifications-list"><li>Chargement…</li></ul></article></section><section class="myovr-view ovrclub-view club-settings club-settings-detail" data-club-panel="security" hidden><div class="myovr-page-heading"><button class="club-settings-nav" type="button" data-club-view="settings">← Tous les paramètres</button><p class="myovr-eyebrow">OVR CLUB · PARAMÈTRES</p><h1 tabindex="-1">Sécurité</h1><p>Protégez l’accès à votre compte professionnel.</p></div><div class="club-settings-content"><div id="ovrclub-security-panel"><p role="status">Chargement des réglages de sécurité…</p></div></div></section><section class="myovr-view ovrclub-view" data-club-panel="support" hidden><article class="myovr-card"><h2>Assistance et contact</h2><p>Pour toute question sur un dossier, un devis ou votre entreprise, écrivez à <a href="mailto:contact@onvousramene.fr">contact@onvousramene.fr</a>.</p></article></section>
 </div></div></section></main>
 <script src="assets/password-visibility.js" defer></script></main></body></html>
