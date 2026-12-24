@@ -30,6 +30,21 @@
     });
     return b;
   }
+  function showCards(rows) {
+    const list=document.createElement('div');list.className='myovr-saved-cards';
+    for (const card of rows) {
+      if (!/^[0-9]{4}$/.test(card?.last4 || '')) continue;
+      const brand=({visa:'Visa',mastercard:'Mastercard',amex:'American Express',discover:'Discover',jcb:'JCB',unionpay:'UnionPay',diners:'Diners Club'})[card.brand]||'Carte bancaire';
+      const visual=document.createElement('div');visual.className='myovr-saved-card'+(card.brand==='visa'?' is-visa':card.brand==='mastercard'?' is-mastercard':'');
+      visual.setAttribute('aria-label',brand+' se terminant par '+card.last4);
+      const wordMark=document.createElement('strong');wordMark.className='myovr-saved-card-network';wordMark.textContent=brand;
+      const chip=document.createElement('span');chip.className='myovr-saved-card-chip';chip.setAttribute('aria-hidden','true');
+      const masked=document.createElement('p');masked.className='myovr-saved-card-digits';masked.textContent='••••  ••••  ••••  '+card.last4;
+      const caption=document.createElement('span');caption.textContent='CARTE ENREGISTRÉE';caption.className='myovr-saved-card-label';
+      visual.append(caption,chip,masked,wordMark);list.append(visual);
+    }
+    return list;
+  }
   let attached = false;
   async function mount(session) {
     if (!session || attached) return;
@@ -48,7 +63,8 @@
       const card = document.createElement('article');
       card.className = 'myovr-card'; const title = document.createElement('h2'); title.textContent = 'Carte bancaire · mode test';
       const p = document.createElement('p'); p.textContent = saved || 'Aucune carte enregistrée. Ajouter une carte de test ne déclenche aucun débit.';
-      card.append(title,p,button('Ajouter une carte de test', async () => openStripe((await call('cards.add',{requestId:crypto.randomUUID()})).url),status));
+      const cardList=showCards(cards); if(cards.length)p.textContent='Votre carte est prête pour votre prochain paiement.';
+      card.append(title,p,cardList,button('Ajouter une carte de test', async () => openStripe((await call('cards.add',{requestId:crypto.randomUUID()})).url),status));
       account.prepend(card);
       const payment = document.createElement('section');
       payment.className = 'myovr-card'; const payTitle = document.createElement('h3'); payTitle.textContent = 'Payer maintenant · mode test';
@@ -65,7 +81,7 @@
       },status));
       account.insertBefore(fullTest,card.nextSibling);
       if (fromCard && sessionId) {
-        const data = await call('cards.confirm',{sessionId});p.textContent = data.cards.map(c => c.brand.toUpperCase() + ' •••• ' + c.last4).join(' · ');
+        const data = await call('cards.confirm',{sessionId});cardList.replaceChildren(...showCards(data.cards).children);p.textContent = 'Votre carte est prête pour votre prochain paiement.';
         status.textContent = 'Carte de test enregistrée. Aucun débit.';
       }
       if (fromPayment && sessionId) {
