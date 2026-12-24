@@ -278,3 +278,9 @@
 .ovrclub-employee-counts>div{padding:10px 12px;border:1px solid #8e7446;border-radius:11px;background:#282016;min-width:0}
 .ovrclub-employee-counts dt{color:#f3d9a8;font-size:13px;font-weight:750}
 .ovrclub-employee-counts dd{margin:3px 0 0;font-size:clamp(25px,4vw,36px);line-height:1;font-weight:850;color:#ffdf80}
+.ovrclub-app .ovrclub-request-banner[hidden]{display:none!important}
+.ovrclub-app .ovrclub-share-page>.ovrclub-request-banner{grid-column:1/-1}
+.ovrclub-app .ovrclub-finalization .ovrclub-request-banner h2{
+  margin:0 0 12px;color:#fff;font:800 clamp(25px,3.2vw,43px)/1.16 var(--font-display,Arial,sans-serif);
+  max-width:none;letter-spacing:-.025em;text-wrap:balance
+}

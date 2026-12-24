@@ -1,4 +1,18 @@
 (function () {
+  const originalBanner = document.querySelector('[data-club-panel="overview"] .ovrclub-home-banner');
+  let bannerCount=0;
+  function cloneBanner(){
+    if(!originalBanner)return null;
+    const banner=originalBanner.cloneNode(true);
+    banner.classList.add("ovrclub-request-banner");
+    const title=banner.querySelector("h2");
+    if(title){
+      title.id="club-request-banner-title-"+(++bannerCount);
+      banner.setAttribute("aria-labelledby",title.id);
+    }
+    return banner;
+  }
+  window.OVRClubRequestBanner=cloneBanner;
   const form = document.getElementById("event-request-form");
   const fields = document.getElementById("event-request-fields");
   const submit = form?.querySelector('button[type="submit"]');
@@ -69,7 +83,7 @@
     const section = E("section");
     const heading = E("h2","",title);
     heading.tabIndex = -1;
-    section.append(heading,E("p","ovrclub-wizard-slogan","On vous accompagne et on sécurise vos événements. C’est ça, l’esprit tranquille OVR Club."));
+    section.append(heading);
     if (options.help) section.append(E("p","portal-copy",options.help));
     for (const n of nodes.filter(Boolean)) section.append(n);
     stage.append(section);
@@ -146,8 +160,7 @@
   const welcome = add("Bienvenue dans votre espace OVR Club", []);
   welcome.className = "ovrclub-wizard-welcome";
   const welcomeHeading = welcome.querySelector("h2");
-  const welcomeSlogan = welcome.querySelector(".ovrclub-wizard-slogan");
-  const welcomeCopy = group([E("p","ovrclub-wizard-kicker","Votre événement commence ici"),welcomeHeading,welcomeSlogan,
+  const welcomeCopy = group([E("p","ovrclub-wizard-kicker","Votre événement commence ici"),welcomeHeading,
     E("p","ovrclub-wizard-welcome-copy","Demandez une prestation pour les retours de vos collaborateurs ou de vos invités. On vous guide étape par étape.")],"ovrclub-wizard-welcome-content");
   const welcomePhoto = E("img","ovrclub-wizard-welcome-art");
   welcomePhoto.src = "/assets/quokka-remise-cles.png"; welcomePhoto.alt = "";
@@ -286,7 +299,8 @@
   quoteProgress.setAttribute("role","status");
   quoteProgress.hidden=true;
   const actions=group([back,next,submit],"ovrclub-wizard-actions");
-  fields.replaceChildren(stage,issue,actions,quoteProgress);
+  const requestBanner=cloneBanner();
+  fields.replaceChildren(...[stage,issue,actions,requestBanner,quoteProgress].filter(Boolean));
   form.noValidate=true;
   form.dataset.clubStaffingAutomatic="true";
   let index=0, submitting=false;
@@ -352,7 +366,7 @@
   form.addEventListener("ovrclub-request-submitting",e=>{
     submitting=e.detail===true;
     form.setAttribute("aria-busy",String(submitting));
-    stage.hidden=submitting; actions.hidden=submitting; quoteProgress.hidden=!submitting;
+    stage.hidden=submitting; actions.hidden=submitting; if(requestBanner)requestBanner.hidden=submitting; quoteProgress.hidden=!submitting;
   });
   form.addEventListener("reset",()=>setTimeout(()=>{organizer="";needsContact=false;drafts={};submitting=false;confirmedFunding=null;paintFunding();updateParticipants();show(0,false);},0));
   show(0,false);

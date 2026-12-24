@@ -25,13 +25,16 @@
       const heading=E("h2",title);
       heading.tabIndex=-1;
       panel.append(eyebrow,heading);
-      if(title.endsWith("?"))panel.append(E("p","On vous accompagne et on sécurise vos événements. C’est ça, l’esprit tranquille OVR Club.","ovrclub-wizard-slogan"));
       if(description)panel.append(E("p",description));
       heading.focus();
     }
     function controls(...items) {
       const row=E("div",null,"ovrclub-finalization-actions");
       row.append(...items);panel.append(row);
+      if(!panel.classList.contains("ovrclub-completed-page")){
+        const banner=window.OVRClubRequestBanner?.();
+        if(banner)panel.append(banner);
+      }
     }
     function leave(){panel.replaceChildren();panel.classList.remove("ovrclub-share-page","ovrclub-completed-page");panel.hidden=true;list.hidden=false;if(returnFocus?.isConnected)returnFocus.focus();}
     function share(){
@@ -41,8 +44,7 @@
       const heading=E("h2","Voici le lien à communiquer à vos salariés");
       heading.tabIndex=-1;
       const intro=E("p","Partagez ce lien avec votre équipe. Vos salariés pourront retrouver l’événement et préparer leur retour.");
-      content.append(E("p","INVITATION À VOTRE ÉVÉNEMENT","ovrclub-wizard-kicker"),heading,
-        E("p","On vous accompagne et on sécurise vos événements. C’est ça, l’esprit tranquille OVR Club.","ovrclub-wizard-slogan"),intro);
+      content.append(E("p","INVITATION À VOTRE ÉVÉNEMENT","ovrclub-wizard-kicker"),heading,intro);
       const label=E("label","Lien d’invitation","ovrclub-share-label");
       const input=E("input");
       input.id="club-share-invitation";input.type="text";input.readOnly=true;input.value=invitationUrl;
@@ -63,7 +65,10 @@
       content.append(label,row,feedback,note,actions);
       const photo=E("div",null,"ovrclub-share-photo");
       photo.setAttribute("aria-hidden","true");
-      panel.append(content,photo);heading.focus();
+      panel.append(content,photo);
+      const banner=window.OVRClubRequestBanner?.();
+      if(banner)panel.append(banner);
+      heading.focus();
     }
     function special(){
       frame("Avez-vous des demandes particulières ?","Ce champ est facultatif.");
