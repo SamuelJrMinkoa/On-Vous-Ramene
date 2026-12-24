@@ -7,7 +7,7 @@
   const label = { customer_drive:"Raccompagnement des clients ou collaborateurs dans leur propre voiture", employee_drive:"Raccompagnement des collaborateurs dans leur propre voiture", vehicle_move:"Déplacement de véhicules sans passager", shuttle:"Navettes d’entreprise", key_vestiaire:"Service de vestiaire de clés", van:"Transport en van", valet_staff:"Mise à disposition de voituriers",custom:"Prestation personnalisée" };
   const displayDate = value => String(value||"").replace(/^(\d{4})-(\d{2})-(\d{2}).*/, "$3/$2/$1");
   const cash = n => new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(n/100);
-  function open({client,quote,request={},business={},status,showShare=false,returnFocus}) {
+  function open({client,quote,request={},business={},status,showShare=false,returnFocus,onFinalized}) {
     if (!quote?.id || !client) return;
     let notes="";
     let busy=false;
@@ -108,6 +108,7 @@
           const {data,error}=await client.rpc("ovrclub_finalize_event_request",{p_quote_id:quote.id,p_special_requests:notes});
           if(error||!data?.finalized_at)throw new Error();
           completed();
+          if(onFinalized)Promise.resolve().then(onFinalized).catch(()=>{});
         }catch{feedback.textContent="Votre demande n’a pas pu être confirmée. Réessayez sans ressaisir vos informations.";}
         finally{busy=false;back.disabled=submit.disabled=false;}
       });

@@ -252,3 +252,22 @@
 .ovrclub-app .ovrclub-mobilisation-price strong{font-size:clamp(23px,3vw,34px);line-height:1.15;color:#ffdf80;white-space:nowrap}
 .ovrclub-app .ovrclub-mobilisation-price span{font-size:15px;font-weight:650;white-space:nowrap}
 .ovrclub-app .ovrclub-mobilisation-note{margin:4px 0 14px}
+
+.ovrclub-app .ovrclub-mobilisation-event .myovr-eyebrow{margin:0 0 7px;font-size:12px;letter-spacing:.1em;color:#e9c779;font-weight:800}
+.ovrclub-app .ovrclub-mobilisation-event h2{margin:0;color:#fff4d8;font-size:clamp(27px,4.7vw,39px);line-height:1.04;font-weight:850;letter-spacing:-.035em;overflow-wrap:anywhere}
+.ovrclub-mobilisation-event>p:last-child:not(.myovr-eyebrow){margin:7px 0 0;color:#e7d4a9;font-size:15px}
+.ovrclub-app .ovrclub-mobilisation-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:17px 0 0}
+.ovrclub-app .ovrclub-mobilisation-totals>div{display:block;min-width:0;padding:12px;border:1px solid #8e7446;border-radius:12px;background:#1a1611}
+.ovrclub-app .ovrclub-mobilisation-totals>div:last-child{border-color:#e3bd61;background:#3d2c15}
+.ovrclub-app .ovrclub-mobilisation-totals dt{margin:0 0 5px;color:#edce8b;font-size:13px;font-weight:750}
+.ovrclub-app .ovrclub-mobilisation-totals dd{margin:0;color:#fff5da;font-size:clamp(17px,3vw,27px);line-height:1.12;font-weight:850;text-align:left;overflow-wrap:anywhere}
+.ovrclub-app .ovrclub-mobilisation-totals>div:last-child dd{color:#ffdf80}
+.ovrclub-app .ovrclub-mobilisation-note{margin:9px 0 15px;color:#fae3b2;font-weight:650}
+.ovrclub-app .ovrclub-quote-confirmation .ovrclub-invite-highlight{margin:0 0 14px;padding:12px 14px;border:1px solid #e3bd61;border-radius:10px;background:#44321a;color:#fff2cd;font-size:clamp(17px,2.7vw,23px);line-height:1.25;font-weight:850}
+.ovrclub-mobilisation-status{margin:12px 0 0}
+.ovrclub-request-badge{display:inline-block;max-width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #9a8050;border-radius:8px;
+  background:#362b18;color:#ffe4a1;font-size:14px;line-height:1.28;font-weight:800;}
+.ovrclub-request-badge--pending{border-color:#b88d3e;background:#46331a;color:#ffe0a2}
+.ovrclub-request-badge--accepted{border-color:#6ab48a;background:#183628;color:#c2f6d5}
+.ovrclub-request-badge--closed{border-color:#b47278;background:#40272b;color:#ffdddf}
+.ovrclub-request-status-note{margin:6px 0 0;color:#e6d7b4;font-size:14px;line-height:1.4}
