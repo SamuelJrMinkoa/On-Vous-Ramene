@@ -178,6 +178,9 @@
     const toggle = get('[data-menu-toggle]');
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
     get('.myovr-main')?.scrollTo({ top: 0, behavior: 'smooth' });
+    if(["settings","profile","security","notifications","appearance","preferences","privacy","about"].includes(name)){
+      get('[data-myovr-panel="'+name+'"] h1')?.focus({preventScroll:true});
+    }
     window.dispatchEvent(new CustomEvent('myovr:view-changed', { detail: { view: name } }));
   }
 
@@ -519,6 +522,11 @@
     const verifiedAddress=get("[data-myovr-verified-email]"),currentConnection=get("[data-myovr-current-session]");
     if(verifiedAddress)verifiedAddress.textContent=(user.email_confirmed_at||user.confirmed_at)&&user.email?"Adresse vérifiée : "+user.email:"Adresse e-mail non vérifiée.";
     if(currentConnection)currentConnection.textContent="Session myOVR ouverte sur ce navigateur.";
+    const googleMethod=get("[data-myovr-google-method]");
+    if(googleMethod){
+      const linked=Array.isArray(user.identities)&&user.identities.some(identity=>identity.provider==="google");
+      googleMethod.hidden=!linked;googleMethod.textContent=linked?"Google est associé à ce compte.":"";
+    }
 
     root.classList.add('is-dashboard-active');
     if (dashboardNotice) dashboardNotice.textContent = '';
