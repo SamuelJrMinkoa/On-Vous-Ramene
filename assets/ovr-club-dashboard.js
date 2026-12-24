@@ -302,6 +302,46 @@
   document.getElementById("club-session-local-signout")?.addEventListener("click",()=>{
     if(clubLockedToBrowser()&&window.confirm("Se déconnecter d’OVR Club sur ce navigateur ?"))document.getElementById("sign-out")?.click();
   });
+  const closureForm=document.getElementById("club-closure-confirm"), closureStart=document.getElementById("club-closure-start");
+  let closureToken=null, closureBusy=false;
+  function closureFeedback(text,error=false){
+    const target=document.getElementById("club-closure-feedback");
+    if(target){target.textContent=text;target.classList.toggle("is-error",error);}
+  }
+  async function closureAction(body){
+    if(closureBusy||!user||!closureForm||!closureStart)return;
+    const owner=user.id, buttons=[closureStart,...closureForm.querySelectorAll("button")];
+    closureBusy=true;
+    buttons.forEach(button=>button.disabled=true);
+    closureFeedback(body.action==="start"?"Envoi du code…":"Vérification…");
+    try{
+      const {data,error}=await client.functions.invoke("ovrclub-close-account",{body});
+      if(user?.id!==owner)return;
+      if(error)throw error;
+      if(data?.status==="sent"&&data.token){
+        closureToken=data.token;closureForm.reset();closureForm.hidden=false;closureStart.hidden=true;
+        closureFeedback("Code envoyé à votre adresse de connexion. Il est valable 10 minutes.");
+        closureForm.elements.code.focus();
+      }else if(data?.status==="closed"){
+        closureToken=null;closureForm.reset();closureForm.hidden=true;closureStart.hidden=true;
+        showGate("Votre accès OVR Club est fermé. Votre compte personnel myOVR n’a pas été supprimé.");
+      }else{
+        const labels={active_work:"La fermeture est impossible tant que l’entreprise a une demande ou un événement en cours.",too_soon:"Un code vient d’être demandé. Attendez une minute avant de recommencer.",wrong_code:"Le code est incorrect.",expired:"Ce code a expiré. Annulez puis demandez un nouveau code.",too_many_attempts:"Trop d’essais. Annulez puis demandez un nouveau code."};
+        closureFeedback(labels[data?.status]||"La fermeture n’a pas pu être confirmée.",true);
+      }
+    }catch{closureFeedback("La fermeture est temporairement indisponible.",true);}
+    finally{closureBusy=false;buttons.forEach(button=>button.disabled=false);}
+  }
+  closureStart?.addEventListener("click",()=>void closureAction({action:"start"}));
+  document.getElementById("club-closure-cancel")?.addEventListener("click",()=>{
+    if(closureBusy)return;
+    closureToken=null;closureForm.reset();closureForm.hidden=true;closureStart.hidden=false;
+    closureFeedback("");closureStart.focus();
+  });
+  closureForm?.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(closureToken)void closureAction({action:"verify",token:closureToken,code:closureForm.elements.code.value,confirmation:closureForm.elements.confirmation.value});
+  });
   const settingsPages = {settings:"settings",personal:"settings-profile",business:"settings-company",security:"settings-security","settings-notifications":"settings-notifications"};
   const viewFromUrl = () => Object.keys(settingsPages).find((key) => "#"+settingsPages[key] === location.hash);
   function showView(name,route=false) {
@@ -578,6 +618,9 @@
       return;
     }
     try {
+      const {data:closed,error:closureError}=await client.rpc("ovrclub_is_current_access_closed");
+      if(closureError){showGate("Impossible de vérifier l’accès OVR Club. Réessayez.",true);return;}
+      if(closed===true){showGate("Cet accès OVR Club est fermé. Votre compte personnel myOVR n’a pas été supprimé.");return;}
       const access = await window.OVRClubOnboarding?.finishAccess(client, user, () => loadDashboard());
       if (access === "blocked" || access === "onboarding") return;
       await loadDashboard();

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css"><link rel="stylesheet" href="assets/ovrclub-onboarding.css"><link rel="stylesheet" href="assets/ovrclub-quotes.css">
 <link rel="stylesheet" href="assets/ovrclub-email-mfa.css?v=1"><link rel="stylesheet" href="assets/ovrclub-home.css?v=2">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/supabase-config.runtime.js"></script><script src="script.js" defer></script><script src="assets/supabase-client.js" defer></script><script src="assets/email-mfa.js" defer></script><script src="assets/ovrclub-onboarding.js?v=real-settings-1" defer></script><link rel="stylesheet" href="assets/ovrclub-request-wizard.css?v=13"><script src="assets/ovrclub-staffing.js?v=1" defer></script><script src="assets/ovrclub-request-wizard.js?v=6" defer></script><script src="assets/ovrclub-quote-pdf.js?v=9" defer></script><script src="assets/ovrclub-finalization.js?v=8" defer></script><link rel="stylesheet" href="assets/ovrclub-enterprise-settings.css?v=1"><script src="assets/ovrclub-enterprise-settings.js?v=active-status2" defer></script><script src="assets/ovr-club-dashboard.js?v=club-settings-20261224b" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/supabase-config.runtime.js"></script><script src="script.js" defer></script><script src="assets/supabase-client.js" defer></script><script src="assets/email-mfa.js" defer></script><script src="assets/ovrclub-onboarding.js?v=real-settings-1" defer></script><link rel="stylesheet" href="assets/ovrclub-request-wizard.css?v=13"><script src="assets/ovrclub-staffing.js?v=1" defer></script><script src="assets/ovrclub-request-wizard.js?v=6" defer></script><script src="assets/ovrclub-quote-pdf.js?v=9" defer></script><script src="assets/ovrclub-finalization.js?v=8" defer></script><link rel="stylesheet" href="assets/ovrclub-enterprise-settings.css?v=closure1"><script src="assets/ovrclub-enterprise-settings.js?v=closure1" defer></script><script src="assets/ovr-club-dashboard.js?v=club-closure-20261224" defer></script>
 <meta property="og:site_name" content="OVR Club — On Vous Ramène">
 <link rel="stylesheet" href="assets/ovrclub-settings.css?v=club-personal-20261224">
 </head>
@@ -103,7 +103,19 @@
         <p data-club-copy-feedback role="status" aria-live="polite"></p>
       </div>
     </article>
-    <div id="club-account-closure-mount"></div>
+    <section class="portal-form myovr-card" aria-labelledby="club-closure-title">
+ <h2 id="club-closure-title">Fermer votre accès OVR Club</h2>
+ <p>Vous n’aurez plus accès à cet espace professionnel. Votre éventuel compte personnel myOVR ne sera pas supprimé. Les documents déjà émis seront conservés. Une demande ou un événement en cours doit être traité avant la fermeture.</p>
+ <button class="club-settings-nav" type="button" id="club-closure-start">Recevoir un code de confirmation</button>
+ <form id="club-closure-confirm" hidden>
+   <label>Code reçu sur votre adresse de connexion<input name="code" autocomplete="one-time-code" maxlength="8" pattern="[A-Fa-f0-9]{8}" required></label>
+   <label>Pour confirmer, tapez FERMER<input name="confirmation" pattern="FERMER" maxlength="6" required></label>
+   <button class="button button-gold" type="submit">Fermer définitivement mon accès Club</button>
+   <button class="club-settings-nav" id="club-closure-cancel" type="button">Annuler</button>
+ </form>
+ <p class="club-settings-feedback" id="club-closure-feedback" role="status" aria-live="polite"></p>
+</section>
+
   </div>
   <div id="club-settings-state" role="tabpanel" aria-labelledby="club-settings-state-tab" tabindex="0" hidden>
     <article class="myovr-card club-settings-card">
