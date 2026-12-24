@@ -57,3 +57,48 @@
 .ovrclub-finalization-recap dt{color:#ffe1a3;font-weight:750}
 .ovrclub-finalization-recap dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .ovrclub-finalization .ovrclub-response-delay{font-size:clamp(20px,3vw,30px);color:#ffe1a3;font-weight:800;line-height:1.35}
+
+/* Branded entry and navigation for the Club request wizard. */
+.ovrclub-request-wizard>.ovrclub-wizard-welcome:not([hidden]){
+  position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,.68fr);
+  align-items:center; gap:clamp(12px,4vw,36px); min-height:330px; padding:clamp(22px,5vw,47px);
+  overflow:hidden; border:1px solid #876c3c; border-radius:23px;
+  background:radial-gradient(ellipse at 92% 70%,#59421c 0,transparent 58%),linear-gradient(125deg,#2c2317,#14110f 73%);
+}
+.ovrclub-wizard-welcome-content{position:relative;z-index:1;display:grid;gap:14px}
+.ovrclub-request-wizard .ovrclub-wizard-welcome h2{color:#fff3d3;font-size:clamp(30px,5vw,51px);line-height:1.04}
+.ovrclub-wizard-kicker{margin:0;color:#ffdc82;font-size:.81rem;font-weight:850;letter-spacing:.11em;text-transform:uppercase}
+.ovrclub-wizard-welcome-copy{margin:0;color:#f5e7cc;line-height:1.58;font-size:clamp(16px,2vw,19px);max-width:37ch}
+.ovrclub-wizard-welcome-art{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;filter:drop-shadow(0 11px 16px #120e0a80)}
+.ovrclub-wizard-actions{align-items:center;column-gap:20px}
+.ovrclub-wizard-actions .ovrclub-wizard-next{order:1}
+.ovrclub-wizard-actions .ovrclub-wizard-back{order:0}
+.ovrclub-wizard-actions .ovrclub-wizard-next.ovrclub-is-next{
+  display:inline-flex;align-items:center;justify-content:center;gap:18px;min-width:176px;min-height:57px;
+  padding:12px 25px;border:1px solid #fff2bd;border-radius:12px;
+  background:#ffdf80;color:#181105;font-size:clamp(17px,2.4vw,21px);font-weight:850;
+  box-shadow:0 6px 21px #e4ad5238;
+}
+.ovrclub-wizard-actions .ovrclub-wizard-next.ovrclub-is-next:hover{background:#ffedab;color:#181105}
+.ovrclub-is-next::after{content:"";width:.46em;height:.46em;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);animation:ovrclub-forward 1.65s ease-in-out infinite}
+@keyframes ovrclub-forward{0%,100%{transform:translateX(-1px) rotate(45deg)}50%{transform:translateX(5px) rotate(45deg)}}
+.ovrclub-wizard-actions .ovrclub-wizard-back,.ovrclub-finalization .ovrclub-wizard-back{
+  border:0;background:transparent;color:#fae3ad;box-shadow:none;padding:0 5px;text-decoration:underline;text-underline-offset:.27em;min-height:44px;
+}
+.ovrclub-wizard-actions .ovrclub-wizard-back:hover,.ovrclub-finalization .ovrclub-wizard-back:hover{background:transparent;color:#fff4d6;box-shadow:none}
+.ovrclub-wizard-actions .button:focus-visible,.ovrclub-finalization .ovrclub-wizard-back:focus-visible{outline:2px solid #fff3cc;outline-offset:4px}
+.ovrclub-request-wizard>.ovrclub-wizard-event-place:not([hidden]){
+  border:1px solid #92743b;border-radius:20px;padding:clamp(18px,4vw,34px);gap:21px;
+  background:radial-gradient(ellipse at 100% 0,#493619,transparent 75%),#211a13
+}
+.ovrclub-request-wizard .ovrclub-wizard-event-place h2{font-size:clamp(28px,4.2vw,43px);line-height:1.1;color:#fff2ce}
+.ovrclub-wizard-schedule{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.ovrclub-wizard-venue{display:grid;gap:13px;border-top:1px solid #806538;padding-top:17px}
+.ovrclub-wizard-event-place label{color:#fff2d6;font-size:1rem;font-weight:750}
+.ovrclub-wizard-event-place label input{width:100%;min-width:0;min-height:50px;border-color:#967d51;background:#13110e;color:#fff6e2}
+@media (max-width:540px){
+  .ovrclub-request-wizard>.ovrclub-wizard-welcome:not([hidden]){grid-template-columns:minmax(0,1fr);min-height:0}
+  .ovrclub-wizard-welcome-art{max-height:190px}
+  .ovrclub-wizard-schedule{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.ovrclub-is-next::after{animation:none}}

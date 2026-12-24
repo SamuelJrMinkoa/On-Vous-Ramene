@@ -105,14 +105,52 @@
   }
   controls.event_type.value = "";
   labels.event_type.hidden = true;
-  const eventButtons = choice(eventChoices, value => { controls.event_type.value = value; move(1); });
-  add("Bienvenue sur votre espace", [], { help: "Demandez une prestation" });
+  const eventButtons = choice(eventChoices, value => {
+    controls.event_type.value = value;
+    controls.event_name.value = eventChoices.find(x=>x[0]===value)?.[1] || "Événement";
+    controls.request_type.value = "event";
+    move(1);
+  });
+  const welcome = add("Bienvenue dans votre espace OVR Club", []);
+  welcome.className = "ovrclub-wizard-welcome";
+  const welcomeHeading = welcome.querySelector("h2");
+  const welcomeCopy = group([E("p","ovrclub-wizard-kicker","Votre événement commence ici"),welcomeHeading,
+    E("p","ovrclub-wizard-welcome-copy","Demandez une prestation pour les retours de vos collaborateurs ou de vos invités. On vous guide étape par étape.")],"ovrclub-wizard-welcome-content");
+  const welcomePhoto = E("img","ovrclub-wizard-welcome-art");
+  welcomePhoto.src = "/assets/quokka-remise-cles.png"; welcomePhoto.alt = "";
+  welcomePhoto.width = 748; welcomePhoto.height = 1144;
+  welcome.append(welcomeCopy,welcomePhoto);
   add("Êtes-vous le point de contact pour l’organisation de cet événement ?", [organizerChoices], { selection: () => organizer });
   const contactStep = add("Quelles sont les coordonnées du responsable ?", [group([
     newLabel("Nom",contactLast),labels.contact_name,labels.contact_email,labels.contact_phone
   ])], { if: () => needsContact, persist: true });
   add("Pour quel type d’événement demandez-vous une prestation aujourd’hui ?", [eventButtons,labels.event_type], { selection: () => controls.event_type.value });
-  add("Quand et où a lieu votre événement ?", [group(["event_date","start_time","end_time","venue","event_name","request_type"].map(n=>labels[n]))]);
+  const venueParts = ["address-line1","address-level2","postal-code"].map(part=>{
+    const i=E("input");
+    i.required=true;
+    i.autocomplete="section-club-event "+part;
+    i.maxLength=part==="postal-code"?12:180;
+    i.pattern=part==="postal-code"?"[0-9]{5}":".*\\S.*";
+    if(part==="postal-code")i.inputMode="numeric";
+    return i;
+  });
+  const [venueStreet,venueCity,venuePostcode]=venueParts;
+  function syncVenue(){
+    controls.venue.value=venueParts.every(i=>i.value.trim()&&i.validity.valid)
+      ? venueStreet.value.trim()+", "+venuePostcode.value.trim()+" "+venueCity.value.trim() : "";
+  }
+  venueParts.forEach(i=>i.addEventListener("input",syncVenue));
+  const carriedFields = E("div");
+  carriedFields.hidden=true;
+  carriedFields.append(labels.venue,labels.event_name,labels.request_type);
+  const eventPlace=add("Quand et où a lieu votre événement ?",[
+    E("p","ovrclub-wizard-kicker","Date, horaires et lieu"),
+    group(["event_date","start_time","end_time"].map(n=>labels[n]),"ovrclub-wizard-schedule"),
+    group([newLabel("Adresse du lieu",venueStreet),group([newLabel("Ville",venueCity),newLabel("Code postal",venuePostcode)],"portal-two-fields")],"ovrclub-wizard-venue"),
+    carriedFields
+  ],{eventPlace:true});
+  eventPlace.className="ovrclub-wizard-event-place";
+  eventPlace.prepend(eventPlace.querySelector(".ovrclub-wizard-kicker"));
   const range = E("select"); range.name = "participant_range"; range.required = true;
   range.append(new Option("Sélectionnez",""));
   for (const [min,max,title] of [[1,50,"1 à 50"],[51,100,"51 à 100"],[101,150,"101 à 150"],[151,200,"151 à 200"],[201,0,"Plus de 200"]]) {
@@ -200,6 +238,8 @@
   paintFunding();
   add("Comment souhaitez-vous répartir le prix des courses ?",[split,footnote],{ funding:true,finish:true,help:"Cette répartition concerne les courses, pas le forfait de mise à disposition des voituriers." });
   const back=button("Retour"), next=button("Suivant",true);
+  back.className="button ovrclub-wizard-back";
+  next.classList.add("ovrclub-wizard-next");
   const issue=E("p","ovrclub-wizard-error");
   issue.setAttribute("role","alert");
   const quoteProgress = E("p","ovrclub-quote-progress","Devis en cours de création");
@@ -224,12 +264,14 @@
     }
     contactStep.querySelector("h2").textContent=organizer==="self"?"Complétez vos coordonnées":"Quelles sont les coordonnées du responsable ?";
     back.hidden=n===0; next.hidden=Boolean(step.selection); submit.hidden=true;
+    next.classList.toggle("ovrclub-is-next",!step.funding);
     next.textContent = step.funding ? "Confirmer la répartition" : "Suivant";
     issue.textContent="";
     if(focus) step.heading.focus();
   }
   function valid(step, report) {
     if(step.participants) updateParticipants();
+    if(step.eventPlace) syncVenue();
     if(step.selection) return Boolean(step.selection());
     if(step.funding && confirmedFunding !== slider.value){
       if(report){issue.textContent="Confirmez la répartition pour continuer.";next.focus();}
@@ -239,7 +281,7 @@
       if(report){issue.textContent="Sélectionnez au moins une prestation.";serviceChoices[0]?.focus();}
       return false;
     }
-    const invalid=[...step.section.querySelectorAll("input,select,textarea")].find(x=>!x.checkValidity());
+    const invalid=[...step.section.querySelectorAll("input,select,textarea")].find(x=>!x.closest("[hidden]")&&!x.checkValidity());
     if(invalid&&report) invalid.reportValidity();
     return !invalid;
   }

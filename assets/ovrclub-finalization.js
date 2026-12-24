@@ -3,7 +3,7 @@
   const list = document.getElementById("club-quotes-list");
   if (!panel || !list) return;
   const E = (tag,text,cls) => {const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
-  const button = (text,main=false) => {const b=E("button",text,"button "+(main?"button-gold":"button-secondary"));b.type="button";return b;};
+  const button = (text,main=false) => {const b=E("button",text,"button "+(!main&&/^Retour(?: |$)/.test(text)?"ovrclub-wizard-back":main?"button-gold":"button-secondary"));b.type="button";return b;};
   const label = { customer_drive:"Raccompagnement des clients ou collaborateurs dans leur propre voiture", employee_drive:"Raccompagnement des collaborateurs dans leur propre voiture", vehicle_move:"Déplacement de véhicules sans passager", shuttle:"Navettes d’entreprise", key_vestiaire:"Service de voiturier sur place avec vestiaire de clés", van:"Transport en van", valet_staff:"Mise à disposition de voituriers",custom:"Prestation personnalisée" };
   const displayDate = value => String(value||"").replace(/^(\d{4})-(\d{2})-(\d{2}).*/, "$3/$2/$1");
   const cash = n => new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(n/100);
