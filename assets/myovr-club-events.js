@@ -146,11 +146,76 @@
     }
     ui.hidden=!rows.length&&!state.textContent;
   }
+  const dialog=document.getElementById("myovr-club-answer");
+  let answering=null;
+  if(dialog){
+    dialog.addEventListener("cancel",event=>event.preventDefault());
+    dialog.querySelector("[data-answer-yes]").addEventListener("click",()=>void answer(true));
+    dialog.querySelector("[data-answer-no]").addEventListener("click",()=>void answer(false));
+  }
+  function showNextInvitation(context){
+    if(!dialog||typeof dialog.showModal!=="function"||context.current!==generation)return;
+    const entry=context.queue[0];
+    if(!entry){
+      answering=null;
+      if(dialog.open)dialog.close();
+      if(context.chosen){
+        showRows(context.client,context.rows,context.profile,context.current,context.chosen);
+        document.querySelector('[data-myovr-view="overview"]')?.click();
+        ui.scrollIntoView({block:"start"});
+      }
+      return;
+    }
+    answering=context;
+    dialog.querySelector("[data-answer-event]").textContent=entry.event_name||"Événement OVR Club";
+    dialog.querySelector("[data-answer-details]").textContent=[date(entry.event_date),String(entry.start_time||"").slice(0,5),entry.venue].filter(Boolean).join(" · ");
+    dialog.querySelector("[data-answer-feedback]").textContent="";
+    if(!dialog.open)dialog.showModal();
+    dialog.querySelector("h2").focus();
+  }
+  async function answer(attends){
+    const context=answering, entry=context?.queue[0];
+    if(!context||context.waiting||!entry||context.current!==generation)return;
+    const buttons=dialog.querySelectorAll("button");
+    const feedback=dialog.querySelector("[data-answer-feedback]");
+    context.waiting=true;buttons.forEach(b=>b.disabled=true);
+    feedback.textContent="Enregistrement de votre réponse…";
+    try{
+      const {data,error}=await context.client.rpc("myovr_set_club_event_participation",{p_event_id:entry.event_id,p_attends:attends});
+      if(context.current!==generation||answering!==context)return;
+      if(error?.code==="22023"||error?.code==="42501"){
+        const latest=await context.client.rpc("myovr_pending_club_event_invitations");
+        if(context.current!==generation||answering!==context)return;
+        if(!latest.error&&Array.isArray(latest.data)&&!latest.data.some(row=>row.event_id===entry.event_id)){
+          context.queue=latest.data;
+          state.textContent="Cette invitation n’est plus disponible.";
+          showNextInvitation(context);
+          return;
+        }
+      }
+      if(error||data?.attends!==attends)throw new Error();
+      context.queue.shift();
+      if(attends)context.chosen=entry.event_id;
+      state.textContent=attends?"Participation confirmée. Vous pouvez maintenant préparer votre trajet.":"Votre refus a été enregistré. Aucune course n’a été créée.";
+      ui.hidden=false;
+      if(!context.queue.length){
+        // Pick up additional invitations if the first batch was full.
+        const latest=await Promise.resolve(context.client.rpc("myovr_pending_club_event_invitations")).catch(()=>null);
+        if(context.current!==generation||answering!==context)return;
+        if(!latest?.error&&Array.isArray(latest?.data))context.queue=latest.data.filter(row=>row.event_id!==entry.event_id);
+        if(!context.queue.length&&!context.chosen){
+          showRows(context.client,context.rows,context.profile,context.current,entry.event_id);
+        }
+      }
+      showNextInvitation(context);
+    }catch{if(context.current===generation&&answering===context)feedback.textContent="Impossible d’enregistrer votre réponse. Réessayez.";}
+    finally{context.waiting=false;buttons.forEach(b=>b.disabled=false);}
+  }
   window.addEventListener("myovr:ready",async event=>{
     const client=window.ovrSupabase, user=event.detail?.user;
     if(!client||!user?.id)return;
-    if(activeUser!==user.id){activeUser=user.id;generation+=1;state.textContent="";ui.hidden=true;list.replaceChildren();}
-    if(readyGeneration===generation)return;
+    if(activeUser!==user.id){if(dialog?.open)dialog.close();answering=null;activeUser=user.id;generation+=1;state.textContent="";ui.hidden=true;list.replaceChildren();}
+    if(readyGeneration===generation||answering?.current===generation)return;
     const current=generation;
     readyGeneration=current;
     const token=pending();
@@ -165,14 +230,24 @@
         else if(error.code==="55000") state.textContent="L’événement est en attente de confirmation par l’organisateur. Gardez votre lien et revenez une fois la demande confirmée.";
         else state.textContent="Impossible de charger l’invitation pour l’instant. Revenez dans votre espace pour réessayer.";
       }
-      const {data,error}=await client.rpc("myovr_my_club_events");
+      const [events,pendingInvitations]=await Promise.all([
+        client.rpc("myovr_my_club_events"),
+        Promise.resolve(client.rpc("myovr_pending_club_event_invitations")).catch(()=>null)
+      ]);
       if(current!==generation)return;
-      showRows(client,!error&&Array.isArray(data)?data:[],event.detail?.profile,current,highlight);
-      if(highlight){document.querySelector('[data-myovr-view="overview"]')?.click();ui.scrollIntoView({block:"start"});}
+      const rows=!events.error&&Array.isArray(events.data)?events.data:[];
+      const profile=event.detail?.profile;
+      const queue=!pendingInvitations?.error&&Array.isArray(pendingInvitations?.data)?[...pendingInvitations.data]:[];
+      const first=queue.findIndex(entry=>entry.event_id===highlight);
+      if(first>0)queue.unshift(queue.splice(first,1)[0]);
+      const useModal=queue.length>0&&dialog&&typeof dialog.showModal==="function";
+      showRows(client,rows,profile,current,useModal?null:highlight);
+      if(useModal)showNextInvitation({client,current,queue,rows,profile,chosen:null,waiting:false});
+      else if(highlight){document.querySelector('[data-myovr-view="overview"]')?.click();ui.scrollIntoView({block:"start"});}
     }catch{if(current===generation&&token){state.textContent="L’invitation n’a pas pu être chargée pour l’instant.";ui.hidden=false;}}
     finally{if(readyGeneration===current)readyGeneration=null;}
   });
   window.addEventListener("myovr:signed-out",()=>{
-    generation+=1;activeUser=null;state.textContent="";list.replaceChildren();ui.hidden=true;
+    generation+=1;activeUser=null;answering=null;if(dialog?.open)dialog.close();state.textContent="";list.replaceChildren();ui.hidden=true;
   });
 })();
