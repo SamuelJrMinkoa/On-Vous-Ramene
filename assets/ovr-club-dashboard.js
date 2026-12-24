@@ -184,7 +184,12 @@
         const people=roster.map(person=>{
           const name=[person.first_name,person.last_name].filter(Boolean).join(" ")||"Nom non renseigné";
           const at=person.pickup_at?formatter.format(new Date(person.pickup_at)):"Non renseignée";
-          return `<tr><td>${safe(name)}</td><td>${safe(at)}</td><td><span class="ovrclub-request-badge">${safe(Object.hasOwn(rideStatusLabels,person.state)?rideStatusLabels[person.state]:"Statut indisponible")}</span></td></tr>`;
+          const isRide=Boolean(person.pickup_at)&&["awaiting_estimate","awaiting_payment","awaiting_ovr_validation"].includes(person.state);
+          const isValidated=isRide&&event.event_status==="accepted";
+          const isCancelled=isRide&&["cancelled","declined"].includes(event.event_status);
+          const label=isValidated?"Trajet validé":isCancelled?"Trajet annulé":Object.hasOwn(rideStatusLabels,person.state)?rideStatusLabels[person.state]:"Statut indisponible";
+          const detail=isValidated?(person.state==="awaiting_estimate"?"Tarif à calculer":person.state==="awaiting_payment"?"Part salarié à régler":""):"";
+          return `<tr><th scope="row" class="ovrclub-roster-name">${safe(name)}</th><td>${safe(at)}</td><td><span class="ovrclub-request-badge${isValidated?" ovrclub-roster-validated":""}">${safe(label)}</span>${detail?`<span class="ovrclub-roster-payment">${safe(detail)}</span>`:""}</td></tr>`;
         }).join("");
         return `<article class="myovr-card ovrclub-employee-event"><p class="myovr-eyebrow">${safe(date)}</p><h2>${safe(event.event_name||"Événement")}</h2>${requestBadge({status:event.event_status})}<dl class="ovrclub-employee-counts"><div><dt>Comptes rattachés via le lien</dt><dd>${Number(event.registered)||0}</dd></div><div><dt>Pré-réservations de trajet</dt><dd>${Number(event.requested)||0}</dd></div></dl>${people?`<div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Salarié</th><th>Prise en charge demandée</th><th>Statut du trajet</th></tr></thead><tbody>${people}</tbody></table></div>`:"<p>Aucun salarié n’a encore confirmé sa participation à cet événement.</p>"}</article>`;
       }).join(""):"<article class='myovr-card'><p>Aucun événement avec un lien salarié actif ou déjà partagé pour le moment.</p></article>";

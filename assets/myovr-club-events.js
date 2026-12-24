@@ -44,9 +44,9 @@
     invited:"Confirmez votre participation pour préparer votre retour.",
     declined:"Vous avez indiqué que vous ne participerez pas. Aucune course n’a été créée.",
     awaiting_details:"Complétez les informations de votre trajet.",
-    awaiting_estimate:"Votre demande individuelle a été enregistrée. Elle ne s’affiche pas encore dans Mes réservations.",
-    awaiting_payment:"Votre course n’est pas encore active. Elle apparaîtra dans Mes réservations après confirmation de votre paiement.",
-    awaiting_ovr_validation:"Votre course est encore en cours de validation. Elle ne s’affiche pas encore dans Mes réservations."
+    awaiting_estimate:"Votre demande est enregistrée et attend une estimation. Suivez-la dans Mes réservations.",
+    awaiting_payment:"Un règlement reste attendu. Suivez votre demande dans Mes réservations.",
+    awaiting_ovr_validation:"Votre demande est enregistrée. Consultez le statut du trajet dans Mes réservations."
   };
   function field(name,title,type,value,opts={}){
     const l=E("label",title), x=E("input");
@@ -106,6 +106,7 @@
             p_first_name:v.first_name.trim(),p_last_name:v.last_name.trim(),
             p_destination_line:v.destination_line.trim(),p_destination_postcode:v.destination_postcode.trim(),p_destination_city:v.destination_city.trim(),
             p_pickup_local:v.pickup_date+"T"+v.pickup_time+":00"});
+          if(current===generation&&answer.booking_id)window.dispatchEvent(new Event('myovr:club-ride-saved'));
           showParticipation(client,entry,slot,answer,profile,current);
         }catch(error){if(current===generation&&slot.isConnected)feedback.textContent=error.message;}
         finally{save.disabled=back.disabled=false;}
@@ -266,7 +267,7 @@
         entry.needs_trip=true;updateStep(context,2);return;
       }
       context.queue.shift();context.drafts.delete(entry.event_id);
-      if(draft)context.chosen=entry.event_id;
+      if(draft){context.chosen=entry.event_id;window.dispatchEvent(new Event('myovr:club-ride-saved'));}
       state.textContent=draft?"Votre demande de course a bien été enregistrée.":"Votre refus a été enregistré. Aucune course n’a été créée.";
       ui.hidden=false;
       if(!context.queue.length){
