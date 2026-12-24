@@ -102,8 +102,8 @@
         line(25,81,"OVR CLUB",34,true,white);
         line(27,103,"ON VOUS RAMÈNE",9,true,white);
       }
-      const meta=[["Réf. devis",text(quote.quote_number||"À attribuer")],["Document","Mobilisation"],["Émis le",date(quote.created_at)||"À préciser"],["Page",n+" sur 3"]];
-      const cols=[266,365,442,518];
+      const meta=[["Réf. devis",text(quote.quote_number||"À attribuer")],["Émis le",date(quote.created_at)||"À préciser"],["Page",n+" sur 3"]];
+      const cols=[266,442,518];
       for(const [i,[k,v]] of meta.entries()){
         if(i)stroke(cols[i]-9,0,cols[i]-9,28,charcoal,1.3);
         line(cols[i],12,k,8,false,muted); line(cols[i],23,v,8.5,true,muted);
