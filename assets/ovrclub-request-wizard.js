@@ -276,7 +276,7 @@
   }
   slider.addEventListener("input", () => { confirmedFunding = null; paintFunding(); });
   paintFunding();
-  add("Comment souhaitez-vous répartir le prix des courses ?",[split,footnote],{ funding:true,finish:true,help:"Cette répartition concerne les courses, pas le forfait de mise à disposition des voituriers." });
+  add("Comment souhaitez-vous répartir le prix des courses réalisées par On Vous Ramène ?",[split,footnote],{ funding:true,finish:true,help:"Cette répartition concerne les courses, pas le forfait de mise à disposition des voituriers." });
   const back=button("Retour"), next=button("Suivant",true);
   back.className="button ovrclub-wizard-back";
   next.classList.add("ovrclub-wizard-next");
