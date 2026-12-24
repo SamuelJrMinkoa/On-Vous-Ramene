@@ -1,0 +1,114 @@
+/* Email verification only: mirror the OVR Admin panel on both Club entry points. */
+#club-auth-mfa-gate,
+#club-gate:not([hidden]):has(> .email-mfa-panel) {
+  color-scheme: dark;
+  color: #fff;
+}
+#club-auth-mfa-gate,
+#club-gate > .email-mfa-panel {
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  min-width: 0;
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid rgba(226,191,99,.3);
+  border-radius: 21px;
+  background: linear-gradient(140deg, rgba(31,28,21,.98), rgba(10,10,10,.98));
+  box-shadow: 0 18px 55px rgba(0,0,0,.16);
+}
+#club-gate:not([hidden]):has(> .email-mfa-panel) {
+  grid-template-columns: minmax(0, 560px);
+  place-content: safe center;
+  overflow-y: auto;
+  padding: clamp(12px,4vw,24px);
+}
+:is(#club-auth-mfa-gate,#club-gate) > .email-mfa-panel { text-align: center; }
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-logo {
+  display: block;
+  width: 170px;
+  max-width: 60%;
+  height: auto;
+  margin: 0 auto 24px;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-eyebrow {
+  margin: 0;
+  color: #3bbbd0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-panel h2 {
+  margin: 8px 0 12px;
+  font: 800 clamp(24px, 3.1vw, 34px)/1.13 var(--font-display,Arial,sans-serif);
+  letter-spacing: -.035em;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-panel > p:not(.email-mfa-eyebrow) {
+  color: inherit;
+  font-weight: inherit;
+  line-height: 1.55;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-digits {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: clamp(6px,2vw,13px);
+  width: 100%;
+  max-width: 389px;
+  margin: 24px auto;
+  direction: ltr;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-digits input {
+  box-sizing: border-box;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: clamp(48px,12vw,60px);
+  padding: 0;
+  border: 1px solid rgba(59,187,208,.55);
+  border-radius: 11px;
+  background: #fff;
+  color: #173047;
+  text-align: center;
+  font: 800 clamp(22px,6vw,30px)/1 var(--font-display,Arial,sans-serif);
+  outline-offset: 3px;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-digits input:focus { outline: 2px solid #3bbbd0; }
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-panel button[type=submit] {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  color: #090909;
+  background: linear-gradient(110deg,#f3d984,#c99f37);
+  box-shadow: 0 8px 26px rgba(226,191,99,.14);
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-message {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(229,191,84,.35);
+  border-radius: 10px;
+  line-height: 1.5;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-message.is-error {
+  color: #a11631;
+  background: #fff0f1;
+  border-color: #dc6b7b;
+  font-weight: 700;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-resend {
+  margin: 14px auto 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+:is(#club-auth-mfa-gate,#club-gate) .email-mfa-resend:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 720px) {
+  #club-auth-mfa-gate, #club-gate > .email-mfa-panel { padding: 22px; }
+}
+@media (max-width: 420px) {
+  :is(#club-auth-mfa-gate,#club-gate) .email-mfa-digits { max-width: 282px; gap: 6px; }
+  :is(#club-auth-mfa-gate,#club-gate) .email-mfa-digits input { height: 50px; border-radius: 9px; }
+}
