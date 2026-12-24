@@ -1,0 +1,4 @@
+.club-private-brand:not([hidden]){display:inline-flex;align-items:center;padding:.3rem .72rem;max-width:min(100%,24rem);width:fit-content;overflow-wrap:anywhere;border-radius:.65rem;background:#fff2cf;color:#473306;font-size:clamp(1rem,2.4vw,1.12rem);line-height:1.35;font-weight:750}
+.club-private-brand[data-accent="blue"]{color:#fff;background:#213a66}.club-private-brand[data-accent="green"]{color:#fff;background:#22513f}.club-private-brand[data-accent="purple"]{color:#fff;background:#493166}
+#club-branding-form fieldset{margin:0;padding:0;border:0;min-width:0}#club-branding-form fieldset label{display:grid;margin:0 0 1rem;gap:.45rem;font-weight:650}#club-branding-form select{min-height:44px;font:inherit;width:100%;max-width:22rem}
+.myovr-topbar .club-private-brand:not([hidden]){max-width:min(34vw,22rem);overflow:hidden;white-space:nowrap;display:block;text-overflow:ellipsis}

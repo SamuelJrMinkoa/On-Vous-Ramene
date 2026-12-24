@@ -62,7 +62,7 @@
     const activeList = find('[data-club-setting-tasks-active]'), doneList = find('[data-club-setting-tasks-done]');
     stateTasks.textContent = 'Actualisation des tâches…';
     try {
-      const onboarding = await client.from('professional_onboarding').select('status,answers').eq('user_id', user.id).maybeSingle();
+      const onboarding = await client.from('professional_onboarding').select('status').eq('user_id', user.id).maybeSingle();
       if (current !== generation) return;
       const todo = [], done = [];
       if (emailVerified) done.push('Adresse e-mail confirmée');
@@ -74,8 +74,6 @@
       list(activeList, todo, partial ? 'Certaines tâches n’ont pas pu être vérifiées.' : 'Aucune tâche active.');
       list(doneList, done, partial ? 'Certaines tâches n’ont pas pu être vérifiées.' : 'Aucune tâche terminée.');
       stateTasks.textContent = partial ? 'Les informations disponibles sont affichées. Certaines tâches n’ont pas pu être chargées.' : '';
-      const sector = onboarding.data?.answers?.sector;
-      find('[data-club-setting-sector]').textContent = onboarding.error ? 'Secteur indisponible pour le moment' : typeof sector === 'string' && sector.trim() ? sector.trim() : 'Non renseigné';
     } catch {
       if (current === generation) {
         list(activeList, [], 'Tâches indisponibles pour le moment.');
@@ -92,7 +90,8 @@
       document.getElementById(tab.getAttribute('aria-controls')).hidden = i !== index;
     });
     if (focus) tabs[index].focus();
-    if (index > 0) void loadTasks();
+    if (index === 1) void loadTasks();
+    window.OVRClubPrivateCompany?.open();
   }
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => select(index));
@@ -105,7 +104,6 @@
     const identityChanged = context?.user?.id !== user.id;
     if (identityChanged) {
       ++generation;
-      find('[data-club-setting-sector]').textContent = 'Non renseigné';
       find('[data-club-copy-feedback]').textContent = '';
       list(find('[data-club-setting-tasks-active]'), [], 'En attente de chargement.');
       list(find('[data-club-setting-tasks-done]'), [], 'En attente de chargement.');
@@ -122,10 +120,11 @@
     const [label, detail] = statusLabels[business?.status || 'missing'] || ['Statut non disponible', 'Le statut de votre dossier ne peut pas être vérifié.'];
     find('[data-club-setting-business-state]').textContent = label;
     find('[data-club-setting-status-detail]').textContent = detail;
-    if (active > 0 && !panel.hidden) void loadTasks();
+    if (active === 1 && !panel.hidden) void loadTasks();
+    window.OVRClubPrivateCompany?.hydrate({client,user,business});
   }
   window.OVRClubSettings = Object.freeze({ hydrate, feedback,
-    opened: () => { if (active > 0) void loadTasks(); },
+    opened: () => { if (active === 1) void loadTasks(); window.OVRClubPrivateCompany?.open(); },
     saved: (form, data) => display(form, { ...baseline.get(form), ...data }, true),
   });
 })();

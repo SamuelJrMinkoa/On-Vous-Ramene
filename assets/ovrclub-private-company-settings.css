@@ -1,0 +1,3 @@
+.club-enterprise-settings [data-club-private-company-form]>fieldset{min-width:0;margin:0;padding:0;border:0;display:grid;gap:1rem}
+.club-enterprise-settings [data-club-private-company-form] textarea{resize:vertical;min-height:5rem}
+.club-enterprise-settings [data-club-private-company-form] [role=status]{min-height:1.5em}

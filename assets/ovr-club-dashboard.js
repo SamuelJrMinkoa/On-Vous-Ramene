@@ -411,6 +411,7 @@
       setValues(document.getElementById("profile-form"), profile);
       if (window.OVRClubSettings) window.OVRClubSettings.hydrate({ client, user, profile, business });
       else setValues(document.getElementById("business-form"), business || {});
+      void window.OVRClubBranding?.hydrate({ client, user, business });
       const firstName = String(profile.first_name || "").trim();
       const lastName = String(profile.last_name || "").trim();
       document.getElementById("event-request-form")?.dispatchEvent(new CustomEvent("ovrclub-account-contact", { detail: {
