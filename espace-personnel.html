@@ -17,8 +17,8 @@
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="route-simulator.js" defer></script>
   <script src="assets/my-ovr-booking.js?v=20261223-completed-notice" defer></script>
-  <link rel="stylesheet" href="assets/myovr-club-events.css?v=visible-invite-20261225">
-  <script src="assets/myovr-club-events.js?v=invite-response-20261225" defer></script>
+  <link rel="stylesheet" href="assets/myovr-club-events.css?v=invite-4steps-20261225">
+  <script src="assets/myovr-club-events.js?v=invite-4steps-20261225" defer></script>
   <script src="assets/account-portal.js?v=club-events-1" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 <link rel="stylesheet" href="assets/myovr-saved-cards.css?v=1">
@@ -213,18 +213,20 @@
               <button type="button" class="myovr-service-card" data-myovr-view="tip-personalize"><span class="myovr-service-art"><img src="assets/quokka-ovr-costume.png" alt="" loading="lazy"></span><span class="myovr-tip-copy"><strong>Votre véhicule conduit par un voiturier</strong><small>Personnalisez My OVR pour gagner du temps.</small><span>Personnaliser <span aria-hidden="true">→</span></span></span></button>
               <button type="button" class="myovr-service-card" data-myovr-view="tip-plan"><span class="myovr-service-art"><img src="assets/mascotte-homme-ovr-base.png" alt="" loading="lazy"></span><span class="myovr-tip-copy"><strong>Prévoyez votre retour</strong><small>Anticipez votre demande avant votre sortie.</small><span>Préparer mon trajet <span aria-hidden="true">→</span></span></span></button>
             </div>
-            <dialog id="myovr-club-answer" class="myovr-invitation-dialog" aria-modal="true" aria-labelledby="myovr-invitation-title" aria-describedby="myovr-invitation-question">
+            <dialog id="myovr-club-answer" closedby="none" class="myovr-invitation-dialog" aria-modal="true" aria-labelledby="myovr-invitation-title" aria-describedby="myovr-invitation-question">
  <div class="myovr-invitation-inner">
   <p class="myovr-invitation-kicker">INVITATION OVR CLUB</p>
+  <p class="myovr-invitation-progress" data-answer-progress role="progressbar" aria-label="Progression" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1">Étape 1 sur 4</p>
   <h2 tabindex="-1" id="myovr-invitation-title">Vous avez reçu une invitation</h2>
   <p class="myovr-invitation-event" data-answer-event></p>
   <p class="myovr-invitation-details" data-answer-details></p>
   <p id="myovr-invitation-question">Allez-vous participer à cet événement ?</p>
-  <div class="myovr-invitation-actions">
+  <div class="myovr-invitation-actions" data-answer-choice>
    <button type="button" class="myovr-invitation-primary" data-answer-yes>Oui, je participe</button>
    <button type="button" class="myovr-invitation-secondary" data-answer-no>Non, je ne participe pas</button>
   </div>
   <p class="myovr-invitation-help">Votre réponse ne crée pas de réservation de course.</p>
+  <div hidden data-answer-form></div>
   <p role="status" aria-live="polite" data-answer-feedback></p>
  </div>
 </dialog>

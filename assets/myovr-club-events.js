@@ -147,11 +147,71 @@
     ui.hidden=!rows.length&&!state.textContent;
   }
   const dialog=document.getElementById("myovr-club-answer");
+  const extra=dialog?.querySelector("[data-answer-form]");
   let answering=null;
   if(dialog){
     dialog.addEventListener("cancel",event=>event.preventDefault());
+    window.addEventListener("keydown",event=>{
+      if(dialog.open&&event.key==="Escape"){event.preventDefault();event.stopPropagation();}
+    },true);
     dialog.querySelector("[data-answer-yes]").addEventListener("click",()=>void answer(true));
     dialog.querySelector("[data-answer-no]").addEventListener("click",()=>void answer(false));
+  }
+  const titles={1:"Vous avez reçu une invitation",2:"Vos coordonnées",3:"Votre adresse de retour",4:"Votre horaire de prise en charge"};
+  const pendingRequests=client=>Promise.resolve(client.rpc("myovr_unfinished_club_event_invitations"));
+  function updateStep(context, step) {
+    if(!extra||answering!==context||context.current!==generation)return;
+    const entry=context.queue[0];
+    context.step=step;
+    const draft=context.drafts.get(entry.event_id)||{
+      first_name:context.profile?.first_name||"", last_name:context.profile?.last_name||"",
+      destination_line:context.profile?.home_address||"", pickup_date:entry.event_date||""
+    };
+    context.drafts.set(entry.event_id,draft);
+    const heading=dialog.querySelector("h2");
+    const one=step===1;
+    heading.textContent=titles[step];
+    dialog.querySelector("[data-answer-progress]").textContent="Étape "+step+" sur 4";
+    dialog.querySelector("[data-answer-progress]").setAttribute("aria-valuenow",String(step));
+    dialog.querySelector("#myovr-invitation-question").textContent=one?"Allez-vous participer à cet événement ?":"";
+    dialog.querySelector("[data-answer-choice]").hidden=!one;
+    dialog.querySelector(".myovr-invitation-help").hidden=!one;
+    dialog.querySelector("[data-answer-feedback]").textContent="";
+    extra.hidden=one;extra.replaceChildren();
+    if(!one){
+      const f=E("form",null,"myovr-invitation-form");
+      const add=(name,label,type,opts={})=>f.append(field(name,label,type,draft[name],opts));
+      if(step===2){
+        add("first_name","Prénom","text",{autocomplete:"given-name",maxLength:100});
+        add("last_name","Nom","text",{autocomplete:"family-name",maxLength:100});
+      }else if(step===3){
+        add("destination_line","Adresse de destination","text",{autocomplete:"street-address",maxLength:220});
+        add("destination_postcode","Code postal","text",{autocomplete:"postal-code",maxLength:5});
+        const postal=f.elements.destination_postcode;
+        postal.inputMode="numeric";postal.pattern="[0-9]{5}";postal.title="Cinq chiffres";
+        add("destination_city","Ville","text",{autocomplete:"address-level2",maxLength:100});
+      }else{
+        const departure=E("p","Départ : "+(entry.venue||"lieu de l’événement"),"myovr-invitation-pickup");
+        extra.append(departure);
+        add("pickup_date","Date de prise en charge","date");
+        add("pickup_time","Heure souhaitée (heure de Paris)","time");
+      }
+      const buttons=E("div",null,"myovr-invitation-actions");
+      const next=E("button",step===4?"Envoyer ma demande de course":"Suivant","myovr-invitation-primary");
+      next.type="submit";
+      const back=E("button","Retour","myovr-invitation-secondary");back.type="button";
+      buttons.append(next,back);f.append(buttons);extra.append(f);
+      const saveDraft=()=>Object.assign(draft,Object.fromEntries(new FormData(f).entries()));
+      back.addEventListener("click",()=>{if(context.waiting)return;saveDraft();updateStep(context,step-1);});
+      f.addEventListener("submit",event=>{
+        event.preventDefault();
+        if(context.waiting||!f.reportValidity())return;
+        saveDraft();
+        if(step<4)updateStep(context,step+1);
+        else void answer(true, {...draft});
+      });
+    }
+    heading.focus();
   }
   function showNextInvitation(context){
     if(!dialog||typeof dialog.showModal!=="function"||context.current!==generation)return;
@@ -169,46 +229,54 @@
     answering=context;
     dialog.querySelector("[data-answer-event]").textContent=entry.event_name||"Événement OVR Club";
     dialog.querySelector("[data-answer-details]").textContent=[date(entry.event_date),String(entry.start_time||"").slice(0,5),entry.venue].filter(Boolean).join(" · ");
-    dialog.querySelector("[data-answer-feedback]").textContent="";
     if(!dialog.open)dialog.showModal();
-    dialog.querySelector("h2").focus();
+    updateStep(context,entry.needs_trip===true?2:1);
   }
-  async function answer(attends){
+  async function answer(attends, draft=null){
     const context=answering, entry=context?.queue[0];
     if(!context||context.waiting||!entry||context.current!==generation)return;
+    if(attends&&!draft&&entry.needs_trip===true){updateStep(context,2);return;}
     const buttons=dialog.querySelectorAll("button");
     const feedback=dialog.querySelector("[data-answer-feedback]");
     context.waiting=true;buttons.forEach(b=>b.disabled=true);
-    feedback.textContent="Enregistrement de votre réponse…";
+    feedback.textContent=draft?"Enregistrement de votre demande…":"Enregistrement de votre réponse…";
     try{
-      const {data,error}=await context.client.rpc("myovr_set_club_event_participation",{p_event_id:entry.event_id,p_attends:attends});
+      const payload={p_event_id:entry.event_id,p_attends:attends};
+      if(draft)Object.assign(payload,{p_first_name:String(draft.first_name||"").trim(),p_last_name:String(draft.last_name||"").trim(),
+        p_destination_line:String(draft.destination_line||"").trim(),p_destination_postcode:String(draft.destination_postcode||"").trim(),
+        p_destination_city:String(draft.destination_city||"").trim(),p_pickup_local:draft.pickup_date+"T"+draft.pickup_time+":00"});
+      const {data,error}=await context.client.rpc("myovr_set_club_event_participation",payload);
       if(context.current!==generation||answering!==context)return;
-      if(error?.code==="22023"||error?.code==="42501"){
-        const latest=await context.client.rpc("myovr_pending_club_event_invitations");
+      if(["22023","42501","23505"].includes(error?.code)){
+        const latest=await pendingRequests(context.client);
         if(context.current!==generation||answering!==context)return;
         if(!latest.error&&Array.isArray(latest.data)&&!latest.data.some(row=>row.event_id===entry.event_id)){
           context.queue=latest.data;
-          state.textContent="Cette invitation n’est plus disponible.";
-          showNextInvitation(context);
-          return;
+          state.textContent="Cette invitation n’attend plus de réponse.";
+          showNextInvitation(context);return;
         }
       }
-      if(error||data?.attends!==attends)throw new Error();
-      context.queue.shift();
-      if(attends)context.chosen=entry.event_id;
-      state.textContent=attends?"Participation confirmée. Vous pouvez maintenant préparer votre trajet.":"Votre refus a été enregistré. Aucune course n’a été créée.";
+      if(error||data?.attends!==attends||(draft&&!data?.booking_id)){
+        if(draft&&error?.code==="22023"){
+          feedback.textContent="Vérifiez l’adresse, vos coordonnées et que l’horaire est dans la plage de l’événement.";return;
+        }
+        throw new Error();
+      }
+      if(attends&&!draft){
+        entry.needs_trip=true;updateStep(context,2);return;
+      }
+      context.queue.shift();context.drafts.delete(entry.event_id);
+      if(draft)context.chosen=entry.event_id;
+      state.textContent=draft?"Votre demande de course a bien été enregistrée.":"Votre refus a été enregistré. Aucune course n’a été créée.";
       ui.hidden=false;
       if(!context.queue.length){
-        // Pick up additional invitations if the first batch was full.
-        const latest=await Promise.resolve(context.client.rpc("myovr_pending_club_event_invitations")).catch(()=>null);
+        const latest=await pendingRequests(context.client).catch(()=>null);
         if(context.current!==generation||answering!==context)return;
         if(!latest?.error&&Array.isArray(latest?.data))context.queue=latest.data.filter(row=>row.event_id!==entry.event_id);
-        if(!context.queue.length&&!context.chosen){
-          showRows(context.client,context.rows,context.profile,context.current,entry.event_id);
-        }
+        if(!context.queue.length&&!context.chosen)showRows(context.client,context.rows,context.profile,context.current,entry.event_id);
       }
       showNextInvitation(context);
-    }catch{if(context.current===generation&&answering===context)feedback.textContent="Impossible d’enregistrer votre réponse. Réessayez.";}
+    }catch{if(context.current===generation&&answering===context)feedback.textContent="Impossible d’enregistrer pour le moment. Réessayez.";}
     finally{context.waiting=false;buttons.forEach(b=>b.disabled=false);}
   }
   window.addEventListener("myovr:ready",async event=>{
@@ -232,7 +300,7 @@
       }
       const [events,pendingInvitations]=await Promise.all([
         client.rpc("myovr_my_club_events"),
-        Promise.resolve(client.rpc("myovr_pending_club_event_invitations")).catch(()=>null)
+        pendingRequests(client).catch(()=>null)
       ]);
       if(current!==generation)return;
       const rows=!events.error&&Array.isArray(events.data)?events.data:[];
@@ -242,7 +310,7 @@
       if(first>0)queue.unshift(queue.splice(first,1)[0]);
       const useModal=queue.length>0&&dialog&&typeof dialog.showModal==="function";
       showRows(client,rows,profile,current,useModal?null:highlight);
-      if(useModal)showNextInvitation({client,current,queue,rows,profile,chosen:null,waiting:false});
+      if(useModal)showNextInvitation({client,current,queue,rows,profile,chosen:null,waiting:false,drafts:new Map()});
       else if(highlight){document.querySelector('[data-myovr-view="overview"]')?.click();ui.scrollIntoView({block:"start"});}
     }catch{if(current===generation&&token){state.textContent="L’invitation n’a pas pu être chargée pour l’instant.";ui.hidden=false;}}
     finally{if(readyGeneration===current)readyGeneration=null;}

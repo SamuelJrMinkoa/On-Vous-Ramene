@@ -49,3 +49,14 @@
 #myovr-club-answer .myovr-invitation-actions .myovr-invitation-secondary:is(:hover,:active,:focus-visible,:disabled){color:#2c194e!important;-webkit-text-fill-color:#2c194e;background:#fff;border-color:#4b318f}
 #myovr-club-answer .myovr-invitation-actions .myovr-invitation-secondary:not(:disabled):hover{background:#f2ecff}
 #myovr-club-answer .myovr-invitation-actions button:disabled{opacity:1;cursor:progress}
+
+#myovr-club-answer [hidden]{display:none!important}
+#myovr-club-answer{width:min(38rem,calc(100% - 24px))}
+#myovr-club-answer .myovr-invitation-progress{display:inline-block;margin-bottom:.65rem;background:#ede7ff;color:#402579;padding:.27rem .66rem;border-radius:20px;font-size:.88rem;font-weight:800}
+#myovr-invitation-question:empty{display:none}
+#myovr-club-answer .myovr-invitation-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:13px}
+#myovr-club-answer .myovr-invitation-form label{display:grid;gap:6px;color:#271944;font-weight:750;font-size:.99rem}
+#myovr-club-answer .myovr-invitation-form input{width:100%;box-sizing:border-box;min-height:46px;padding:8px 10px;border:1px solid #6f5c99;border-radius:9px;color:#25173d;background:#fff;caret-color:#25173d;font:inherit;color-scheme:light}
+#myovr-club-answer .myovr-invitation-form input:focus{outline:2px solid #5335a1;outline-offset:1px}
+#myovr-club-answer .myovr-invitation-form .myovr-invitation-actions{grid-column:1/-1;width:100%;margin-bottom:.55rem}
+#myovr-club-answer .myovr-invitation-pickup{display:block;color:#352257;background:#f0ebff;border-radius:9px;padding:.65rem .8rem;font-weight:750}
