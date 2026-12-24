@@ -10,7 +10,7 @@
 .myovr-settings-group{margin:0 0 1.65rem}
 .myovr-settings-group>h2{font-size:clamp(1.3rem,2.4vw,1.8rem);margin:0 0 .65rem}
 .myovr-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:10px}
-.myovr-app button.myovr-settings-tile{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;text-align:left;gap:12px;padding:1rem;border-radius:14px;border:1px solid var(--line,#d9ceed);background:var(--card,#fff);color:var(--text,#271642);font:inherit;min-height:84px;cursor:pointer}
+.myovr-app button.myovr-settings-tile{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;text-align:left;gap:12px;padding:1rem;border-radius:14px;border:1px solid var(--line,#d9ceed);background:var(--surface,#fff);color:var(--text,#271642);font:inherit;min-height:84px;cursor:pointer}
 .myovr-app button.myovr-settings-tile:hover{border-color:var(--accent,#6143ab);background:var(--tint,#f6f1ff)}
 .myovr-app button.myovr-settings-tile:focus-visible,.myovr-settings-back:focus-visible,.myovr-settings-fold summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .myovr-settings-icon{border-radius:8px;display:grid;place-items:center;min-width:2.1rem;min-height:2.1rem;padding:.25rem;background:#ede4fb;color:#482779;font-weight:800;font-size:.81rem}
@@ -20,6 +20,6 @@
 .myovr-settings-arrow{font-size:1.35rem}
 .myovr-settings-back{min-height:40px;margin-bottom:.6rem;cursor:pointer;align-self:start;padding:4px 0;border:0;background:transparent;color:var(--accent-strong,#4d2d90);font:inherit;font-weight:750}
 .myovr-settings-detail-list{display:grid;gap:.85rem;max-width:62rem}
-.myovr-settings-fold{border:1px solid var(--line,#d9ceed);border-radius:14px;background:var(--card,#fff)}
+.myovr-settings-fold{border:1px solid var(--line,#d9ceed);border-radius:14px;background:var(--surface,#fff)}
 .myovr-settings-fold summary{padding:1rem;cursor:pointer;font-weight:800}
 .myovr-settings-fold .myovr-card{box-shadow:none;border:0;margin:0}
