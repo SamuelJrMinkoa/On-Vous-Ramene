@@ -9,17 +9,49 @@
   const serviceChoices = [...(services?.querySelectorAll('input[name="services"]') || [])];
   if (!serviceChoices.length) return;
   const serviceLabels = [
-    ["customer_drive","Raccompagnement des clients ou collaborateurs dans leur propre voiture"],
-    ["vehicle_move","Déplacement des voitures sans passager"],
-    ["shuttle","Navettes d’entreprise"],
-    ["key_vestiaire","Service de voiturier sur place avec vestiaire de clés"]
+    ["customer_drive","Raccompagnement des clients ou collaborateurs","Vos invités rentrent avec leur propre voiture."],
+    ["vehicle_move","Déplacement de véhicules","Sans passager à bord."],
+    ["shuttle","Navettes d’entreprise","Organisez les déplacements de vos participants."],
+    ["key_vestiaire","Service de vestiaire de clés","Confiez les clés à notre équipe sur place."]
   ];
-  for (const [value,title] of serviceLabels) {
+  for (const [value,title,description] of serviceLabels) {
     const field = serviceChoices.find(input => input.value === value);
-    if (!field) return;
-    field.closest("label").replaceChildren(field, document.createTextNode(title));
+    if (!field) continue;
+    const card=field.closest("label");
+    const content=document.createElement("span");
+    const heading=document.createElement("strong");
+    const detail=document.createElement("span");
+    heading.textContent=title;
+    heading.id="club-service-"+value;
+    detail.textContent=description;
+    detail.id=heading.id+"-description";
+    field.setAttribute("aria-labelledby",heading.id);
+    field.setAttribute("aria-describedby",detail.id);
+    content.append(heading,detail);
+    card.replaceChildren(field,content);
   }
   services.replaceChildren(...serviceLabels.map(([value]) => serviceChoices.find(field => field.value === value).closest("label")));
+  const keyCard=serviceChoices.find(field=>field.value==="key_vestiaire").closest("label");
+  const keyWrap=document.createElement("div");
+  keyWrap.className="ovrclub-key-service";
+  keyCard.replaceWith(keyWrap);keyWrap.append(keyCard);
+  const keyInfo=document.createElement("button");
+  keyInfo.type="button";keyInfo.className="ovrclub-service-info";keyInfo.textContent="i";
+  keyInfo.setAttribute("aria-label","Informations sur le service de vestiaire de clés");
+  keyInfo.setAttribute("aria-controls","ovrclub-key-service-details");
+  const keyDetails=document.createElement("p");
+  keyDetails.id="ovrclub-key-service-details";keyDetails.className="ovrclub-service-info-details";
+  keyDetails.textContent="OVR peut installer un stand avant la soirée pour recueillir les clés des participants et organiser leur retour, qu’ils aient déjà réservé une course ou non.";
+  let keyInfoPinned=false, keyInfoHover=false;
+  function showKeyInfo(){
+    const open=keyInfoPinned||keyInfoHover;
+    keyDetails.hidden=!open;keyInfo.setAttribute("aria-expanded",String(open));
+  }
+  keyInfo.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse"){keyInfoHover=true;showKeyInfo();}});
+  keyWrap.addEventListener("pointerleave",()=>{keyInfoHover=false;showKeyInfo();});
+  keyInfo.addEventListener("click",()=>{keyInfoPinned=!keyInfoPinned;if(!keyInfoPinned)keyInfoHover=false;showKeyInfo();});
+  keyWrap.addEventListener("keydown",e=>{if(e.key==="Escape"){keyInfoHover=keyInfoPinned=false;showKeyInfo();keyInfo.focus();}});
+  keyWrap.append(keyInfo,keyDetails);showKeyInfo();
 
   const E = (tag, cls, value) => {
     const element = document.createElement(tag);
@@ -137,6 +169,9 @@
   });
   const [venueStreet,venueCity,venuePostcode]=venueParts;
   function syncVenue(){
+    venueStreet.setCustomValidity(venueStreet.value.trim() ? "" : "Renseignez l’adresse du lieu.");
+    venueCity.setCustomValidity(venueCity.value.trim() ? "" : "Renseignez la ville.");
+    venuePostcode.setCustomValidity(/^[0-9]{5}$/.test(venuePostcode.value) ? "" : "Saisissez un code postal à cinq chiffres.");
     controls.venue.value=venueParts.every(i=>i.value.trim()&&i.validity.valid)
       ? venueStreet.value.trim()+", "+venuePostcode.value.trim()+" "+venueCity.value.trim() : "";
   }
@@ -196,11 +231,15 @@
       if (!participants.hidden && !form.closest("[data-club-panel]").hidden && document.activeElement !== exact) move(1);
     }, 2400);
   });
-  const durationNote = E("p","ovrclub-wizard-package-note");
-  durationNote.append(E("strong","","4 heures de mise à disposition incluses."));
-  durationNote.append(" Si la prestation dure plus longtemps, le forfait couvre les quatre premières heures.");
+  const durationNote = E("div","ovrclub-wizard-package-note");
+  const durationCopy = group([E("strong","","Mise à disposition incluse"),
+    E("span","","Le forfait couvre les quatre premières heures.")],"ovrclub-wizard-package-copy");
+  durationNote.append(E("span","ovrclub-wizard-package-hours","4 h"),durationCopy);
   const optionalDetails = E("details","ovrclub-wizard-optional");
-  optionalDetails.append(E("summary","","Précisions facultatives sur les courses et l’événement"));
+  const optionalSummary=E("summary","ovrclub-wizard-optional-summary");
+  optionalSummary.append(E("span","ovrclub-wizard-optional-title","Précisions sur les courses et l’événement"),
+    E("span","ovrclub-wizard-optional-tag","Facultatif"));
+  optionalDetails.append(optionalSummary);
   optionalDetails.append(E("p","portal-copy","Si vous connaissez les durées, vous pouvez préciser les volumes estimés."));
   optionalDetails.append(group(["ride_lt15","ride_15_19","ride_20_29","ride_30_40","ride_gt40","additional_info"].map(n=>labels[n])));
   add("Quelle prestation souhaitez-vous ?",[durationNote,services,optionalDetails],{ services:true,help:"Vous pouvez choisir plusieurs prestations." });
@@ -282,7 +321,10 @@
       if(report){issue.textContent="Sélectionnez au moins une prestation.";serviceChoices[0]?.focus();}
       return false;
     }
-    const invalid=[...step.section.querySelectorAll("input,select,textarea")].find(x=>!x.closest("[hidden]")&&!x.checkValidity());
+    const invalid=[...step.section.querySelectorAll("input,select,textarea")].find(x=>{
+      const hidden=x.closest("[hidden]");
+      return x.type!=="hidden" && !(hidden && hidden!==step.section && step.section.contains(hidden)) && !x.checkValidity();
+    });
     if(invalid&&report) invalid.reportValidity();
     return !invalid;
   }

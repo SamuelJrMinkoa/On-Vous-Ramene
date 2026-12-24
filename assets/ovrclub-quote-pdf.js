@@ -9,7 +9,7 @@
   const number = value=>new Intl.NumberFormat("fr-FR").format(value);
   const date = value=>{ if(!value)return "";const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]:""; };
   const time = value=>text(value).match(/^\d{2}:\d{2}/)?.[0]||"";
-  const services = {customer_drive:"Raccompagnement des clients ou collaborateurs dans leur propre voiture",employee_drive:"Raccompagnement des collaborateurs dans leur propre voiture",vehicle_move:"Déplacement de véhicules sans passager",shuttle:"Navettes d’entreprise",van:"Transport en van",valet_staff:"Mise à disposition de voituriers",key_vestiaire:"Service de voiturier sur place avec vestiaire de clés",custom:"Prestation personnalisée"};
+  const services = {customer_drive:"Raccompagnement des clients ou collaborateurs dans leur propre voiture",employee_drive:"Raccompagnement des collaborateurs dans leur propre voiture",vehicle_move:"Déplacement de véhicules sans passager",shuttle:"Navettes d’entreprise",van:"Transport en van",valet_staff:"Mise à disposition de voituriers",key_vestiaire:"Service de vestiaire de clés",custom:"Prestation personnalisée"};
   const events={corporate_party:"Soirée d’entreprise",seminar:"Séminaire",business_event:"Événement d’entreprise",private_party:"Événement privé",commercial_event:"Salon professionnel",other:"Autre"};
   function ascii(value){return Uint8Array.from(value,c=>c.charCodeAt(0)&255);}
   function pdfOf(pages,logo,photos){
