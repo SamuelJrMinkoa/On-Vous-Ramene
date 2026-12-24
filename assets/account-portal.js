@@ -130,6 +130,31 @@
     return data;
   }
 
+  function applyCommunicationConsent(preferences){
+    const form=get("#customer-communication-consent-form");
+    if(!form)return;
+    const consent=form.elements.ovr_news;
+    consent.checked=preferences?.notification_preferences?.ovr_news===true;
+    consent.disabled=false;form.querySelector('[type="submit"]').disabled=false;
+  }
+  get("#customer-communication-consent-form")?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const form=event.currentTarget,button=form.querySelector('[type="submit"]'),checkbox=form.elements.ovr_news;
+    const feedback=get("#myovr-communications-feedback");
+    if(button.disabled||!activeUser)return;
+    const activeId=activeUser.id,next=checkbox.checked;
+    button.disabled=checkbox.disabled=true;feedback.textContent="Enregistrement…";
+    try{
+      const changed=await savePreferences({notification_preferences:{...(customerPreferences?.notification_preferences||{}),ovr_news:next}});
+      if(activeUser?.id!==activeId)return;
+      applyCommunicationConsent(changed);
+      feedback.textContent=next?"Votre accord a été enregistré.":"Votre accord a été retiré.";
+    }catch{
+      if(activeUser?.id!==activeId)return;
+      applyCommunicationConsent(customerPreferences);feedback.textContent="Votre choix n’a pas pu être enregistré.";
+    }
+  });
+
   function applyTheme(theme) {
     const selected = themeNames.has(theme) ? theme : 'normal';
     dashboard.dataset.theme = selected;
@@ -491,6 +516,10 @@
 
   async function initializeDashboard(user, profile) {
     activeUser = user;
+    const verifiedAddress=get("[data-myovr-verified-email]"),currentConnection=get("[data-myovr-current-session]");
+    if(verifiedAddress)verifiedAddress.textContent=(user.email_confirmed_at||user.confirmed_at)&&user.email?"Adresse vérifiée : "+user.email:"Adresse e-mail non vérifiée.";
+    if(currentConnection)currentConnection.textContent="Session myOVR ouverte sur ce navigateur.";
+
     root.classList.add('is-dashboard-active');
     if (dashboardNotice) dashboardNotice.textContent = '';
     auth.hidden = true;
@@ -519,13 +548,7 @@
     if (settingsError) throw settingsError;
     customerPreferences = preferences;
     applyTheme(preferences.appearance_theme);
-    const notificationOptions = preferences.notification_preferences || {};
-      getAll('#customer-notifications-form, #customer-notifications-settings-form').forEach((form) => {
-        form.elements.booking_email.checked = notificationOptions.booking_email !== false;
-        form.elements.booking_sms.checked = notificationOptions.booking_sms === true;
-        form.elements.ovr_news.checked = notificationOptions.ovr_news === true;
-        form.elements.ovr_updates.checked = notificationOptions.ovr_updates === true;
-      });
+    applyCommunicationConsent(preferences);
       const profileSettings = preferences.profile_settings || {};
       const preferenceForm = get('#myovr-preferences-form');
       const savedService=preferences.onboarding_answers?.main_service;
@@ -861,15 +884,6 @@
     } catch (error) { say(error.message || 'L’export de vos données a échoué.', true); }
   });
 
-  get('[data-manage-consents]')?.addEventListener('click', () => {
-    const controls = get('#myovr-consent-controls'); controls.hidden = !controls.hidden;
-    get('[data-consent-news]').checked = customerPreferences?.notification_preferences?.ovr_news === true;
-  });
-  get('[data-consent-save]')?.addEventListener('click', async () => {
-    try { await savePreferences({ notification_preferences: { ...(customerPreferences?.notification_preferences || {}), ovr_news: get('[data-consent-news]').checked } }); say('Votre choix de communication a été enregistré.'); }
-    catch (error) { say(error.message || 'Votre choix n’a pas pu être enregistré.', true); }
-  });
-
   getAll('[data-myovr-view]').forEach((button) => button.addEventListener('click', () => navigateDashboard(button.dataset.myovrView)));
   get('[data-menu-toggle]')?.addEventListener('click', () => {
     const open = !dashboard.classList.contains('sidebar-open');
@@ -972,18 +986,6 @@
     applyTheme(theme);
     try { await savePreferences({ appearance_theme: theme }); window.dispatchEvent(new CustomEvent('myovr:theme-changed', { detail: { theme } })); say('Votre thème a été enregistré.'); }
     catch (error) { applyTheme(customerPreferences?.appearance_theme || 'normal'); say(error.message || 'Le thème n’a pas pu être enregistré.', true); }
-  }));
-
-  getAll('#customer-notifications-form, #customer-notifications-settings-form').forEach((formNode) => formNode.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const submit = form.querySelector('[type="submit"]');
-    submit.disabled = true;
-    try {
-      await savePreferences({ notification_preferences: { booking_email: form.elements.booking_email.checked, booking_sms: form.elements.booking_sms.checked, ovr_news: form.elements.ovr_news.checked, ovr_updates: form.elements.ovr_updates.checked } });
-      say('Vos préférences de notification ont été enregistrées.');
-    } catch (error) { say(error.message || 'Les préférences n’ont pas pu être enregistrées.', true); }
-    finally { submit.disabled = false; }
   }));
 
   get('#customer-password-form')?.addEventListener('submit', async (event) => {
