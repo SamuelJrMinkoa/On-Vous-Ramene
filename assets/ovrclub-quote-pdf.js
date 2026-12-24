@@ -167,9 +167,13 @@
     line(471,414,"1",9.5);right(570,414,total,10.5,true);
     line(246,456,"Prestations demandées",9.5,true);
     let pos=471;
-    for(const entry of listed.slice(0,6))pos=col(246,pos,"• "+entry,{max:52,limit:2,size:9,leading:12});
-    col(246,Math.max(pos+5,564),"Demande : "+requestType+".",{max:54,limit:1,size:9,bold:true});
-    if(requestedBands)col(246,Math.max(pos+20,580),"Courses prévues : "+requestedBands,{max:56,limit:3,size:8.6,leading:11});
+    for(const entry of listed.slice(0,4))pos=col(246,pos,"• "+entry,{max:59,limit:2,size:8.8,leading:10.5});
+    const inclusTop=Math.max(510,pos+4);
+    line(246,inclusTop,"Inclus dans le forfait de mobilisation",10,true);
+    col(246,inclusTop+14,"• Chauffeurs professionnels en tenue soignée.",{max:62,limit:1,size:9});
+    col(246,inclusTop+27,"• Mise à disposition des voituriers pendant 4 heures.",{max:62,limit:2,size:9,leading:11});
+    if((request.service_codes || snap.service_codes || []).includes("key_vestiaire"))
+      col(246,inclusTop+52,"• Vestiaire de clés sur place : collecte des clés avant l’événement.",{max:61,limit:2,size:8.8,leading:10.5});
     stroke(321,625,570,625,charcoal,.45);
     line(368,646,"Sous-total HT",10,false,muted);right(569,646,total,11);
     line(368,665,"Courses exclues du total",9,false,muted);
@@ -182,8 +186,10 @@
 
     header(2);
     line(44,219,"Modalités de la prestation",14,true);
-    col(44,245,"Le forfait couvre les quatre premières heures de mise à disposition. Toute prolongation ou adaptation fera l’objet d’une confirmation séparée par OVR avant engagement.",{max:48,limit:6,leading:15,size:10.4,color:muted});
+    col(44,245,"Le forfait couvre quatre heures de mise à disposition de chauffeurs professionnels. Son montant ne varie pas selon le nombre ou la durée des raccompagnements. Les courses sont décomptées séparément.",{max:48,limit:6,leading:15,size:10.4,color:muted});
     col(44,321,"Si la date, le lieu ou le nombre de voituriers change, contactez OVR. Les modalités de modification et d’annulation sont précisées lors de la confirmation de la prestation.",{max:48,limit:6,leading:15,size:10.1,color:muted});
+    if(requestedBands)
+      col(350,645,"Courses prévues : "+requestedBands,{max:44,limit:3,size:8.6,leading:10});
     if(extra){
       line(44,395,"Précisions transmises",10,true);
       col(44,414,extra,{max:51,limit:3,size:9,leading:12});
