@@ -37,7 +37,7 @@
     const section = E("section");
     const heading = E("h2","",title);
     heading.tabIndex = -1;
-    section.append(heading);
+    section.append(heading,E("p","ovrclub-wizard-slogan","On vous accompagne et on sécurise vos événements. C’est ça, l’esprit tranquille OVR Club."));
     if (options.help) section.append(E("p","portal-copy",options.help));
     for (const n of nodes.filter(Boolean)) section.append(n);
     stage.append(section);
@@ -114,7 +114,8 @@
   const welcome = add("Bienvenue dans votre espace OVR Club", []);
   welcome.className = "ovrclub-wizard-welcome";
   const welcomeHeading = welcome.querySelector("h2");
-  const welcomeCopy = group([E("p","ovrclub-wizard-kicker","Votre événement commence ici"),welcomeHeading,
+  const welcomeSlogan = welcome.querySelector(".ovrclub-wizard-slogan");
+  const welcomeCopy = group([E("p","ovrclub-wizard-kicker","Votre événement commence ici"),welcomeHeading,welcomeSlogan,
     E("p","ovrclub-wizard-welcome-copy","Demandez une prestation pour les retours de vos collaborateurs ou de vos invités. On vous guide étape par étape.")],"ovrclub-wizard-welcome-content");
   const welcomePhoto = E("img","ovrclub-wizard-welcome-art");
   welcomePhoto.src = "/assets/quokka-remise-cles.png"; welcomePhoto.alt = "";

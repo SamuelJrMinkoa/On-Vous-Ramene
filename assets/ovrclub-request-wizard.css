@@ -102,3 +102,17 @@
   .ovrclub-wizard-schedule{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.ovrclub-is-next::after{animation:none}}
+
+.ovrclub-request-wizard>section:not(.ovrclub-wizard-welcome):not(.ovrclub-wizard-event-place){
+  padding:clamp(20px,4vw,36px);border:1px solid #816839;border-radius:20px;
+  background:radial-gradient(ellipse at 98% 0,#452f15,transparent 71%),linear-gradient(130deg,#272016,#1d1814);
+}
+.ovrclub-request-wizard>section:not(.ovrclub-wizard-welcome) h2,.ovrclub-finalization h2{
+  color:#fff2cf;font-size:clamp(29px,4.4vw,44px);line-height:1.13;font-weight:850;max-width:22ch;overflow-wrap:break-word;
+}
+.ovrclub-request-wizard .ovrclub-wizard-slogan,.ovrclub-finalization .ovrclub-wizard-slogan,.ovrclub-quote-confirmation .ovrclub-wizard-slogan{
+  margin:0;padding:3px 0 3px 11px;border-inline-start:2px solid #e8c772;color:#f8dfaa;
+  font-size:clamp(13px,1.8vw,15px);line-height:1.48;font-weight:550;
+}
+.ovrclub-finalization .ovrclub-wizard-slogan,.ovrclub-quote-confirmation .ovrclub-wizard-slogan{margin-bottom:16px}
+.ovrclub-quote-confirmation h3{margin:0 0 10px;color:#fff2cf;font-size:clamp(22px,3vw,30px);line-height:1.12}

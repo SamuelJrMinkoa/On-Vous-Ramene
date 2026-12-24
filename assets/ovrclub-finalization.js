@@ -19,6 +19,7 @@
       const heading=E("h2",title);
       heading.tabIndex=-1;
       panel.append(eyebrow,heading);
+      if(title.endsWith("?"))panel.append(E("p","On vous accompagne et on sécurise vos événements. C’est ça, l’esprit tranquille OVR Club.","ovrclub-wizard-slogan"));
       if(description)panel.append(E("p",description));
       heading.focus();
     }
