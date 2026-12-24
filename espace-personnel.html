@@ -17,7 +17,7 @@
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="route-simulator.js" defer></script>
   <script src="assets/my-ovr-booking.js?v=20261223-completed-notice" defer></script>
-  <link rel="stylesheet" href="assets/myovr-club-events.css?v=invite-response-20261225">
+  <link rel="stylesheet" href="assets/myovr-club-events.css?v=visible-invite-20261225">
   <script src="assets/myovr-club-events.js?v=invite-response-20261225" defer></script>
   <script src="assets/account-portal.js?v=club-events-1" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
@@ -32,6 +32,15 @@
         <div class="myovr-login-visual-copy"><p>myOVR · CONFIANCE &amp; MOBILITÉ</p><h2>Avec myOVR, un chauffeur conduit ma voiture à ma place.</h2><span>Profitez de votre trajet en toute sérénité. Votre voiturier prend le volant et vous accompagne jusqu’à destination.</span></div>
       </aside>
       <section class="myovr-login-content" aria-label="Connexion à myOVR">
+    <aside id="myovr-club-invite-note" class="myovr-invite-banner" aria-labelledby="myovr-invite-banner-title" hidden>
+      <p class="myovr-invite-banner-label"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 8 9 6 9-6"/></svg> INVITATION OVR CLUB</p>
+      <h2 id="myovr-invite-banner-title">Vous êtes invité à un événement</h2>
+      <p>Connectez-vous ou créez votre compte myOVR pour répondre à l’invitation.</p>
+      <div class="myovr-invite-banner-actions">
+        <a class="myovr-invite-banner-primary" href="#account-login">Me connecter</a>
+        <a class="myovr-invite-banner-secondary" href="creation-compte.html">Créer un compte</a>
+      </div>
+    </aside>
     <a class="account-brand" href="index.html"><img src="assets/myovr_logo_grandpublic-white.png" alt="myOVR" width="2079" height="693"></a>
     <p class="eyebrow"><span></span> ESPACE PERSONNEL</p>
     <h1>Votre espace <span>myOVR</span></h1>
@@ -62,7 +71,6 @@
           <button class="account-confirmation-resend auth-form-action" id="account-login-resend-confirmation" type="button" hidden>Renvoyer l&rsquo;e-mail de confirmation</button>
           <a class="portal-text-button" href="mot-de-passe-oublie.html">Mot de passe oublié&nbsp;?</a>
         </form>
-        <p id="myovr-club-invite-note" class="portal-copy" hidden>Vous avez une invitation OVR Club. Créez un compte myOVR ou connectez-vous dans ce navigateur pour retrouver votre événement.</p>
         <p class="account-switch">Vous n’avez pas encore de compte&nbsp;? <a href="creation-compte.html">Créer un compte</a></p>
       </div>
 

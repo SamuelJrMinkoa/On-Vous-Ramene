@@ -23,3 +23,29 @@
 .myovr-invitation-inner .myovr-invitation-help{color:#514666;font-size:.95rem}
 #myovr-club-answer [data-answer-feedback]{font-weight:700;color:#63306d;margin:0}
 #myovr-club-answer [data-answer-feedback]:empty{display:none}
+
+#myovr-club-invite-note[hidden]{display:none!important}
+.myovr-login-content .myovr-invite-banner{width:min(100%,760px);box-sizing:border-box;margin:0 auto 30px;padding:clamp(21px,4vw,36px);border:2px solid #d5faff;border-radius:22px;background:#d1f6fc;color:#20113c;box-shadow:0 12px 50px #10062776;text-align:left}
+.myovr-invite-banner .myovr-invite-banner-label{display:flex;align-items:center;gap:9px;font-size:.81rem;font-weight:850;letter-spacing:.13em;color:#3c216c;margin:0 0 12px}
+.myovr-invite-banner h2{color:#24123f;margin:0 0 10px;font-size:clamp(1.7rem,3.8vw,2.7rem);font-weight:850;letter-spacing:-.03em;line-height:1.04}
+.myovr-invite-banner p:not(.myovr-invite-banner-label){margin:0;color:#332350;font-size:clamp(1rem,1.9vw,1.125rem);line-height:1.42}
+.myovr-invite-banner-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:9px;margin-top:18px}
+.myovr-invite-banner-actions a{display:flex;justify-content:center;align-items:center;text-align:center;min-height:44px;padding:6px 12px;border:2px solid #48308a;border-radius:11px;font-size:.97rem;font-weight:800;text-decoration:none}
+.myovr-invite-banner-actions .myovr-invite-banner-primary{background:#48308a;color:#fff}
+.myovr-invite-banner-actions .myovr-invite-banner-secondary{color:#392471;background:transparent}
+.myovr-invite-banner-actions a:focus-visible{outline:2px solid #321d62;outline-offset:3px}
+.myovr-login-content:has(.myovr-invite-banner:not([hidden])){justify-content:flex-start}
+@media(max-width:680px){
+ .myovr-login-layout:has(.myovr-invite-banner:not([hidden])) .myovr-login-content{order:-1}
+ .myovr-login-layout:has(.myovr-invite-banner:not([hidden])) .myovr-login-visual{display:none}
+}
+
+/* These accessible colors override the dashboard's generic button palette. */
+#myovr-club-answer .myovr-invitation-actions button{min-height:54px;font-size:1.04rem;line-height:1.25;font-weight:800}
+#myovr-club-answer .myovr-invitation-actions .myovr-invitation-primary,
+#myovr-club-answer .myovr-invitation-actions .myovr-invitation-primary:is(:hover,:active,:focus-visible,:disabled){color:#fff!important;-webkit-text-fill-color:#fff;background:#4b318f;border-color:#4b318f}
+#myovr-club-answer .myovr-invitation-actions .myovr-invitation-primary:not(:disabled):hover{background:#39226e;border-color:#39226e}
+#myovr-club-answer .myovr-invitation-actions .myovr-invitation-secondary,
+#myovr-club-answer .myovr-invitation-actions .myovr-invitation-secondary:is(:hover,:active,:focus-visible,:disabled){color:#2c194e!important;-webkit-text-fill-color:#2c194e;background:#fff;border-color:#4b318f}
+#myovr-club-answer .myovr-invitation-actions .myovr-invitation-secondary:not(:disabled):hover{background:#f2ecff}
+#myovr-club-answer .myovr-invitation-actions button:disabled{opacity:1;cursor:progress}
