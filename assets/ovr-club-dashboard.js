@@ -189,12 +189,10 @@
       const dateLabel = (row) => row.event_date ? new Date(row.event_date + "T12:00:00").toLocaleDateString("fr-FR") : "Date à confirmer";
       const acceptedEvents = rows.filter((row) => row.request_type === "event" && row.status === "accepted");
       const prebookingRows = rows.filter((row) => row.request_type === "prebooking");
-      const eventBody = acceptedEvents.length ? acceptedEvents.map((row) => `<tr><td>${safe(row.event_name)}</td><td>${dateLabel(row)}<small>${safe(row.venue || "")}</small></td><td>${serviceLabel(row)}<small>${Number(row.requested_driver_count || 0)} voituriers demandés</small></td><td>${requestStatus(row)}</td></tr>`).join("") : '<tr><td colspan="4">Aucun événement accepté par OVR. Vos demandes en étude restent visibles dans les notifications et le tableau de bord.</td></tr>';
+      const eventBody = acceptedEvents.length ? acceptedEvents.map((row) => `<tr><td>${safe(row.event_name)}</td><td>${dateLabel(row)}<small>${safe(row.venue || "")}</small></td><td>${serviceLabel(row)}<small>${Number(row.requested_driver_count || 0)} voituriers demandés</small></td><td>${requestStatus(row)}</td></tr>`).join("") : '<tr><td colspan="4">Aucun événement accepté par OVR. Retrouvez vos demandes en cours d’étude dans les notifications.</td></tr>';
       const prebookingBody = prebookingRows.length ? prebookingRows.map((row) => `<tr><td>${safe(row.event_name)}</td><td>${dateLabel(row)}<small>${safe(row.venue || "")}</small></td><td>${Number(row.potential_clients || 0)} bénéficiaires estimés</td><td>${requestStatus(row)}</td></tr>`).join("") : '<tr><td colspan="4">Aucune pré-réservation enregistrée.</td></tr>';
-      const overviewBody = rows.length ? rows.slice(0, 4).map((row) => `<tr><td>${safe(row.event_name)}</td><td>${row.request_type === "prebooking" ? "Pré-réservation" : "Demande événementielle"}</td><td>${dateLabel(row)}</td><td>${requestStatus(row)}</td></tr>`).join("") : '<tr><td colspan="4">Aucune demande transmise.</td></tr>';
       document.getElementById("own-events").innerHTML = eventBody;
       document.getElementById("own-prebookings").innerHTML = prebookingBody;
-      document.getElementById("overview-requests").innerHTML = overviewBody;
       gate.hidden = true;
       workspace.hidden = false;
       showView("overview");
