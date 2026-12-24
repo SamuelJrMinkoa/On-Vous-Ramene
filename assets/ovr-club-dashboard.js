@@ -194,7 +194,10 @@
   }
   employeeRefresh?.addEventListener("click",loadEmployeeFollowup);
 
-  function showView(name) {
+  const settingsPages = {settings:"settings",personal:"settings-profile",business:"settings-company",security:"settings-security","settings-notifications":"settings-notifications"};
+  const viewFromUrl = () => Object.keys(settingsPages).find((key) => "#"+settingsPages[key] === location.hash);
+  function showView(name,route=false) {
+    if(route){const url=new URL(location.href);if(settingsPages[name])url.hash=settingsPages[name];else if(viewFromUrl())url.hash="";if(url.href!==location.href)history.pushState(null,"",url);}
     document.querySelectorAll("[data-club-panel]").forEach((panel) => { panel.hidden = panel.dataset.clubPanel !== name; });
     document.querySelectorAll("[data-club-view]").forEach((button) => {
       const active = button.dataset.clubView === name;
@@ -209,7 +212,12 @@
     if(name==="prebookings")loadEmployeeFollowup();
   }
 
-  document.querySelectorAll("[data-club-view]").forEach((button) => button.addEventListener("click", () => showView(button.dataset.clubView)));
+  document.querySelectorAll("[data-club-view]").forEach(button=>button.addEventListener("click",()=>{
+    const view=button.dataset.clubView;
+    showView(view,true);
+    if(settingsPages[view])document.querySelector('[data-club-panel="'+view+'"] h1')?.focus({preventScroll:true});
+  }));
+  window.addEventListener("popstate",()=>showView(viewFromUrl()||"overview"));
   document.querySelector("[data-club-menu-toggle]")?.addEventListener("click", () => {
     const open = workspace.classList.toggle("sidebar-open");
     document.querySelector("[data-club-menu-toggle]")?.setAttribute("aria-expanded", String(open));
@@ -362,10 +370,47 @@
       }));
       const { data: notifications, error: notificationError } = await client.from("professional_notifications").select("id,notification_type,title,body,created_at,read_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50);
       if (notificationError && !["42P01", "PGRST205"].includes(notificationError.code)) console.error("[OVR Club] Notifications unavailable", notificationError);
-      const notificationRows = notificationError ? [] : (notifications || []);
+      const preferredForm = document.getElementById("club-notification-settings-form");
+      let preferred = {showBadge:true,unreadOnly:false};
+      if (preferredForm) {
+        const settingStatus = document.getElementById("club-notification-settings-status");
+        const {data:preference,error:preferenceError} = await client.rpc("ovrclub_read_notification_settings");
+        const ready = !preferenceError && typeof preference?.showBadge==="boolean" && typeof preference?.unreadOnly==="boolean";
+        if(ready) preferred=preference;
+        preferredForm.elements.show_badge.checked=preferred.showBadge;
+        preferredForm.elements.unread_only.checked=preferred.unreadOnly;
+        const save=preferredForm.querySelector('button[type="submit"]');
+        save.disabled=preferredForm.elements.show_badge.disabled=preferredForm.elements.unread_only.disabled=!ready;
+        if(!ready) settingStatus.textContent="Le chargement des préférences a échoué. Réessayez en actualisant la page.";
+        else if(settingStatus.dataset.state!=="saved") settingStatus.textContent="";
+        preferredForm.onsubmit=async event=>{
+          event.preventDefault();
+          if(save.disabled)return;
+          save.disabled=true;
+          settingStatus.dataset.state="";
+          settingStatus.textContent="Enregistrement…";
+          const {data:saved,error}=await client.rpc("ovrclub_save_notification_settings",{
+            p_show_badge:preferredForm.elements.show_badge.checked,
+            p_unread_only:preferredForm.elements.unread_only.checked
+          });
+          if(error||typeof saved?.showBadge!=="boolean"){
+            settingStatus.textContent="Les préférences n’ont pas été enregistrées. Réessayez.";
+            save.disabled=false;
+            return;
+          }
+          settingStatus.dataset.state="saved";
+          settingStatus.textContent="Préférences enregistrées.";
+          const newBadge=document.querySelector("[data-club-unread-count]");
+          if(newBadge&&!saved.showBadge)newBadge.hidden=true;
+          await loadDashboard();
+          save.disabled=false;
+        };
+      }
+      const allNotifications = notificationError ? [] : (notifications || []);
+      const notificationRows = preferred.unreadOnly ? allNotifications.filter(item=>!item.read_at) : allNotifications;
       const unreadCount = notificationRows.filter((item) => !item.read_at).length;
       const unreadBadge = document.querySelector("[data-club-unread-count]");
-      if (unreadBadge) { unreadBadge.textContent = unreadCount > 99 ? "99+" : String(unreadCount); unreadBadge.hidden = unreadCount === 0; }
+      if (unreadBadge) { unreadBadge.textContent = unreadCount > 99 ? "99+" : String(unreadCount); unreadBadge.hidden = !preferred.showBadge || unreadCount === 0; }
       const notificationList = document.getElementById("club-notifications-list");
       if (notificationList) notificationList.innerHTML = notificationRows.length ? notificationRows.map((item) => `<li class="${item.read_at ? "" : "is-unread"}"><strong>${safe(item.title)}</strong><span>${safe(item.body)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}</small>${item.read_at ? "" : `<button class="button button-secondary" type="button" data-notification-read="${safe(item.id)}">Marquer comme lu</button>`}</li>`).join("") : '<li>Aucune notification professionnelle pour le moment.</li>';
       notificationList?.querySelectorAll("[data-notification-read]").forEach((button) => button.addEventListener("click", async () => {
@@ -373,12 +418,13 @@
         if (error) { console.error("[OVR Club] Could not mark notification read", error); showMessage("La notification n’a pas pu être mise à jour.", true); return; }
         await loadDashboard();
       }));
-      document.querySelector("[data-club-mark-all-read]")?.addEventListener("click", async (event) => {
+      const markAll=document.querySelector("[data-club-mark-all-read]");
+      if(markAll){markAll.disabled=unreadCount===0;markAll.onclick=async (event) => {
         const button = event.currentTarget; button.disabled = true;
         const { error } = await client.from("professional_notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null);
         if (error) { console.error("[OVR Club] Could not mark all notifications read", error); showMessage("Les notifications n’ont pas pu être mises à jour.", true); button.disabled = false; return; }
         await loadDashboard();
-      });
+      };}
       const currentDate = new Date();
       const today = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(currentDate.getDate()).padStart(2, "0")}`;
       const pendingCount = rows.filter((row) => row.status === "submitted" || row.status === "under_review").length;
@@ -401,7 +447,7 @@
       document.getElementById("club-legacy-prebookings").hidden=prebookingRows.length===0;
       gate.hidden = true;
       workspace.hidden = false;
-      if (!document.querySelector("[data-club-view].is-active")) showView("overview");
+      const requestedSettings=viewFromUrl();if(requestedSettings)showView(requestedSettings);else if(!document.querySelector("[data-club-view].is-active"))showView("overview");
       showApprovalWelcome(business?.status, user.id);
       if (locked) showMessage("Votre espace est ouvert. Les demandes se débloqueront après validation de votre entreprise.");
       await window.OVRClubOnboarding?.renderSecurity();
@@ -444,21 +490,27 @@
     if (event.persisted) client.auth.getSession().then(({ data, error }) => error || !data.session ? redirectToLogin("session-expired") : verifyAccess(data.session));
   });
 
+  const clubSettingsFeedback=(form,text,failed=false)=>{
+    const output=form.querySelector("[data-club-form-feedback]");
+    output.textContent=text;output.classList.toggle("is-error",failed);
+  };
   document.getElementById("profile-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const data = formValues(event.currentTarget);
+    const form=event.currentTarget;
+    const data = formValues(form);
     const { error } = await client.from("profiles").update({ first_name: data.first_name, last_name: data.last_name, phone: data.phone }).eq("id", user.id);
-    if (error) { console.error("[OVR Club] Profile update failed", error); showMessage("Vos coordonnées n’ont pas pu être enregistrées. Réessayez.", true); return; }
-    showMessage("Vos coordonnées ont été enregistrées.");
+    if (error) { console.error("[OVR Club] Profile update failed", error); clubSettingsFeedback(form,"Vos coordonnées n’ont pas pu être enregistrées. Réessayez.", true); return; }
+    clubSettingsFeedback(form,"Vos coordonnées ont été enregistrées.");
     await loadDashboard();
   });
   document.getElementById("business-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const data = formValues(event.currentTarget);
-    showMessage("Enregistrement de l’entreprise…");
+    const form=event.currentTarget;
+    const data = formValues(form);
+    clubSettingsFeedback(form,"Enregistrement de l’entreprise…");
     const result = await client.rpc("upsert_ovr_business_profile", { business_name: data.name, business_legal_name: data.legal_name || "", business_phone: data.phone || "", business_address: data.address || "", business_siret: data.siret || "" });
-    if (result.error) { console.error("[OVR Club] Business update failed", result.error); showMessage("Les informations de l’entreprise n’ont pas pu être enregistrées. Réessayez.", true); return; }
-    showMessage("Informations enregistrées. Le compte est en attente de validation OVR.");
+    if (result.error) { console.error("[OVR Club] Business update failed", result.error); clubSettingsFeedback(form,"Les informations de l’entreprise n’ont pas pu être enregistrées. Réessayez.", true); return; }
+    clubSettingsFeedback(form,result.data?.status === "pending" ? "Informations enregistrées. Le compte est en attente de validation OVR." : "Les informations de votre entreprise ont été enregistrées.");
     await loadDashboard();
   });
   document.getElementById("event-request-form")?.addEventListener("submit", async (event) => {
