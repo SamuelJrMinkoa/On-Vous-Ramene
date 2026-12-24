@@ -1,0 +1,59 @@
+.ovrclub-request-wizard [hidden],.ovrclub-wizard-actions [hidden]{display:none!important}
+.ovrclub-request-wizard{max-width:760px}
+.ovrclub-request-wizard>section:not([hidden]){display:grid;gap:16px}
+.ovrclub-request-wizard h2{margin:0;font-size:clamp(24px,3vw,36px)}
+.ovrclub-request-wizard .portal-copy{margin:0}
+.ovrclub-wizard-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.ovrclub-wizard-choices .button{width:100%;min-height:54px;padding:12px 17px;white-space:normal;text-align:left;justify-content:flex-start}
+.ovrclub-wizard-choices .button[aria-pressed=true]{border-color:#f3d984;background:rgba(226,191,99,.17)}
+.ovrclub-wizard-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.ovrclub-wizard-actions .button{min-height:47px}
+.ovrclub-wizard-error:empty{display:none}
+.ovrclub-wizard-error{color:#ffd3da;margin:12px 0 0}
+.ovrclub-participant-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:clamp(10px,2.4vw,25px)}
+.ovrclub-participant-total{display:grid;gap:14px;min-width:0}
+.ovrclub-participant-columns label,.ovrclub-participant-columns input,.ovrclub-participant-columns select{min-width:0;max-width:100%}
+.ovrclub-staffing-result:not([hidden]){margin:0;padding:11px 13px;border:1px solid rgba(226,191,99,.45);border-radius:10px;background:rgba(226,191,99,.1);color:#ffe4a0;font-weight:800}
+.ovrclub-staffing-result strong,.ovrclub-staffing-result span{display:block}
+.ovrclub-staffing-result span{margin-top:3px;color:#fff4d8;font-size:14px;font-weight:650}
+.ovrclub-wizard-package-note{margin:0;padding:12px 14px;border-inline-start:3px solid #e2bf63;border-radius:8px;background:rgba(226,191,99,.09);color:#fff3d4;font-size:15px;line-height:1.55}
+.ovrclub-wizard-package-note strong{color:#ffe4a0}
+.ovrclub-funding { display:grid; gap:18px; max-width:650px; }
+.ovrclub-funding-sides { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.ovrclub-funding-sides p { margin:0; padding:12px; border-radius:12px; font-size:15px; }
+.ovrclub-funding-sides strong { display:block; font-size:clamp(23px,4vw,36px); line-height:1.2; }
+.ovrclub-funding-employer { color:#b6f4ce; background:#152e22; }
+.ovrclub-funding-rider { color:#ffd2d3; background:#401f24; text-align:right; }
+.ovrclub-funding-slider { appearance:none; width:100%; min-width:0; cursor:pointer; padding:0; margin:4px 0; height:32px; border:0; border-radius:999px; background:transparent; }
+.ovrclub-funding-slider::-webkit-slider-runnable-track { height:13px; border-radius:999px; background:linear-gradient(to right,#42b678 0 var(--employer-share,0%),#db5b64 var(--employer-share,0%) 100%); }
+.ovrclub-funding-slider::-moz-range-track { height:13px; border-radius:999px; background:linear-gradient(to right,#42b678 0 var(--employer-share,0%),#db5b64 var(--employer-share,0%) 100%); }
+.ovrclub-funding-slider::-webkit-slider-thumb { appearance:none; width:26px; height:26px; margin-top:-6px; border-radius:50%; border:2px solid #fff4d8; background:#181613; }
+.ovrclub-funding-slider::-moz-range-thumb { width:22px; height:22px; border-radius:50%; border:2px solid #fff4d8; background:#181613; }
+.ovrclub-funding-slider:focus-visible { outline:2px solid #fff4d8; outline-offset:3px; }
+.ovrclub-funding-summary { margin:0; border:1px solid rgba(226,191,99,.42); border-radius:12px; padding:14px; color:#fff1cd; background:rgba(226,191,99,.08); }
+.ovrclub-wizard-actions[hidden],.ovrclub-quote-progress[hidden]{display:none!important}
+.ovrclub-wizard-optional{display:grid;gap:12px}
+.ovrclub-wizard-optional summary{cursor:pointer;color:#f8dfa2;margin-bottom:12px}
+.ovrclub-wizard-optional>.portal-copy{margin-bottom:12px}
+.ovrclub-quote-progress{
+  margin:0;padding:24px;
+  border:1px solid rgba(226,191,99,.38);border-radius:15px;
+  background:rgba(226,191,99,.1);color:#ffe7a7;
+  font:800 clamp(22px,3vw,34px)/1.2 var(--font-display,Arial,sans-serif);
+}
+.ovrclub-quote-confirmation{margin-top:16px;padding:14px;border:1px solid rgba(226,191,99,.3);border-radius:12px}
+.ovrclub-quote-confirmation [hidden]{display:none!important}
+.ovrclub-quote-confirmation input{box-sizing:border-box;width:100%;margin-bottom:10px;padding:10px;border:1px solid #8a7342;border-radius:8px;background:#171611;color:#fff4d8}
+.ovrclub-copy-row{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.ovrclub-copy-row:has(input[hidden]){display:none}
+.ovrclub-copy-row input{min-width:0;margin:0}
+.ovrclub-copy-row button{flex:0 0 auto;min-height:44px}
+.ovrclub-finalization[hidden],#club-quotes-list[hidden]{display:none!important}
+.ovrclub-finalization{padding:clamp(20px,4vw,36px)}
+.ovrclub-finalization h2{margin:8px 0 16px;font-size:clamp(25px,3vw,40px)}
+.ovrclub-finalization textarea{display:block;width:100%;margin:8px 0 14px;padding:12px;border:1px solid #8a7342;border-radius:10px;background:#121110;color:#fff}
+.ovrclub-finalization-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.ovrclub-finalization-recap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px 18px}
+.ovrclub-finalization-recap dt{color:#ffe1a3;font-weight:750}
+.ovrclub-finalization-recap dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.ovrclub-finalization .ovrclub-response-delay{font-size:clamp(20px,3vw,30px);color:#ffe1a3;font-weight:800;line-height:1.35}

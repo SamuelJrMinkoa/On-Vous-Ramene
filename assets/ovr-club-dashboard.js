@@ -9,6 +9,87 @@
   let business = null;
   let channel = null;
   let loading = false;
+  const quoteSelect = "id,request_id,quote_number,quote_kind,status,fixed_ht_cents,variable_ht_cents,company_variable_ht_cents,subtotal_ht_cents,snapshot,created_at,event_requests(request_type,status,company_finalized_at,event_name,event_type,event_date,start_time,end_time,venue,contact_name,contact_email,contact_phone,participant_count,potential_clients,additional_info,service_codes,requested_driver_count,funding_model,funding_config,ride_counts)";
+  const downloadedQuotes = new Set();
+  const linkedRequest = quote => Array.isArray(quote?.event_requests) ? quote.event_requests[0] : quote?.event_requests;
+  const isMobilisation = quote => quote?.snapshot?.document_scope === "mobilisation_only";
+  async function downloadMobilisation(quote) {
+    if (!linkedRequest(quote)) throw new Error("Dossier événement introuvable.");
+    await window.OVRClubQuotePDF.download(quote,linkedRequest(quote),business || {});
+    downloadedQuotes.add(quote.id);
+    for (const card of document.querySelectorAll("[data-club-quote-confirmation]")) {
+      if (card.dataset.clubQuoteConfirmation===quote.id && card.dataset.confirmed!=="true" && card.dataset.deferred!=="true") {
+        card.querySelector("[data-club-quote-ask]").hidden=false;
+      }
+    }
+
+  }
+  function bindQuoteConfirmation(node, quote) {
+    const yes=node.querySelector("[data-club-quote-yes]");
+    const no=node.querySelector("[data-club-quote-no]");
+    const ask=node.querySelector("[data-club-quote-ask]");
+    const restore=node.querySelector("[data-club-quote-restore]");
+    const link=node.querySelector("[data-club-quote-link]");
+    const state=node.querySelector("[data-club-quote-state]");
+    const copy=node.querySelector("[data-club-quote-copy]");
+    const advance=node.querySelector("[data-club-quote-continue]");
+    let inviteState=null;
+    advance.addEventListener("click",()=>{
+      window.OVRClubFinalization?.open({client,quote,request:linkedRequest(quote),business,status:inviteState});
+    });
+    ask.hidden=!downloadedQuotes.has(quote.id);
+    function showInvitation(data) {
+      if (!data || !node.isConnected) return;
+      inviteState=data;
+      if(data.confirmed_at) node.dataset.confirmed="true";
+      const href = data.href ? new URL(data.href,location.origin) : null;
+      if (href && href.origin === location.origin && /^\/espace-personnel(?:\.html)?$/.test(href.pathname)) {
+        ask.hidden=true; restore.hidden=true;
+        state.textContent=data.finalized_at?"Votre demande a été envoyée. Voici le lien à communiquer à vos salariés.":"Voici le lien à communiquer à vos salariés." ;
+        link.value=href.href; link.hidden=false; copy.hidden=false; advance.hidden=false;
+        advance.textContent=data.finalized_at?"Voir la confirmation":"Confirmer";
+      } else if (data.confirmed_at) {
+        ask.hidden=true; restore.hidden=true;
+        state.textContent="Devis confirmé. Le lien d’invitation n’est plus actif.";
+      }
+    }
+    yes.addEventListener("click", async () => {
+      if (yes.disabled) return;
+      yes.disabled = no.disabled = true;
+      state.textContent="Confirmation en cours…";
+      try {
+        const { data,error }=await client.rpc("ovrclub_confirm_quote_and_get_event_invite",{p_quote_id:quote.id});
+        if(error || !data?.confirmed_at) throw new Error("Confirmation non enregistrée.");
+        showInvitation(data);
+      } catch {
+        if(node.isConnected) state.textContent="La confirmation n’a pas abouti. Réessayez dans quelques instants.";
+      } finally {yes.disabled = no.disabled = false;}
+    });
+    no.addEventListener("click",()=>{
+      node.dataset.deferred="true";
+      ask.hidden=true; restore.hidden=false;
+      state.textContent="Devis conservé sans confirmation.";
+    });
+    restore.addEventListener("click",()=>{
+      node.dataset.deferred="false";
+      restore.hidden=true;ask.hidden=false;state.textContent="";yes.focus();
+    });
+    copy.addEventListener("click",async()=>{
+      try{await navigator.clipboard.writeText(link.value);state.textContent="Lien d’invitation copié.";}
+      catch{link.focus();link.select();state.textContent="Copiez le lien sélectionné pour le partager.";}
+    });
+    client.rpc("ovrclub_get_event_invitation",{p_quote_id:quote.id})
+      .then(({data,error})=>{if(!error&&data?.confirmed_at)showInvitation(data);})
+      .catch(()=>{});
+  }
+  async function downloadCreatedQuote(result) {
+    if (!result?.quote_id || result.quote_kind !== "preliminary_estimate") return false;
+    const { data: quote, error } = await client.from("professional_quotes").select(quoteSelect).eq("id",result.quote_id).eq("business_id",business.id).single();
+    if (error || !isMobilisation(quote)) return false;
+    await downloadMobilisation(quote);
+    return true;
+  }
+
   const loginUrl = new URL("/espace-professionnel.html", location.origin);
   const safe = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const formValues = (form) => Object.fromEntries(new FormData(form).entries());
@@ -118,6 +199,10 @@
       setValues(document.getElementById("business-form"), business || {});
       const firstName = String(profile.first_name || "").trim();
       const lastName = String(profile.last_name || "").trim();
+      document.getElementById("event-request-form")?.dispatchEvent(new CustomEvent("ovrclub-account-contact", { detail: {
+        firstName, lastName, email: String(user.email || "").trim(), phone: String(profile.phone || "").trim()
+      } }));
+
       const company = business?.legal_name || business?.name || "Entreprise à renseigner";
       const initials = [firstName, lastName].map((part) => part.charAt(0)).filter(Boolean).join("").toLocaleUpperCase("fr-FR") || "OVR";
       document.getElementById("welcome-title").textContent = `Bienvenue${firstName ? ", " + firstName : ""} !`;
@@ -158,22 +243,44 @@
       document.getElementById("event-request-fields").disabled = locked;
       document.querySelector('#event-request-form button[type="submit"]').disabled = locked;
 
-      const { data: requests, error: requestError } = await client.from("event_requests").select("id,request_type,event_name,event_type,event_date,start_time,venue,status,participant_count,potential_clients,potential_drivers,service_codes,requested_driver_count,created_at").order("created_at", { ascending: false });
+      const { data: requests, error: requestError } = await client.from("event_requests").select("id,request_type,event_name,event_type,event_date,start_time,venue,status,participant_count,potential_clients,potential_drivers,service_codes,requested_driver_count,created_at").neq("status","draft").order("created_at", { ascending: false });
       if (requestError) throw requestError;
       const rows = Array.isArray(requests) ? requests : [];
-      const { data: quoteData, error: quoteError } = await client.from("professional_quotes").select("id,request_id,quote_number,quote_kind,status,fixed_ht_cents,variable_ht_cents,company_variable_ht_cents,subtotal_ht_cents,snapshot,created_at,event_requests(event_name,event_date)").eq("business_id", business?.id || "00000000-0000-0000-0000-000000000000").order("created_at", { ascending: false });
+      const { data: quoteData, error: quoteError } = await client.from("professional_quotes").select(quoteSelect).eq("business_id", business?.id || "00000000-0000-0000-0000-000000000000").order("created_at", { ascending: false });
       if (quoteError && !["42P01", "PGRST205"].includes(quoteError.code)) throw quoteError;
       const quotes = quoteError ? [] : (quoteData || []);
+      const money = (cents) => (Number(cents || 0) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
       const quoteList = document.getElementById("club-quotes-list");
       if (quoteList) quoteList.innerHTML = quotes.length ? quotes.map((quote) => {
         const request = Array.isArray(quote.event_requests) ? quote.event_requests[0] : quote.event_requests;
         const snapshot = quote.snapshot || {};
         const status = ({ estimate_available: "Estimation HT disponible · à confirmer par OVR", awaiting_ovr_review: "Devis personnalisé en cours d’étude", issued: "Devis mis à disposition", accepted: "Devis accepté · confirmation opérationnelle distincte", declined: "Devis refusé", expired: "Devis expiré", superseded: "Remplacé par une nouvelle version" })[quote.status] || "Statut à confirmer auprès d’OVR";
         const unknown = snapshot.unknown_destinations ? "<p>Les destinations ne sont pas encore connues. Les courses variables ne sont pas incluses dans ce montant.</p>" : "";
-        const custom = quote.quote_kind === "custom_quote_required" ? "<p>Une prestation personnalisée ou plus de cinq voituriers nécessite un chiffrage par OVR. Aucun tarif n’a été inventé.</p>" : "";
+        if (quote.quote_kind === "custom_quote_required") return `<article class="myovr-card ovrclub-quote-card"><p class="myovr-eyebrow">${safe(quote.quote_number)}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p><strong>Sur devis</strong></p><p>Cette prestation nécessite un chiffrage par OVR.</p>${isMobilisation(quote)?`<button class="button button-gold" type="button" data-club-custom-finalization="${safe(quote.id)}">${request?.company_finalized_at?"Voir la confirmation":"Continuer ma demande"}</button>`:""}</article>`;
+        if (isMobilisation(quote) && request?.request_type==="prebooking") return `<article class="myovr-card ovrclub-quote-card"><p class="myovr-eyebrow">${safe(quote.quote_number)}</p><h2>${safe(request.event_name || "Pré-réservation")}</h2><p><strong>${money(quote.fixed_ht_cents)} HT</strong> · Forfait 4 heures, hors courses</p><button class="button button-secondary" type="button" data-download-mobilisation="${safe(quote.id)}">Télécharger le devis PDF</button><button class="button button-gold" type="button" data-club-custom-finalization="${safe(quote.id)}">${request.company_finalized_at?"Voir la confirmation":"Continuer ma demande"}</button></article>`;
+        if (isMobilisation(quote)) return `<article class="myovr-card ovrclub-quote-card"><p class="myovr-eyebrow">${safe(quote.quote_number)}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p>${safe(status)}</p><p><strong>${money(quote.fixed_ht_cents)} HT</strong> · Forfait 4 heures, hors courses</p><button class="button button-secondary" type="button" data-download-mobilisation="${safe(quote.id)}">Télécharger le devis PDF</button><div class="ovrclub-quote-confirmation" data-club-quote-confirmation="${safe(quote.id)}"><div data-club-quote-ask><p>Souhaitez-vous confirmer votre devis ?</p><button class="button button-gold" type="button" data-club-quote-yes>Oui, je confirme</button> <button class="button button-secondary" type="button" data-club-quote-no>Non, pas maintenant</button></div><button class="button button-secondary" type="button" data-club-quote-restore hidden>Revenir à la confirmation</button><p role="status" data-club-quote-state></p><div class="ovrclub-copy-row"><input data-club-quote-link aria-label="Lien d’invitation à transmettre aux salariés" readonly hidden><button type="button" class="button button-gold" data-club-quote-copy hidden>Copier le lien</button></div><button type="button" class="button button-gold" data-club-quote-continue hidden>Confirmer</button></div></article>`;
+        const custom = "";
         return `<article class="myovr-card ovrclub-quote-card"><div><p class="myovr-eyebrow">${safe(quote.quote_number)} · ${new Date(quote.created_at).toLocaleDateString("fr-FR")}</p><h2>${safe(request?.event_name || "Demande de prestation")}</h2><p>${safe(status)}${request?.event_date ? " · événement le " + new Date(request.event_date + "T12:00:00").toLocaleDateString("fr-FR") : ""}</p></div><dl><div><dt>Forfait voituriers</dt><dd>${money(quote.fixed_ht_cents)} HT</dd></div><div><dt>Courses estimées</dt><dd>${money(quote.variable_ht_cents)} HT</dd></div><div><dt>Part entreprise sur les courses</dt><dd>${money(quote.company_variable_ht_cents)} HT</dd></div><div class="ovrclub-quote-total"><dt>Estimation entreprise</dt><dd>${money(quote.subtotal_ht_cents)} HT</dd></div></dl><p>TVA non calculée : elle doit être confirmée selon le régime fiscal de l’entité facturante.</p>${unknown}${custom}<button class="button button-secondary" type="button" data-print-quote="${safe(quote.id)}">Imprimer / enregistrer en PDF</button></article>`;
       }).join("") : '<article class="myovr-card"><h2>Aucun devis pour le moment</h2><p>Après l’envoi d’une demande de prestation, une estimation ou une demande de devis personnalisé apparaîtra ici.</p><button class="button button-gold" type="button" data-club-view="bookings">Faire une demande de prestation</button></article>';
-      const money = (cents) => (Number(cents || 0) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+      quoteList?.querySelectorAll("[data-club-custom-finalization]").forEach(button => button.addEventListener("click",()=>{
+        const quote=quotes.find(item=>item.id===button.dataset.clubCustomFinalization);
+        if(quote){
+          const request=linkedRequest(quote);
+          window.OVRClubFinalization?.open({client,quote,request,business,status:{finalized_at:request?.company_finalized_at}});
+        }
+      }));
+      quoteList?.querySelectorAll("[data-club-quote-confirmation]").forEach(node => {
+        const quote=quotes.find(item=>item.id===node.dataset.clubQuoteConfirmation);
+        if(quote) bindQuoteConfirmation(node,quote);
+      });
+      quoteList?.querySelectorAll("[data-download-mobilisation]").forEach(button => button.addEventListener("click", async () => {
+        const quote=quotes.find(item=>item.id===button.dataset.downloadMobilisation);
+        if (!quote || button.disabled) return;
+        button.disabled=true;
+        try { await downloadMobilisation(quote); }
+        catch { showMessage("Le PDF n’a pas pu être téléchargé. Vous pouvez réessayer.",true); }
+        finally { button.disabled=false; }
+      }));
       quoteList?.querySelectorAll("[data-print-quote]").forEach((button) => button.addEventListener("click", () => {
         const quote = quotes.find((item) => item.id === button.dataset.printQuote);
         if (!quote) return;
@@ -214,7 +321,7 @@
       document.querySelector("[data-club-prebooking-count]").textContent = String(prebookingCount);
       document.querySelector("[data-club-upcoming-count]").textContent = String(upcomingCount);
       const requestStatus = (row) => safe(({ submitted: "Transmise à OVR", under_review: "À l’étude", accepted: "Acceptée par OVR", declined: "Refusée", cancelled: "Annulée" })[row.status] || "Statut à confirmer auprès d’OVR");
-      const serviceLabel = (row) => safe((row.service_codes || []).map((code) => ({ customer_drive:"Raccompagnement clients", employee_drive:"Raccompagnement collaborateurs", vehicle_move:"Déplacement de véhicule", shuttle:"Navette", van:"Transport en van", valet_staff:"Mise à disposition de voituriers", key_vestiaire:"Vestiaire de clés sécurisé", custom:"Prestation personnalisée" }[code] || code)).join(" · ") || "À préciser avec OVR");
+      const serviceLabel = (row) => safe((row.service_codes || []).map((code) => ({ customer_drive:"Raccompagnement des clients ou collaborateurs", employee_drive:"Raccompagnement collaborateurs", vehicle_move:"Déplacement de véhicule", shuttle:"Navette", van:"Transport en van", valet_staff:"Mise à disposition de voituriers", key_vestiaire:"Vestiaire de clés sécurisé", custom:"Prestation personnalisée" }[code] || code)).join(" · ") || "À préciser avec OVR");
       const dateLabel = (row) => row.event_date ? new Date(row.event_date + "T12:00:00").toLocaleDateString("fr-FR") : "Date à confirmer";
       const acceptedEvents = rows.filter((row) => row.request_type === "event" && row.status === "accepted");
       const prebookingRows = rows.filter((row) => row.request_type === "prebooking");
@@ -292,14 +399,53 @@
     const services = [...form.querySelectorAll('input[name="services"]:checked')].map((input) => input.value);
     if (!services.length) { showMessage("Sélectionnez au moins une prestation.", true); form.querySelector('input[name="services"]')?.focus(); return; }
     const moneyCents = (value) => Math.round(Math.max(0, Number(value || 0)) * 100);
-    const requestData = { request_type: data.request_type, event_name: data.event_name, event_type: data.event_type, event_date: data.event_date, start_time: data.start_time, end_time: data.end_time || "", venue: data.venue, participant_count: Number(data.participant_count), potential_clients: Number(data.potential_clients), potential_drivers: Number(data.potential_drivers || 0), additional_info: data.additional_info || "", contact_name: data.contact_name, contact_email: data.contact_email, contact_phone: data.contact_phone || "", services, driver_count: Number(data.driver_count), funding_model: data.funding_model, funding_percent: Number(data.funding_percent || 0), funding_fixed_cents: moneyCents(data.funding_fixed_eur), funding_course_cap_cents: moneyCents(data.funding_course_cap_eur), funding_cap_cents: moneyCents(data.funding_cap_eur), ride_counts: { ride_lt15: Number(data.ride_lt15 || 0), ride_15_19: Number(data.ride_15_19 || 0), ride_20_29: Number(data.ride_20_29 || 0), ride_30_40: Number(data.ride_30_40 || 0), ride_gt40: Number(data.ride_gt40 || 0) } };
-    const { data: result, error } = await client.rpc("submit_ovrclub_service_request", { request_data: requestData });
+    const driverCount = form.dataset.clubStaffingAutomatic === "true"
+      ? window.OVRClubStaffing.forCourses(data.potential_clients)
+      : Number(data.driver_count);
+    if (!driverCount) {
+      showMessage("Vérifiez le nombre de personnes susceptibles d’utiliser On vous ramène.", true);
+      return;
+    }
+    const selectedEvent = form.elements.namedItem("event_type")?.selectedOptions?.[0];
+    const eventType = selectedEvent?.dataset.backendValue || data.event_type;
+    const eventDetail = eventType !== data.event_type && selectedEvent ? "Type d’événement : " + selectedEvent.textContent : "";
+    const range = form.elements.namedItem("participant_range")?.selectedOptions?.[0];
+    const participantEstimate = !data.participant_count && range?.value
+      ? Math.max(Number(range.value), Number(data.potential_clients) || 0) : 0;
+    const participantDetail = participantEstimate ? "Participants attendus : " + range.textContent + " (fourchette ; nombre exact non renseigné)." : "";
+
+    const requestData = { request_type: data.request_type, event_name: data.event_name, event_type: eventType, event_date: data.event_date, start_time: data.start_time, end_time: data.end_time || "", venue: data.venue, participant_count: Number(data.participant_count) || participantEstimate, potential_clients: Number(data.potential_clients), potential_drivers: Number(data.potential_drivers || 0), additional_info: [eventDetail, participantDetail, data.additional_info].filter(Boolean).join("\n"), contact_name: [data.contact_first_name, data.contact_last_name].filter(Boolean).join(" ").trim() || data.contact_name, contact_email: data.contact_email, contact_phone: data.contact_phone || "", services, driver_count: driverCount, funding_model: data.funding_model, funding_percent: Number(data.funding_percent || 0), funding_fixed_cents: moneyCents(data.funding_fixed_eur), funding_course_cap_cents: moneyCents(data.funding_course_cap_eur), funding_cap_cents: moneyCents(data.funding_cap_eur), ride_counts: { ride_lt15: Number(data.ride_lt15 || 0), ride_15_19: Number(data.ride_15_19 || 0), ride_20_29: Number(data.ride_20_29 || 0), ride_30_40: Number(data.ride_30_40 || 0), ride_gt40: Number(data.ride_gt40 || 0) } };
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    form.dispatchEvent(new CustomEvent("ovrclub-request-submitting", { detail: true }));
+    let result, error;
+    try {
+      ({ data: result, error } = await client.rpc("ovrclub_stage_event_quote", { request_data: requestData }));
+    } catch (failure) {
+      error = failure;
+    } finally {
+      submit.disabled = document.getElementById("event-request-fields").disabled;
+      form.dispatchEvent(new CustomEvent("ovrclub-request-submitting", { detail: false }));
+    }
+    if (!error && result?.request_status !== "draft") error = new Error("stage_not_confirmed");
     if (error) { console.error("[OVR Club] Service request failed", error); showMessage(error.message?.includes("validée") ? "Votre compte professionnel doit être validé avant de transmettre une demande." : "Votre demande n’a pas pu être transmise. Vérifiez les informations et réessayez.", true); return; }
-    form.reset();
     const isCustom = result?.quote_kind === "custom_quote_required";
-    showMessage(isCustom ? "Votre demande est enregistrée. OVR prépare un devis personnalisé ; le montant sera affiché dans Mes devis après étude." : "Votre demande est enregistrée. Votre estimation HT est disponible dans Mes devis ; elle devra être confirmée par OVR.");
-    if (!isCustom) showView("quotes");
+    let downloaded=false;
+    if (!isCustom) {
+      submit.disabled=true;
+      form.dispatchEvent(new CustomEvent("ovrclub-request-submitting", { detail: true }));
+      try { downloaded=await downloadCreatedQuote(result); }
+      catch { /* use the manual download available in Mes devis */ }
+      finally {
+        submit.disabled=false;
+        form.dispatchEvent(new CustomEvent("ovrclub-request-submitting", { detail: false }));
+      }
+    }
+    form.reset();
+    showMessage(isCustom ? "Votre demande est enregistrée. OVR prépare un devis personnalisé ; le montant sera affiché dans Mes devis après étude." : downloaded ? "Votre devis de mobilisation est prêt. Retrouvez aussi le PDF dans Mes devis." : "Votre demande est enregistrée. Consultez Mes devis pour ouvrir le document.");
     await loadDashboard();
+    showView("quotes");
   });
   document.getElementById("sign-out")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;

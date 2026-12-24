@@ -334,13 +334,11 @@
     const result = await client.rpc("upsert_ovr_business_profile", { business_name: data.name, business_legal_name: data.legal_name || "", business_phone: data.phone || "", business_address: data.address || "", business_siret: data.siret || "" });
     if (result.error) return message(result.error.message, true); message("Informations enregistrées. Le compte est en attente de validation OVR.", false); await loadDashboard();
   });
-  document.getElementById("event-request-form").addEventListener("submit", async (event) => {
-    event.preventDefault(); if (!currentBusiness || currentBusiness.status !== "approved") return message("La transmission des demandes est disponible après validation de votre compte.", true);
-    const data = formObject(event.currentTarget);
-    const row = { business_id: currentBusiness.id, created_by: currentUser.id, request_type: data.request_type, event_name: data.event_name, event_type: data.event_type, event_date: data.event_date, start_time: data.start_time, end_time: data.end_time || null, venue: data.venue, participant_count: Number(data.participant_count), potential_clients: Number(data.potential_clients), potential_drivers: Number(data.potential_drivers), additional_info: data.additional_info || "", contact_name: data.contact_name, contact_email: data.contact_email, contact_phone: data.contact_phone || "" };
-    const { error } = await client.from("event_requests").insert(row);
-    if (error) return message(error.message, true);
-    event.currentTarget.reset(); message(data.request_type === "prebooking" ? "Votre pré-réservation a été transmise à OVR pour étude. Elle n’est pas une réservation confirmée." : "Votre demande événementielle a été transmise à OVR.", false); await loadDashboard();
+  // Safety for the legacy login page: authenticated users make Club requests only
+  // from the canonical wizard, never from a direct table INSERT.
+  document.getElementById("event-request-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    location.assign(new URL("/espace-club.html", location.origin).href);
   });
   document.getElementById("sign-out").addEventListener("click", async (event) => {
     const button = event.currentTarget;

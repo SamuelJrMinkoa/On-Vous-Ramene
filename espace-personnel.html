@@ -17,7 +17,9 @@
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="route-simulator.js" defer></script>
   <script src="assets/my-ovr-booking.js?v=20261223-completed-notice" defer></script>
-  <script src="assets/account-portal.js?v=20261219-account-delete-otp-server" defer></script>
+  <link rel="stylesheet" href="assets/myovr-club-events.css?v=1">
+  <script src="assets/myovr-club-events.js?v=1" defer></script>
+  <script src="assets/account-portal.js?v=club-events-1" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 </head>
 <body>
@@ -59,6 +61,7 @@
           <button class="account-confirmation-resend auth-form-action" id="account-login-resend-confirmation" type="button" hidden>Renvoyer l&rsquo;e-mail de confirmation</button>
           <a class="portal-text-button" href="mot-de-passe-oublie.html">Mot de passe oublié&nbsp;?</a>
         </form>
+        <p id="myovr-club-invite-note" class="portal-copy" hidden>Vous avez une invitation OVR Club. Créez un compte myOVR ou connectez-vous dans ce navigateur pour retrouver votre événement.</p>
         <p class="account-switch">Vous n’avez pas encore de compte&nbsp;? <a href="creation-compte.html">Créer un compte</a></p>
       </div>
 
@@ -201,7 +204,7 @@
               <button type="button" class="myovr-service-card" data-myovr-view="tip-personalize"><span class="myovr-service-art"><img src="assets/quokka-ovr-costume.png" alt="" loading="lazy"></span><span class="myovr-tip-copy"><strong>Votre véhicule conduit par un voiturier</strong><small>Personnalisez My OVR pour gagner du temps.</small><span>Personnaliser <span aria-hidden="true">→</span></span></span></button>
               <button type="button" class="myovr-service-card" data-myovr-view="tip-plan"><span class="myovr-service-art"><img src="assets/mascotte-homme-ovr-base.png" alt="" loading="lazy"></span><span class="myovr-tip-copy"><strong>Prévoyez votre retour</strong><small>Anticipez votre demande avant votre sortie.</small><span>Préparer mon trajet <span aria-hidden="true">→</span></span></span></button>
             </div>
-            <div class="myovr-section-heading"><div><p class="myovr-eyebrow">VOTRE ACTIVITÉ</p><h2>Mes dernières courses</h2></div><button type="button" class="myovr-inline-link" data-myovr-view="history">Tout l’historique →</button></div>
+            <section class="myovr-card" id="myovr-club-events" hidden aria-labelledby="myovr-club-events-title"><h2 id="myovr-club-events-title">Invitations OVR Club</h2><p data-club-event-status role="status"></p><div data-club-event-list></div></section><div class="myovr-section-heading"><div><p class="myovr-eyebrow">VOTRE ACTIVITÉ</p><h2>Mes dernières courses</h2></div><button type="button" class="myovr-inline-link" data-myovr-view="history">Tout l’historique →</button></div>
             <div class="myovr-card myovr-booking-list" id="myovr-overview-history"><p class="myovr-empty-note">Chargement de vos dernières courses…</p></div>
           </section>
           <section class="myovr-view" data-myovr-panel="bookings" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">ORGANISATION</p><h1>Mes r&eacute;servations</h1><p>Demandes et trajets enregistr&eacute;s dans votre compte.</p></div><div class="myovr-card myovr-booking-list" id="myovr-bookings-list"><p class="myovr-empty-note">Chargement de vos r&eacute;servations&hellip;</p></div></section>

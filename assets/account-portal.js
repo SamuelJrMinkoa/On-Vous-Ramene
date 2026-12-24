@@ -675,6 +675,7 @@
       location.replace('reinitialiser-mot-de-passe.html');
     } else if (event === 'SIGNED_OUT') {
       clearAuthFlowState();
+      window.dispatchEvent(new Event('myovr:signed-out'));
       root.classList.remove('is-dashboard-active');
       dashboard.hidden = true;
       setView('login');
