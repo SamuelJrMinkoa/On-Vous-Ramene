@@ -342,12 +342,49 @@
     event.preventDefault();
     if(closureToken)void closureAction({action:"verify",token:closureToken,code:closureForm.elements.code.value,confirmation:closureForm.elements.confirmation.value});
   });
-  const settingsPages = {settings:"settings",personal:"settings-profile",business:"settings-company",security:"settings-security","settings-notifications":"settings-notifications"};
+  const capabilities=document.querySelector('[data-club-panel="settings-capabilities"]');
+  const capabilityText=(key,text)=>{const target=capabilities?.querySelector('[data-capability-'+key+']');if(target)target.textContent=text;};
+  function showCapabilities(profile,events,quotes,quoteError){
+    if(!capabilities)return;
+    const eligible=profile?.account_status==="active"&&business?.status==="approved";
+    capabilityText("requests",eligible?"Disponible":"Disponible après validation de votre entreprise par OVR.");
+    capabilityText("events",events.length===0?"Aucun événement ou demande transmis pour le moment.":events.length===1?"1 événement ou demande transmis.":events.length+" événements ou demandes transmis.");
+    capabilityText("quotes",quoteError?"Historique indisponible pour le moment.":quotes.length===0?"Aucun devis disponible pour le moment.":quotes.length===1?"1 devis ou estimation disponible.":quotes.length+" devis ou estimations disponibles.");
+  }
+  capabilities?.querySelector("[data-capability-refresh]")?.addEventListener("click",()=>void loadDashboard());
+  function renderClubTeam(profile,business,viewer){
+    const status=document.querySelector("[data-club-team-status]"),detail=document.querySelector("[data-club-team-detail]");
+    if(!status||!detail)return;
+    const owner=Boolean(viewer?.id&&business?.owner_id===viewer.id&&profile?.id===viewer.id);
+    detail.hidden=!owner;
+    detail.querySelector("[data-club-team-name]").textContent=owner?[profile.first_name,profile.last_name].filter(Boolean).join(" ")||"Non renseigné":"";
+    detail.querySelector("[data-club-team-email]").textContent=owner?(viewer.email||"Non renseigné")+((viewer.email_confirmed_at||viewer.confirmed_at)?" · Adresse vérifiée":""):"";
+    status.textContent=owner?"Vous êtes propriétaire de cet espace OVR Club.":"Aucun accès propriétaire n’a pu être confirmé.";
+  }
+  function bindClubNotificationSearch(rows,loaded){
+    const input=document.getElementById("club-notification-search"),status=document.getElementById("club-notification-search-result"),list=document.getElementById("club-notifications-list");
+    if(!input||!status||!list)return;
+    input.disabled=!loaded;
+    const normalize=s=>String(s||"").trim().normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase("fr-FR");
+    const filter=()=>{
+      if(!loaded){status.textContent="Recherche indisponible pour le moment.";return;}
+      const query=normalize(input.value);
+      let shown=0;const lines=[...list.querySelectorAll("li")];
+      rows.forEach((row,i)=>{
+        const matches=!query||normalize((row.title||"")+"\n"+(row.body||"")).includes(query);
+        if(lines[i])lines[i].hidden=!matches;if(matches)shown++;
+      });
+      status.textContent=query?(shown===0?"Aucune notification ne correspond à la recherche.":shown+(shown===1?" notification trouvée.":" notifications trouvées.")):"";
+    };
+    input.oninput=filter;filter();
+  }
+  const settingsPages = {rates:"settings-rates","settings-capabilities":"settings-capabilities",settings:"settings",personal:"settings-profile",business:"settings-company",security:"settings-security","settings-notifications":"settings-notifications"};
   const viewFromUrl = () => Object.keys(settingsPages).find((key) => "#"+settingsPages[key] === location.hash);
   function showView(name,route=false) {
     if(route){const url=new URL(location.href);if(settingsPages[name])url.hash=settingsPages[name];else if(viewFromUrl())url.hash="";if(url.href!==location.href)history.pushState(null,"",url);}
     document.querySelectorAll("[data-club-panel]").forEach((panel) => { panel.hidden = panel.dataset.clubPanel !== name; });
     if (name === "business") window.OVRClubSettings?.opened();
+    if (name === "rates") window.OVRClubRates?.open();
     document.querySelectorAll("[data-club-view]").forEach((button) => {
       const active = button.dataset.clubView === name;
       button.classList.toggle("is-active", active);
@@ -387,6 +424,8 @@
       if (profileError || businessError) throw profileError || businessError;
       if (profile.account_status === "suspended") { showGate("Ce compte est suspendu. Contactez OVR pour obtenir de l’aide.", true); return; }
       business = currentBusiness;
+      window.OVRClubRates?.hydrate({client,user,business});
+      renderClubTeam(profile,business,user);
       const driverCountSelect = document.querySelector('#event-request-form select[name="driver_count"]');
       if (driverCountSelect && business?.status === "approved") {
         const { data: versions, error: versionError } = await client.from("ovrclub_tariff_versions").select("id,version_number").lte("effective_from", new Date().toISOString().slice(0, 10)).order("effective_from", { ascending: false }).limit(1);
@@ -464,6 +503,7 @@
       const { data: quoteData, error: quoteError } = await client.from("professional_quotes").select(quoteSelect).eq("business_id", business?.id || "00000000-0000-0000-0000-000000000000").order("created_at", { ascending: false });
       if (quoteError && !["42P01", "PGRST205"].includes(quoteError.code)) throw quoteError;
       const quotes = quoteError ? [] : (quoteData || []);
+      showCapabilities(profile,rows,quotes,quoteError);
       const money = (cents) => (Number(cents || 0) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
       const quoteList = document.getElementById("club-quotes-list");
       const mobilisationPrice = quote => {
@@ -565,6 +605,7 @@
       if (unreadBadge) { unreadBadge.textContent = unreadCount > 99 ? "99+" : String(unreadCount); unreadBadge.hidden = !preferred.showBadge || unreadCount === 0; }
       const notificationList = document.getElementById("club-notifications-list");
       if (notificationList) notificationList.innerHTML = notificationRows.length ? notificationRows.map((item) => `<li class="${item.read_at ? "" : "is-unread"}"><strong>${safe(item.title)}</strong><span>${safe(item.body)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}</small>${item.read_at ? "" : `<button class="button button-secondary" type="button" data-notification-read="${safe(item.id)}">Marquer comme lu</button>`}</li>`).join("") : '<li>Aucune notification professionnelle pour le moment.</li>';
+      bindClubNotificationSearch(notificationRows,!notificationError);
       notificationList?.querySelectorAll("[data-notification-read]").forEach((button) => button.addEventListener("click", async () => {
         const { error } = await client.from("professional_notifications").update({ read_at: new Date().toISOString() }).eq("id", button.dataset.notificationRead).eq("user_id", user.id).is("read_at", null);
         if (error) { console.error("[OVR Club] Could not mark notification read", error); showMessage("La notification n’a pas pu être mise à jour.", true); return; }

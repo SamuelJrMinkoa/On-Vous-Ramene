@@ -7,3 +7,5 @@
 #club-secondary-email [data-secondary-status]:empty{display:none}
 #club-secondary-email [data-secondary-current],#club-session-status{font-weight:650;font-size:1.04rem;overflow-wrap:anywhere}
 #club-session-local-signout:disabled{opacity:.55;cursor:not-allowed}
+.club-notification-filters{margin-block:1.5rem}.club-notification-filters label{display:block;font-weight:750;font-size:1.13rem;margin-bottom:.5rem}.club-notification-filters input{min-height:44px;width:min(100%,36rem);font:inherit;padding:.6rem .8rem}.club-notification-filters input:focus-visible{outline:2px solid #9a6a00;outline-offset:3px}.club-notification-filters p{font-size:1rem;margin:.5rem 0 0}.ovrclub-notification-list li[hidden],.club-settings-facts[hidden]{display:none!important}
+[data-club-panel="settings-capabilities"] dt{margin-top:1.2rem;font-size:1.06rem}[data-club-panel="settings-capabilities"] dd{margin:.35rem 0 0}
