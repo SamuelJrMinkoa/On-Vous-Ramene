@@ -271,3 +271,10 @@
 .ovrclub-request-badge--accepted{border-color:#6ab48a;background:#183628;color:#c2f6d5}
 .ovrclub-request-badge--closed{border-color:#b47278;background:#40272b;color:#ffdddf}
 .ovrclub-request-status-note{margin:6px 0 0;color:#e6d7b4;font-size:14px;line-height:1.4}
+.ovrclub-followup-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ovrclub-employee-followup{display:grid;gap:17px}
+.ovrclub-employee-event h2{margin:0 0 8px;color:#fff4d8;font-size:clamp(23px,3vw,34px)}
+.ovrclub-employee-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:17px 0}
+.ovrclub-employee-counts>div{padding:10px 12px;border:1px solid #8e7446;border-radius:11px;background:#282016;min-width:0}
+.ovrclub-employee-counts dt{color:#f3d9a8;font-size:13px;font-weight:750}
+.ovrclub-employee-counts dd{margin:3px 0 0;font-size:clamp(25px,4vw,36px);line-height:1;font-weight:850;color:#ffdf80}

@@ -158,6 +158,40 @@
     if (reason) loginUrl.searchParams.set(reason, "1");
     location.replace(loginUrl.href);
   }
+  const rideStatusLabels={
+    response_pending:"Réponse attendue",details_pending:"Trajet à compléter",not_participating:"Ne participera pas",
+    awaiting_estimate:"En attente d’estimation",awaiting_payment:"Paiement salarié en attente",
+    awaiting_ovr_validation:"En attente de validation par OVR"
+  };
+  const employeeFollowup=document.getElementById("club-employee-followup");
+  const employeeFeedback=document.getElementById("club-followup-feedback");
+  const employeeRefresh=document.getElementById("club-followup-refresh");
+  let employeeFetchPending=false;
+  async function loadEmployeeFollowup(){
+    if(!employeeFollowup||employeeFetchPending)return;
+    if(business?.status!=="approved"){employeeFollowup.textContent="Le suivi sera disponible après validation de votre entreprise.";return;}
+    employeeFetchPending=true;employeeRefresh.disabled=true;employeeFeedback.textContent="Actualisation…";
+    try{
+      const {data,error}=await client.rpc("ovrclub_employer_event_followup");
+      if(error||!Array.isArray(data))throw new Error();
+      const formatter=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"});
+      const day=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"long"});
+      employeeFollowup.innerHTML=data.length?data.map(event=>{
+        const date=event.event_date?day.format(new Date(event.event_date+"T12:00:00Z")):"Date à préciser";
+        const roster=Array.isArray(event.participants)?event.participants:[];
+        const people=roster.map(person=>{
+          const name=[person.first_name,person.last_name].filter(Boolean).join(" ")||"Nom non renseigné";
+          const at=person.pickup_at?formatter.format(new Date(person.pickup_at)):"Non renseignée";
+          return `<tr><td>${safe(name)}</td><td>${safe(at)}</td><td><span class="ovrclub-request-badge">${safe(Object.hasOwn(rideStatusLabels,person.state)?rideStatusLabels[person.state]:"Statut indisponible")}</span></td></tr>`;
+        }).join("");
+        return `<article class="myovr-card ovrclub-employee-event"><p class="myovr-eyebrow">${safe(date)}</p><h2>${safe(event.event_name||"Événement")}</h2>${requestBadge({status:event.event_status})}<dl class="ovrclub-employee-counts"><div><dt>Comptes rattachés via le lien</dt><dd>${Number(event.registered)||0}</dd></div><div><dt>Pré-réservations de trajet</dt><dd>${Number(event.requested)||0}</dd></div></dl>${people?`<div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Salarié</th><th>Prise en charge demandée</th><th>Statut du trajet</th></tr></thead><tbody>${people}</tbody></table></div>`:"<p>Aucun salarié n’a encore confirmé sa participation à cet événement.</p>"}</article>`;
+      }).join(""):"<article class='myovr-card'><p>Aucun événement avec un lien salarié actif ou déjà partagé pour le moment.</p></article>";
+      employeeFeedback.textContent="";
+    }catch{employeeFeedback.textContent="Le suivi n’a pas pu être chargé. Réessayez.";}
+    finally{employeeFetchPending=false;employeeRefresh.disabled=false;}
+  }
+  employeeRefresh?.addEventListener("click",loadEmployeeFollowup);
+
   function showView(name) {
     document.querySelectorAll("[data-club-panel]").forEach((panel) => { panel.hidden = panel.dataset.clubPanel !== name; });
     document.querySelectorAll("[data-club-view]").forEach((button) => {
@@ -170,6 +204,7 @@
     if (backdrop) backdrop.hidden = true;
     document.querySelector("[data-club-menu-toggle]")?.setAttribute("aria-expanded", "false");
     document.querySelector(".myovr-main")?.scrollTo({ top: 0, behavior: "smooth" });
+    if(name==="prebookings")loadEmployeeFollowup();
   }
 
   document.querySelectorAll("[data-club-view]").forEach((button) => button.addEventListener("click", () => showView(button.dataset.clubView)));
@@ -361,6 +396,7 @@
       const prebookingBody = prebookingRows.length ? prebookingRows.map((row) => `<tr><td>${safe(row.event_name)}</td><td>${dateLabel(row)}<small>${safe(row.venue || "")}</small></td><td>${Number(row.potential_clients || 0)} bénéficiaires estimés</td><td>${requestStatus(row)}</td></tr>`).join("") : '<tr><td colspan="4">Aucune pré-réservation enregistrée.</td></tr>';
       document.getElementById("own-events").innerHTML = eventBody;
       document.getElementById("own-prebookings").innerHTML = prebookingBody;
+      document.getElementById("club-legacy-prebookings").hidden=prebookingRows.length===0;
       gate.hidden = true;
       workspace.hidden = false;
       if (!document.querySelector("[data-club-view].is-active")) showView("overview");
