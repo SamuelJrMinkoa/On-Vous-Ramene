@@ -62,12 +62,7 @@
     const activeList = find('[data-club-setting-tasks-active]'), doneList = find('[data-club-setting-tasks-done]');
     stateTasks.textContent = 'Actualisation des tâches…';
     try {
-      const [onboarding, docs] = await Promise.all([
-        client.from('professional_onboarding').select('status,answers').eq('user_id', user.id).maybeSingle(),
-        business?.id ? client.from('business_document_requests').select('status').eq('owner_id', user.id)
-          .eq('business_id', business.id).in('status', ['requested','submitted','reviewed']).order('created_at', { ascending: false }).limit(50)
-          : Promise.resolve({ data: [], error: null }),
-      ]);
+      const onboarding = await client.from('professional_onboarding').select('status,answers').eq('user_id', user.id).maybeSingle();
       if (current !== generation) return;
       const todo = [], done = [];
       if (emailVerified) done.push('Adresse e-mail confirmée');
@@ -75,15 +70,7 @@
       if (!onboarding.error && onboarding.data?.status === 'completed') done.push('Questionnaire professionnel terminé');
       if (business?.status === 'pending') todo.push('Validation de l’entreprise en cours chez OVR');
       if (business?.status === 'approved') done.push('Entreprise validée par OVR');
-      const count = status => !docs.error && Array.isArray(docs.data) ? docs.data.filter(row => row.status === status).length : 0;
-      const labels = [['requested','document à transmettre','documents à transmettre',todo],
-        ['submitted','document transmis, en cours d’examen','documents transmis, en cours d’examen',todo],
-        ['reviewed','document examiné par OVR','documents examinés par OVR',done]];
-      labels.forEach(([key,singular,plural,target]) => {
-        const n = count(key);
-        if (n) target.push(n + ' ' + (n === 1 ? singular : plural));
-      });
-      const partial = onboarding.error || docs.error;
+      const partial = onboarding.error;
       list(activeList, todo, partial ? 'Certaines tâches n’ont pas pu être vérifiées.' : 'Aucune tâche active.');
       list(doneList, done, partial ? 'Certaines tâches n’ont pas pu être vérifiées.' : 'Aucune tâche terminée.');
       stateTasks.textContent = partial ? 'Les informations disponibles sont affichées. Certaines tâches n’ont pas pu être chargées.' : '';
