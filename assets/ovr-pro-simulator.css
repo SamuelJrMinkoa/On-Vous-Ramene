@@ -13,3 +13,11 @@
 @media(max-width:720px){.pro-sim-layout{grid-template-columns:1fr}.pro-simulator{width:calc(100% - 24px)}}
 #pro-sim-ttc{color:#ffe395;font-weight:750;font-size:clamp(1.125rem,2.25vw,1.5rem)}
 .pro-sim-result #pro-sim-ttc{color:#fff7e7;font-weight:600}
+
+.pro-simulator{background:none;border:0;padding:0;color:#fff5db}
+.pro-simulator header{margin:0 0 clamp(18px,4vw,34px)}
+.pro-simulator header p,.pro-simulator h2{color:#fff1ce}
+.pro-simulator .pro-sim-kicker{color:#f5ce75}.pro-simulator .pro-sim-duration{border-color:#c3a15e;color:#ffe6a3}
+.pro-sim-form{box-sizing:border-box;min-width:0;gap:16px;border-radius:20px;border:1px solid #cdab57;background:linear-gradient(130deg,#ffeab0,#efc661);padding:clamp(17px,3vw,36px)}
+.pro-sim-sliders{display:grid;gap:6px;min-width:0}.pro-sim-sliders label{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}.pro-sim-sliders output{min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums}.pro-sim-sliders input[type=range]{appearance:auto;display:block;width:100%;min-height:37px;margin:0;padding:0;accent-color:#392407;background:none;border:0}.pro-sim-sliders a{color:#2b1e06;font-weight:800;text-decoration:underline}
+.pro-sim-result .pro-sim-contact{border:2px solid #ffe395}.pro-sim-result .pro-sim-details{margin:0 auto;display:inline-flex;align-items:center;min-height:44px;padding:5px 4px;border:0;background:none;color:#fff7e7;text-decoration:underline;text-underline-offset:3px;font-weight:600}

@@ -6,7 +6,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><script src="script.js" defer></script>
 <link rel="canonical" href="https://onvousramene.com/professionnels"><meta property="og:site_name" content="OVR – On Vous Ramène">
-<link rel="stylesheet" href="assets/ovr-pro-simulator.css?v=1"><script src="assets/ovrclub-staffing.js?v=1" defer></script><script src="assets/ovr-pro-quote.js?v=1" defer></script><script src="assets/ovr-pro-simulator.js?v=2" defer></script><link rel="stylesheet" href="assets/ovr-pro-abonnement.css?v=4"><link rel="stylesheet" href="assets/ovr-pro-event-story.css?v=1"></head>
+<link rel="stylesheet" href="assets/ovr-pro-simulator.css?v=2"><script src="assets/ovrclub-staffing.js?v=1" defer></script><script src="assets/ovr-pro-quote.js?v=1" defer></script><script src="assets/ovr-pro-sliders.js?v=1" defer></script><script src="assets/ovr-pro-simulator.js?v=2" defer></script><link rel="stylesheet" href="assets/ovr-pro-abonnement.css?v=4"><link rel="stylesheet" href="assets/ovr-pro-event-story.css?v=1"></head>
 <body class="professional-theme"><div class="cursor-glow" aria-hidden="true"></div><div class="site-shell">
 <header class="site-header"><a class="brand" href="index.html" aria-label="OVR — accueil"><img src="assets/ovrclub_logo_entreprise-dark.png" alt="OVR — On Vous Ramène" width="605" height="157"></a>
 <button class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span></button>
@@ -27,16 +27,19 @@
   <div class="pro-sim-layout">
     <form id="pro-event-estimate" class="pro-sim-form">
       <label>Type d’événement<select name="eventType" required><option value="">Sélectionnez votre événement</option><option>Soirée d’entreprise ou afterwork</option><option>Séminaire ou conférence</option><option>Mariage ou réception privée</option><option>Soirée dans un établissement</option><option>Autre événement</option></select></label>
-      <label>Nombre de personnes présentes<input name="attendees" type="number" inputmode="numeric" min="1" step="1" required></label>
-      <label>Combien pensent utiliser OVR ?<input name="riders" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="pro-sim-hint"></label>
+<div data-ovr-counts class="pro-sim-sliders">
+<label for="pro-sim-attendees"><span>Nombre de personnes présentes</span><output data-ovr-attendees-for for="pro-sim-attendees">50</output></label><input id="pro-sim-attendees" name="attendees" type="range" min="1" max="200" step="1" value="50" aria-describedby="pro-sim-over">
+<p id="pro-sim-over">Plus de 200 participants ? <a href="demande-devis-ovr.html">Prestation sur devis</a>.</p>
+<label for="pro-sim-riders"><span>Combien pensent utiliser OVR ?</span><output data-ovr-riders-for for="pro-sim-riders">5</output></label><input id="pro-sim-riders" name="riders" type="range" min="1" max="50" step="1" value="5" aria-describedby="pro-sim-hint">
+</div>
       <p id="pro-sim-hint">Comptez un trajet par personne à raccompagner.</p>
       <button type="submit">Voir mon estimation</button>
     </form>
     <div id="pro-estimate-result" class="pro-sim-result">
       <div class="pro-sim-feedback" role="status" aria-live="polite" aria-atomic="true"><h3>Votre estimation</h3><p id="pro-sim-output">Renseignez votre événement pour voir le nombre de chauffeurs et le budget à prévoir.</p><p id="pro-sim-price" hidden></p><p id="pro-sim-ttc" hidden></p></div>
       <p>Courses hors forfait. Le tarif définitif et la disponibilité sont confirmés sur devis.</p>
-      <a id="pro-sim-details" class="pro-sim-contact" href="deroulement-evenement-ovr.html">Comment se passe un événement ?</a><a class="pro-sim-create" href="demande-devis-ovr.html">Contacter OVR pour un devis</a>
-      <a class="pro-sim-create" href="creation-compte-professionnel.html">Créer mon espace OVR Club</a>
+      <a class="pro-sim-contact" href="demande-devis-ovr.html">Contacter OVR pour un devis</a>
+      <a id="pro-sim-details" class="pro-sim-details" href="deroulement-evenement-ovr.html">Comment se passe un événement ?</a>
     </div>
   </div>
   <noscript><p>Activez JavaScript pour simuler votre prestation ou contactez OVR.</p></noscript>
