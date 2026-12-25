@@ -6,7 +6,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><script src="script.js" defer></script>
 <link rel="canonical" href="https://onvousramene.com/contact-ovr-club"><meta property="og:site_name" content="OVR – On Vous Ramène">
-<link rel="stylesheet" href="assets/ovr-pro-contact.css?v=1"><script src="assets/ovr-pro-contact.js?v=1" defer></script></head>
+<link rel="stylesheet" href="assets/ovr-pro-contact.css?v=1"><link rel="stylesheet" href="assets/ovr-partnership-send.css?v=1"><script src="assets/ovr-partnership-send.js?v=1" defer></script></head>
 <body class="professional-theme"><div class="cursor-glow" aria-hidden="true"></div><div class="site-shell">
 <header class="site-header"><a class="brand" href="index.html" aria-label="OVR Club — accueil"><img src="assets/ovrclub_logo_entreprise-dark.png" alt="OVR Club" width="605" height="157"></a>
 <button class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span></button>
@@ -17,7 +17,7 @@
 <section class="page-section page-wrap pro-contact-page-section" aria-labelledby="pro-contact-title"><div class="pro-contact-card">
 <p class="eyebrow"><span></span> VOTRE DEMANDE</p><h2 id="pro-contact-title">Proposer une collaboration</h2>
 <p>Vous représentez un établissement, un CSE, une entreprise ou un organisateur ? Dites-nous comment vous imaginez proposer le service OVR.</p>
-<form class="pro-brief-form" id="pro-brief" data-subject="Proposition de collaboration — OVR">
+<form class="pro-brief-form" id="pro-partnership" method="post"><div class="pro-partnership-trap" aria-hidden="true"><label>Laisser ce champ vide<input name="website" value="" tabindex="-1" autocomplete="off"></label></div>
 <fieldset><legend>1. Vos coordonnées</legend><div class="pro-brief-grid">
 <label>Nom et prénom (obligatoire)<input name="name" autocomplete="name" maxlength="100" required></label>
 <label>Entreprise ou organisation<input name="company" autocomplete="organization" maxlength="120"></label>
@@ -26,11 +26,14 @@
 </div></fieldset>
 <fieldset><legend>2. Votre activité</legend><div class="pro-brief-grid"><label>Type de structure<select name="structure"><option value="">Sélectionnez un type</option><option>Bar, restaurant ou hôtel</option><option>Entreprise ou CSE</option><option>Assurance ou mutuelle</option><option>Organisateur d’événements</option><option>Association ou autre structure</option></select></label><label>Ville ou zone d’activité<input name="place" maxlength="120" placeholder="Ex. Clermont-Ferrand"></label></div></fieldset>
 <fieldset><legend>3. Votre idée de collaboration</legend><label>Votre message (obligatoire)<textarea name="message" rows="5" maxlength="1500" required placeholder="Par exemple : proposer OVR chaque samedi dans votre établissement, ou à vos salariés toute l’année."></textarea></label></fieldset>
-<p>Vous organisez un événement précis ? <a href="demande-devis-ovr.html">Demander un devis</a>.</p><p id="pro-brief-explain">Votre application e-mail s’ouvrira avec la demande préremplie. Rien n’est envoyé sans votre action.</p>
-<button class="button button-primary" type="submit" aria-describedby="pro-brief-explain">Préparer ma proposition <span aria-hidden="true">↗</span></button>
-<p class="form-status" id="pro-brief-status" role="status"></p>
-<p>Votre messagerie ne s’ouvre pas ? Écrivez à <a href="mailto:contact@onvousramene.fr">contact@onvousramene.fr</a>.</p>
-</form><noscript><p>Ce formulaire nécessite JavaScript. Vous pouvez aussi nous écrire directement à <a href="mailto:contact@onvousramene.fr">contact@onvousramene.fr</a>.</p></noscript>
+<p>Vous organisez un événement précis ? <a href="demande-devis-ovr.html">Demander un devis</a>.</p><p>Votre proposition sera envoyée directement à l’équipe OVR.</p>
+<button class="button button-primary" type="submit" disabled>Envoyer ma proposition <span aria-hidden="true">↗</span></button>
+<p class="form-status" id="pro-partnership-status" role="status" aria-live="polite"></p>
+</form>
+<section id="pro-partnership-success" class="pro-partnership-success" hidden tabindex="-1" aria-labelledby="pro-partnership-success-title">
+<img src="assets/ovr-event-evenement.webp" alt="" width="704" height="440" loading="lazy" decoding="async">
+<div><h2 id="pro-partnership-success-title">Votre demande a bien été envoyée.</h2><p>Merci beaucoup ! Nos équipes reviendront très rapidement vers vous pour échanger sur votre proposition.</p></div>
+</section><noscript><p>Activez JavaScript pour envoyer votre proposition depuis le site.</p></noscript>
 </div></section>
 </main>
 <footer class="site-footer"><a class="footer-brand" href="index.html" aria-label="OVR, retour à l’accueil"><img src="assets/ovrclub_logo_entreprise-dark.png" alt="OVR Club — On Vous Ramène" width="605" height="157"></a><nav class="footer-nav" aria-label="Navigation de pied de page"><a href="professionnels.html">Découvrir OVR Club</a><a href="mentions-legales.html">Mentions légales</a><a href="mailto:contact@onvousramene.fr">Contacter OVR</a></nav><small>© <span id="year">2026</span> OVR — On Vous Ramène</small></footer>
