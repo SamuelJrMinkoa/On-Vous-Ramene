@@ -12,7 +12,10 @@
     }
     if (!form.reportValidity()) return;
     const data = new FormData(form);
-    const value = name => String(data.get(name) || '').trim();
+    const value = name => {
+      const raw=String(data.get(name)||'').trim();
+      return (name==='attendees'||name==='riders')&&raw==='0'?'':raw;
+    };
     const rows = [['Nom et prénom','name'],['Entreprise ou organisation','company'],['E-mail','email'],['Téléphone','phone'],['Type de structure','structure'],['Type d’événement','kind'],['Ville ou lieu','place'],['Date envisagée','date'],['Personnes présentes','attendees'],['Personnes à raccompagner','riders']];
     const lines = rows.filter(([,field]) => value(field)).map(([label,field]) => label + ' : ' + (field === 'date' ? value(field).split('-').reverse().join('/') : value(field)));
     const body = lines.concat(['','Message :',value('message')]).join('\r\n');

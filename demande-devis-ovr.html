@@ -6,7 +6,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><script src="script.js" defer></script>
 <link rel="canonical" href="https://onvousramene.com/demande-devis-ovr"><meta property="og:site_name" content="OVR – On Vous Ramène">
-<link rel="stylesheet" href="assets/ovr-pro-contact.css?v=1"><script src="assets/ovr-pro-contact.js?v=1" defer></script></head>
+<link rel="stylesheet" href="assets/ovr-pro-contact.css?v=2"><script src="assets/ovr-pro-sliders.js?v=2" defer></script><script src="assets/ovr-pro-contact.js?v=2" defer></script></head>
 <body class="professional-theme"><div class="cursor-glow" aria-hidden="true"></div><div class="site-shell">
 <header class="site-header"><a class="brand" href="index.html" aria-label="OVR Club — accueil"><img src="assets/ovrclub_logo_entreprise-dark.png" alt="OVR Club" width="605" height="157"></a>
 <button class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span></button>
@@ -28,8 +28,13 @@
 <label>Type d’événement<select name="kind"><option value="">Sélectionnez un type</option><option>Soirée d’entreprise ou afterwork</option><option>Séminaire ou conférence</option><option>Mariage ou réception privée</option><option>Soirée dans un établissement</option><option>Autre événement</option></select></label>
 <label>Ville ou lieu envisagé<input name="place" maxlength="120" placeholder="Ex. Clermont-Ferrand"></label>
 <label>Date envisagée<input type="date" name="date" min="2000-01-01" max="2099-12-31"></label>
-<label>Nombre de personnes présentes<input type="number" name="attendees" inputmode="numeric" min="1" max="999999" step="1"></label>
-<label>Nombre de personnes à raccompagner<input type="number" name="riders" inputmode="numeric" min="1" max="999999" step="1"></label>
+</div><div data-ovr-counts class="pro-quote-sliders">
+<label for="pro-devis-attendees"><span>Nombre de participants</span><output data-ovr-attendees-for data-empty="À préciser" for="pro-devis-attendees">À préciser</output></label>
+<input id="pro-devis-attendees" name="attendees" type="range" min="0" max="200" step="1" value="0" aria-describedby="pro-devis-over">
+<p id="pro-devis-over">Plus de 200 participants : sur devis personnalisé. Indiquez le nombre prévu dans votre message.</p>
+<label for="pro-devis-riders"><span>Combien de participants pensent utiliser OVR ?</span><output data-ovr-riders-for data-empty="À préciser" for="pro-devis-riders">À préciser</output></label>
+<input id="pro-devis-riders" name="riders" type="range" min="0" max="0" step="1" value="0" aria-describedby="pro-devis-riders-hint">
+<p id="pro-devis-riders-hint">Jusqu’à 100 personnes, sans dépasser le nombre de participants. Sélectionnez d’abord le nombre de participants.</p>
 </div></fieldset>
 <fieldset><legend>3. Ce qu’il faut savoir</legend><label>Votre message (obligatoire)<textarea name="message" rows="5" maxlength="1500" required placeholder="Par exemple : horaires de la soirée, fréquence des événements ou questions sur la prise en charge."></textarea></label></fieldset>
 <p><a href="professionnels.html#simulateur-evenement">Estimer ma prestation</a></p><p id="pro-brief-explain">Votre application e-mail s’ouvrira avec la demande préremplie. Rien n’est envoyé sans votre action.</p>
