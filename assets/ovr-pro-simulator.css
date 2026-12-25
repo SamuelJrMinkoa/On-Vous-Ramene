@@ -1,0 +1,15 @@
+.pro-simulator{box-sizing:border-box;margin-block:clamp(24px,5vw,72px);padding:clamp(22px,5vw,64px);background:linear-gradient(130deg,#ffeab0,#efc661);color:#221903;border-radius:26px;border:1px solid #c49b3f;scroll-margin-top:100px;font-size:18px;line-height:1.5}
+.pro-simulator header{margin-bottom:30px}.pro-simulator h2{margin:.14em 0;line-height:1.08;font-size:clamp(2.35rem,5vw,4.2rem);color:#221903;letter-spacing:-.04em}
+.pro-simulator header p{font-size:clamp(1.125rem,2vw,1.375rem);margin:.35rem 0;color:#221903}.pro-simulator .pro-sim-kicker{font-size:1.125rem;font-weight:800;letter-spacing:.07em}
+.pro-sim-duration{display:inline-block;border:2px solid #493207;border-radius:999px;padding:.2em .75em;font-weight:800}
+.pro-sim-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:clamp(18px,4vw,48px);align-items:start}
+.pro-sim-form{display:grid;gap:13px}.pro-sim-form label{display:grid;gap:6px;color:#221903;font-size:1.125rem;font-weight:800}
+.pro-sim-form input,.pro-sim-form select{box-sizing:border-box;width:100%;min-height:52px;background:#fffaf0;color:#221903;border:1px solid #493207;border-radius:10px;padding:8px 12px;font:inherit;font-weight:600}
+.pro-sim-form p{margin:0;font-size:1.125rem;color:#332609}
+.pro-sim-result{display:grid;gap:12px;background:#211b10;color:#fff7e7;border-radius:18px;padding:clamp(16px,3vw,32px);overflow-wrap:anywhere}.pro-sim-result h3{color:#ffe395;font-size:clamp(1.6rem,3vw,2.15rem);margin:0;font-weight:800}.pro-sim-result p{color:#fff7e7;margin:.4em 0;font-size:1.125rem}
+#pro-sim-price{font-size:clamp(1.75rem,4vw,2.9rem);line-height:1.14;font-weight:900;color:#ffe395}
+.pro-sim-form button,.pro-sim-result a{background:#211b10;color:#fff7e7;border:2px solid #211b10;border-radius:11px;font:inherit;font-weight:800;min-height:50px;padding:10px 14px;text-align:center;cursor:pointer;text-decoration:none}.pro-sim-result .pro-sim-contact{background:#ffe395;color:#211b10;border-color:#ffe395}.pro-sim-result .pro-sim-create{border-color:#ffe395;color:#fff7e7}
+.pro-simulator :focus-visible{outline:3px solid currentColor;outline-offset:3px}.pro-sim-form button:focus-visible,.pro-sim-result a:focus-visible{outline-color:#6a4500}.pro-sim-result a:focus-visible{outline-color:#ffe395}
+@media(max-width:720px){.pro-sim-layout{grid-template-columns:1fr}.pro-simulator{width:calc(100% - 24px)}}
+#pro-sim-ttc{color:#ffe395;font-weight:750;font-size:clamp(1.125rem,2.25vw,1.5rem)}
+.pro-sim-result #pro-sim-ttc{color:#fff7e7;font-weight:600}
