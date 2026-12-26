@@ -462,3 +462,19 @@
 @media(prefers-reduced-motion:reduce) {
   #account-dashboard .myovr-service-photo-options .myovr-service-option {transition:none;transform:none}
 }
+
+#myovr-booking-form .myovr-map-frame .myovr-map-label {
+  position:absolute;
+  z-index:2;
+  top:12px;
+  left:12px;
+  padding:6px 10px;
+  border:1px solid #6f9abc;
+  border-radius:8px;
+  background:#10294b;
+  color:#fff;
+  font:750 .82rem/1.2 var(--font-display,sans-serif);
+  white-space:nowrap;
+  pointer-events:none;
+  user-select:none;
+}

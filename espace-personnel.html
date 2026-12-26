@@ -8,7 +8,7 @@
   <meta name="description" content="Accédez à votre espace personnel OVR.">
   <title>Espace personnel — OVR</title>
   <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png">
-  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css?v=service-photos-1">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css?v=map-label-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.runtime.js"></script>
   <script src="assets/supabase-client.js" defer></script>
@@ -180,7 +180,8 @@
                     </div>
                     <div class="myovr-route-result" id="myovr-route-result" role="status" aria-live="polite"><strong class="myovr-map-estimate-label">Montant du trajet</strong><strong class="myovr-route-price" id="myovr-route-price">Estimation</strong><span id="myovr-booking-estimate">Saisissez vos deux adresses</span><button class="myovr-estimate-booking-cta" id="myovr-estimate-booking-cta" type="button" data-myovr-view="booking" hidden>Commander la course <span aria-hidden="true">→</span></button></div>
                     <div class="myovr-map-frame">
-                      <div class="myovr-booking-map" id="myovr-booking-map" role="region" aria-label="Carte claire de votre itinéraire"></div>
+                      <span class="myovr-map-label" id="myovr-map-label">Carte myOVR</span>
+                      <div class="myovr-booking-map" id="myovr-booking-map" role="region" aria-labelledby="myovr-map-label"></div>
                       <img class="myovr-booking-map-logo" src="assets/myovr_logo_grandpublic.png" alt="myOVR" width="2079" height="693">
                       <p class="myovr-map-attribution">© Geoapify · © OpenStreetMap contributors</p>
                     </div>
