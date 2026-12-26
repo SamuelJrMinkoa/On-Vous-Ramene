@@ -10,3 +10,19 @@
 .ovr-driver-action.is-danger{color:#ffc0cd;border-top:1px solid #ffffff2a}
 .ovr-driver-action-menu :focus-visible{outline:2px solid #ddcaff;outline-offset:2px}
 @media(max-width:730px){.ovr-driver-action-options{position:static;min-width:0;margin-top:.35rem}}
+
+/* Keep admin actions compact without shrinking the mobile touch target. */
+#ovr-driver-invite-admin button[type="submit"],
+#ovr-driver-review-refresh {
+  justify-self:start;width:fit-content;max-width:100%;
+  min-height:44px;padding:.5rem .9rem;font-size:.9375rem;
+}
+.ovr-driver-action-menu > .ovr-driver-actions-toggle {
+  min-height:44px;padding:.42rem .7rem;font-size:.9375rem;
+}
+.ovr-driver-badge.ovr-driver-badge-awaiting {
+  color:#ffd8de;background:#491523;border-color:#f38295;font-weight:750;
+}
+.ovr-driver-row:has(.ovr-driver-badge-awaiting) .ovr-driver-avatar {
+  box-shadow:0 0 0 2px #f38295;
+}
