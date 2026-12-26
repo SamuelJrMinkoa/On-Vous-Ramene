@@ -25,10 +25,11 @@
    storageKey:"ovr-myovr-link-memory-"+new URL(cfg.url).hostname,persistSession:false,autoRefreshToken:true,detectSessionInUrl:false
  }});
  let code,email,firstName,lastName,accountMode="new",linkedCustomer=null,pendingCustomer=null,validatedInviteEmail=null;
- const passwordTitle=byId("driver-password-heading"),passwordField=byId("driver-create-password-field");
+ let activeStep="welcome", returnToAuth=false;
+ const isPhotoRetake=new URLSearchParams(location.search).get("photo")==="remplacer";
+ const passwordForm=byId("driver-invite-password"),passwordField=byId("driver-create-password-field");
  const showAccountMode=mode=>{
    accountMode=mode;
-   passwordTitle.textContent=mode==="existing"?"Choisissez votre question secrète":"Créez votre mot de passe";
    passwordField.hidden=mode==="existing";passwordInput.disabled=mode==="existing";passwordInput.required=mode!=="existing";
    passwordInput.value="";
  };
@@ -73,7 +74,9 @@
  }
  function resetInviteForIdentity(){
    code=null;validatedInviteEmail=null;codeForm.elements.code.value="";
-   profileForm.reset();addressForm.reset();firstName=lastName=null;
+   for(const form of [profileForm,addressForm,missionForm,dayForm,periodForm,onCallForm,areaForm,mobilityForm,photoForm,passwordForm,authForm])form.reset();
+   firstName=lastName=null;photoVersion++;photo=null;photoButton.disabled=true;showPreview(null);
+   returnToAuth=false;customDays.hidden=true;byId("driver-days-count").textContent="Aucun jour sélectionné";syncPeriods();
  }
  function prefillField(form,name,value){
    const field=form.elements[name], clean=typeof value==="string"?value.trim():"";
@@ -98,7 +101,8 @@
    }catch{/* No prefill when the source cannot be verified; all fields remain editable. */}
  }
  function advanceAfterAccount(){
-   showStep(validatedInviteEmail===email&&code?"profile":"code");
+   if(validatedInviteEmail===email&&code){afterInvite();return;}
+   showStep("code");
  }
  async function assertLinkedCustomer(){
    if(!linkedCustomer)return null;
@@ -112,7 +116,7 @@
  const addressForm=byId("driver-invite-address");
  const missionForm=byId("driver-invite-missions"),dayForm=byId("driver-invite-days"),periodForm=byId("driver-invite-periods");
  const onCallForm=byId("driver-invite-oncall"),areaForm=byId("driver-invite-area"),mobilityForm=byId("driver-invite-mobility");
- const steps={welcome,accountLogin,accountConfirm,email:emailForm,code:codeForm,profile:profileForm,address:addressForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,auth:authForm,photo:photoForm};
+ const steps={welcome,accountLogin,accountConfirm,email:emailForm,code:codeForm,profile:profileForm,address:addressForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,password:passwordForm,auth:authForm,photo:photoForm};
  onCallForm.addEventListener("submit",event=>{event.preventDefault();if(!onCallForm.reportValidity())return;showStep("area");});
  areaForm.addEventListener("submit",event=>{event.preventDefault();if(!areaForm.reportValidity()||areaForm.elements.area.value.trim().length<2){report("Indiquez au moins une commune ou un secteur.");return;}showStep("mobility");});
  mobilityForm.addEventListener("submit",event=>{event.preventDefault();if(!mobilityForm.reportValidity())return;showStep("photo");});
@@ -132,7 +136,7 @@
  }
  periodAll.addEventListener("click",()=>{
    const selectAll=periodInputs.some(input=>!input.checked);
-   periodInputs.forEach(input=>{input.checked=selectAll;});syncPeriods();report("");
+   periodInputs.forEach(input=>{input.checked=selectAll;});syncPeriods();report("");saveLocalDraft();
  });
  periodForm.addEventListener("change",()=>{syncPeriods();report("");});
  const customDays=byId("driver-custom-days");
@@ -144,16 +148,113 @@
    report("");
  });
  dayForm.addEventListener("submit",event=>{event.preventDefault();if(!dayForm.reportValidity())return;if(!getDriverDays().length){report("Choisissez au moins un jour.");return;}showStep("periods");});
+
+ const draftKey="ovr-driver-local-draft-v1";
+ const draftTimeout=30*60*1000;
+ const draftSteps=["email","code","profile","address","missions","days","periods","oncall","area","mobility","photo","password","auth"];
+ const fieldNames={
+   email:["email"],profile:["firstName","lastName"],address:["street","city","postalCode"],
+   missions:["mission"],days:["dayMode","day"],periods:["period"],oncall:["onCall"],
+   area:["area"],mobility:["mobility"],auth:["secretQuestion"]
+ };
+ function clearLocalDraft(){try{sessionStorage.removeItem(draftKey);}catch{}}
+ function saveLocalDraft(){
+   if(isPhotoRetake||activeStep==="welcome")return;
+   const step=draftSteps.includes(activeStep)?activeStep:"code";
+   const fields={};
+   for(const [name,keys] of Object.entries(fieldNames)){
+     fields[name]={};
+     for(const key of keys){
+       const inputs=Array.from(steps[name].querySelectorAll('[name="'+key+'"]'));
+       if(!inputs.length)continue;
+       fields[name][key]=["checkbox","radio"].includes(inputs[0].type)
+         ?inputs.filter(i=>i.checked).map(i=>i.value)
+         :inputs[0].value.slice(0,254);
+     }
+   }
+   if(normalizeEmail(fields.email.email)!==email){
+     // An unsubmitted email edit cannot move another candidate’s draft.
+     if(step==="email"){
+       try{sessionStorage.setItem(draftKey,JSON.stringify({time:Date.now(),step,fields:{email:fields.email}}));}catch{}
+     }
+     return;
+   }
+   try{sessionStorage.setItem(draftKey,JSON.stringify({time:Date.now(),step,fields,mode:accountMode,returnToAuth}));}catch{}
+ }
+ function restoreLocalDraft(){
+   let saved;
+   try{saved=JSON.parse(sessionStorage.getItem(draftKey)||"null");}catch{clearLocalDraft();return;}
+   if(!saved||!draftSteps.includes(saved.step)||!Number.isFinite(saved.time)||Date.now()-saved.time>draftTimeout||saved.time>Date.now()){clearLocalDraft();return;}
+   for(const [name,keys] of Object.entries(fieldNames)){
+     for(const key of keys){
+       const value=saved.fields?.[name]?.[key];
+       for(const input of steps[name].querySelectorAll('[name="'+key+'"]')){
+         if(["checkbox","radio"].includes(input.type)){if(Array.isArray(value))input.checked=value.includes(input.value);}
+         else if(typeof value==="string")input.value=value.slice(0,254);
+       }
+     }
+   }
+   email=normalizeEmail(emailForm.elements.email.value);
+   firstName=profileForm.elements.firstName.value.trim();
+   lastName=profileForm.elements.lastName.value.trim();
+   showAccountMode(saved.mode==="existing"?"existing":"new");
+   returnToAuth=saved.returnToAuth===true;
+   syncPeriods();
+   dayForm.dispatchEvent(new Event("change"));
+   const restoredStep=email&&(saved.step!=="password"||accountMode!=="existing")?saved.step:"email";
+   if(restoredStep==="auth")returnToAuth=true;
+   showStep(restoredStep);
+   report(restoredStep==="auth"
+     ?"Brouillon repris. Pour terminer, confirmez à nouveau votre invitation et joignez votre photo."
+     :"Brouillon repris dans cet onglet.");
+ }
+ async function resumeInvitation(){
+   returnToAuth=true;
+   if(accountMode==="existing"){
+     linkedCustomer=linkedCustomer||await storedOvrAccount(email);
+     if(!linkedCustomer){showOvrLogin("Reconnectez-vous pour reprendre votre inscription.");return;}
+   }
+   showStep("code");
+   report("Confirmez votre invitation pour reprendre la dernière étape.");
+ }
+ document.querySelector("#driver-invite-flow").addEventListener("input",saveLocalDraft);
+ document.querySelector("#driver-invite-flow").addEventListener("change",saveLocalDraft);
+ window.addEventListener("pagehide",()=>{if(!localDraftFinished)saveLocalDraft();});
+ let localDraftFinished=false;
+ function finishLocalDraft(){localDraftFinished=true;clearLocalDraft();}
+
+ const resumeRequired=byId("driver-resume-required"), submitApplication=authForm.querySelector('button[type="submit"]');
+ resumeRequired.addEventListener("click",async()=>{
+   if(!code||validatedInviteEmail!==email){await resumeInvitation();return;}
+   if(!photo){showStep("photo");report("Joignez de nouveau votre portrait pour terminer.");return;}
+   showStep("password");
+ });
+ passwordForm.addEventListener("submit",event=>{
+   event.preventDefault();
+   if(!passwordForm.reportValidity()||passwordInput.value.length<12){report("Choisissez un mot de passe de 12 caractères minimum.");return;}
+   showStep("auth");
+ });
+ function afterInvite(){
+   if(!returnToAuth){showStep("profile");return;}
+   if(!photo){showStep("photo");report("Joignez de nouveau votre portrait pour revenir à la dernière étape.");return;}
+   showStep("auth");
+ }
  function showStep(key) {
+   activeStep=key;
+   const mustResume=key==="auth"&&returnToAuth&&(!code||validatedInviteEmail!==email||!photo||(accountMode==="new"&&passwordInput.value.length<12));
+   resumeRequired.hidden=!mustResume;
+   submitApplication.hidden=mustResume;
    for(const [name,step] of Object.entries(steps))step.hidden=name!==key;
-   if(key!=="auth")setPasswordShown(false);
+   if(key!=="password")setPasswordShown(false);
    report("");
    const el=steps[key].querySelector("input:not(:disabled),button:not(:disabled)");
    el?.focus();
+   saveLocalDraft();
  }
  document.querySelectorAll("[data-driver-back]").forEach(button=>button.addEventListener("click",()=>{
    if(retake && button.dataset.driverBack==="mobility"){location.href="/espace-chauffeur";return;}
    if(button.dataset.driverBack==="beforeCode"||button.dataset.driverBack==="afterCode"){showStep(button.dataset.driverBack==="afterCode"?"code":linkedCustomer?"accountConfirm":"email");return;}
+   if(button.dataset.driverBack==="beforeSecret"){showStep(accountMode==="existing"?"photo":"password");return;}
    showStep(button.dataset.driverBack);
  }));
  byId("driver-invite-next").addEventListener("click",()=>showStep("email"));
@@ -245,7 +346,7 @@
          return;
        }
      }
-     showStep("profile");
+     afterInvite();
    }catch{report("La vérification est indisponible. Réessayez.");}
    finally{lock(codeForm,false);}
  });
@@ -271,13 +372,14 @@
  authForm.addEventListener("submit", async e => {
    e.preventDefault();
    if(!accountMode){showStep("email");return;}
-   if(!photo){showStep("photo");report("Ajoutez votre portrait avant de terminer.");return;}
-   const existing=accountMode==="existing",password=authForm.elements.password.value;
+   if(!code||validatedInviteEmail!==email){await resumeInvitation();return;}
+   if(!photo){returnToAuth=true;showStep("photo");report("Joignez de nouveau votre portrait pour terminer.");return;}
+   const existing=accountMode==="existing",password=passwordInput.value;
    const question=authForm.elements.secretQuestion.value,answer=authForm.elements.secretAnswer.value.trim();
    const length=new TextEncoder().encode(answer).length;
    if(!question || length<12 || length>64){report("Choisissez une question et une réponse secrète de 12 à 64 octets.");return;}
    if(!existing&&answer===password){report("La réponse secrète doit être différente de votre mot de passe.");return;}
-   if(!existing && password.length<12){report("Choisissez un mot de passe de 12 caractères minimum.");return;}
+   if(!existing && password.length<12){showStep("password");report("Choisissez un mot de passe de 12 caractères minimum.");return;}
    lock(authForm,true);
    try {
      if(!existing){
@@ -300,7 +402,7 @@
          await client.auth.signOut({scope:"local"});
          report("La vérification de l’adresse e-mail n’est pas disponible. Contactez OVR.");return;
        }
-       location.replace("/espace-chauffeur?inscription=verification");
+       finishLocalDraft();location.replace("/espace-chauffeur?inscription=verification");
        return;
      }
      const linked=await assertLinkedCustomer();
@@ -316,9 +418,9 @@
      const saved=await ownClient.rpc("ovr_driver_submit_onboarding",{p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:preferences()});
      if(saved.error||saved.data!==true){report("Le profil n’a pas été transmis. Vérifiez votre invitation ou contactez OVR.");return;}
      // Leave the active personal myOVR session untouched.
-     location.replace("/espace-chauffeur?inscription=transmise");
+     finishLocalDraft();location.replace("/espace-chauffeur?inscription=transmise");
    } catch {report("Le service est momentanément indisponible. Réessayez.");}
-   finally{authForm.elements.password.value="";authForm.elements.secretAnswer.value="";setPasswordShown(false);lock(authForm,false);}
+   finally{passwordInput.value="";authForm.elements.secretAnswer.value="";setPasswordShown(false);lock(authForm,false);}
  });
 
  function showPreview(blob) {
@@ -357,7 +459,7 @@
  });
  photoForm.addEventListener("submit",async e=>{
    e.preventDefault(); if(!photo) return;
-   if(!retake){showStep("auth");return;}
+   if(!retake){showStep(accountMode==="existing"||passwordInput.value.length>=12?"auth":"password");return;}
    lock(photoForm,true);photoForm.elements.portrait.disabled=true;report("Envoi de la photo…");
    try {
      const {data:userData,error:userError}=await client.auth.getUser();
@@ -369,12 +471,12 @@
    }catch{report("Le service est momentanément indisponible. Réessayez.");}
    finally{lock(photoForm,false);photoButton.disabled=!photo;photoForm.elements.portrait.disabled=false;}
  });
- if(new URLSearchParams(location.search).get("photo")==="remplacer") {
+ if(isPhotoRetake) {
    welcome.hidden=true;
    client.rpc("ovr_driver_profile_self").then(({data,error})=>{
     if(error || data?.photo_status!=="rejected" || data?.state!=="pending") {report("Reconnectez-vous à votre espace chauffeur pour vérifier votre profil.");return;}
     retake=true;photoForm.hidden=false;
     report(data.photo_reason ? "Motif du refus : "+data.photo_reason : "Ajoutez une nouvelle photo.");
    }).catch(()=>report("Le service est momentanément indisponible."));
- }
+ }else restoreLocalDraft();
 })();
