@@ -106,3 +106,52 @@
 .myovr-notification-switch input:focus-visible+span {outline:3px solid #0093b8;outline-offset:3px}
 .myovr-notification-switch input:disabled+span {opacity:.55}
 @media(prefers-reduced-motion:reduce){.myovr-notification-switch :is(span,span::before){transition:none}}
+
+/* myOVR section navigation: text, and a single underline on the selected title. */
+#account-dashboard {
+  --title-tabs-text:#d6e5f6;
+  --title-tabs-active:#fff;
+  --title-tabs-rule:#7391b773;
+  --title-tabs-marker:#66e5fa;
+  --settings-row-rule:#7391b773;
+}
+#account-dashboard[data-theme="white"] {
+  --title-tabs-text:#4f6077;
+  --title-tabs-active:#17284d;
+  --title-tabs-rule:#c9d5e4;
+  --title-tabs-marker:#344ca6;
+  --settings-row-rule:#c9d5e4;
+}
+#account-dashboard[data-theme="black"] {
+  --title-tabs-text:#cdd0df;
+  --title-tabs-active:#fff;
+  --title-tabs-rule:#676c8a9c;
+  --title-tabs-marker:#b8afff;
+}
+.myovr-title-tabs {
+  display:flex; gap:clamp(12px,3vw,26px); max-width:100%; min-width:0;
+  overflow-x:auto; scrollbar-width:thin; overscroll-behavior-inline:contain;
+  border-bottom:1px solid var(--title-tabs-rule); margin:0 0 22px;
+}
+#account-dashboard .myovr-title-tabs>button {
+  flex:0 0 auto; display:block; min-height:46px; position:relative;
+  border:0; border-bottom:2px solid transparent; border-radius:0;
+  background:transparent!important; box-shadow:none!important; text-shadow:none;
+  color:var(--title-tabs-text)!important; padding:8px 2px 9px;
+  font:650 clamp(.87rem,2.4vw,.99rem)/1.28 var(--font-display);
+  cursor:pointer; white-space:nowrap; text-align:left;
+}
+#account-dashboard .myovr-title-tabs>button:is([aria-pressed="true"],[aria-current="page"]) {
+  border-bottom-color:var(--title-tabs-marker); color:var(--title-tabs-active)!important;font-weight:850;
+}
+#account-dashboard .myovr-title-tabs>button:hover {color:var(--title-tabs-active)!important}
+#account-dashboard .myovr-title-tabs>button:focus-visible {outline:2px solid var(--title-tabs-marker);outline-offset:-3px}
+#account-dashboard .myovr-title-tabs>button[hidden],#account-dashboard [data-myovr-settings-group][hidden] {display:none!important}
+#account-dashboard .myovr-settings-index .myovr-settings-grid {display:grid;grid-template-columns:1fr;gap:0;max-width:62rem}
+#account-dashboard .myovr-settings-index .myovr-settings-tile {
+  background:transparent; color:var(--title-tabs-active); border:0; border-bottom:1px solid var(--settings-row-rule);
+  border-radius:0; padding:14px 3px; grid-template-columns:minmax(0,1fr) auto; min-height:56px;
+}
+#account-dashboard .myovr-settings-index .myovr-settings-tile:hover {background:transparent;color:var(--title-tabs-marker)}
+#account-dashboard .myovr-settings-index .myovr-settings-icon {display:none}
+#account-dashboard .myovr-settings-index .myovr-settings-tile-copy>span {color:var(--title-tabs-text)}

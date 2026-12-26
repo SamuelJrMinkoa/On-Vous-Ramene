@@ -188,6 +188,20 @@
     activePreferencePane = requested === 'questionnaire' && customerPreferences?.onboarding_completed_at ? 'addresses' : requested;
     getAll('[data-preference-pane]').forEach((pane) => { pane.hidden = pane.dataset.preferencePane !== activePreferencePane; });
   }
+  function revealMyovrTab(button) {
+    const bar = button?.closest('.myovr-title-tabs');
+    if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+    const area=bar.getBoundingClientRect(), selected=button.getBoundingClientRect();
+    const delta=selected.left < area.left ? selected.left-area.left-6
+      : selected.right > area.right ? selected.right-area.right+6 : 0;
+    if (delta) bar.scrollBy({left:delta,behavior:'instant'});
+  }
+  getAll('[data-myovr-settings-group-tab]').forEach((button) => button.addEventListener('click', () => {
+    const target=button.dataset.myovrSettingsGroupTab;
+    getAll('[data-myovr-settings-group]').forEach((section) => { section.hidden=section.dataset.myovrSettingsGroup!==target; });
+    getAll('[data-myovr-settings-group-tab]').forEach((tab) => tab.setAttribute('aria-pressed',String(tab===button)));
+    revealMyovrTab(button);
+  }));
   const profilePanes = ['profile', 'security', 'sessions', 'preferences'];
   function navigateDashboard(name) {
     const preferenceTarget = Object.hasOwn(preferenceHeadings, name) ? name : null;
@@ -221,6 +235,10 @@
       get('[data-profile-shortcut][aria-pressed="true"]')?.focus({preventScroll:true});
     } else if (['settings','profile','notifications','appearance','privacy','about'].includes(visibleView)) {
       get('[data-myovr-panel="'+visibleView+'"] h1')?.focus({preventScroll:true});
+    }
+    if (profilePane) {
+      revealMyovrTab(get('[data-profile-shortcut][aria-pressed="true"]'));
+      if (profilePane === 'preferences') revealMyovrTab(get('[data-preference-shortcut][aria-current="page"]'));
     }
     window.dispatchEvent(new CustomEvent('myovr:view-changed', { detail: { view: profilePane || visibleView } }));
   }
