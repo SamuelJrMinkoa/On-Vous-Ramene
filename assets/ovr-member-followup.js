@@ -25,9 +25,12 @@
         <p data-followup-count></p>
         <form data-followup-form>
           <fieldset data-followup-uploads hidden><legend>Ajouter un document</legend>
-            <p>PDF, JPG, PNG ou WebP, jusqu’à 10 Mo.</p>
-            <label>Choisir un fichier<input type="file" data-followup-file accept="application/pdf,image/jpeg,image/png,image/webp"></label>
-            <label>Prendre une photo (sur mobile)<input type="file" data-followup-camera accept="image/jpeg,image/png,image/webp" capture="environment"></label>
+            <p>Choisissez une seule pièce. Formats envoyés : PDF, JPG, PNG ou WebP (10 Mo max.).</p>
+            <div class="ovr-followup-file-options">
+              <label><span>Choisir une photo dans la galerie</span><input type="file" data-followup-gallery accept="image/*"></label>
+              <label><span>Prendre une photo</span><input type="file" data-followup-camera accept="image/*" capture="environment"></label>
+              <label><span>Joindre un document</span><input type="file" data-followup-file accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+            </div>
             <p role="status" data-followup-file-status></p>
             <button type="button" class="ovr-followup-logout" data-followup-replace hidden>Choisir un autre document</button>
           </fieldset>
@@ -42,13 +45,13 @@
     const title = get('#ovr-followup-title'), description = get('#ovr-followup-description');
     const count = get('[data-followup-count]'), status = get('[data-followup-status]');
     const fileStatus = get('[data-followup-file-status]'), form = get('[data-followup-form]');
-    const file = get('[data-followup-file]'), camera = get('[data-followup-camera]');
+    const file = get('[data-followup-file]'), camera = get('[data-followup-camera]'), gallery = get('[data-followup-gallery]');
     const uploads = get('[data-followup-uploads]'), confirm = get('[data-followup-confirm]');
     const replace = get('[data-followup-replace]');
     const confirmWrap = get('[data-followup-confirm-wrap]'), submit = get('[type=submit]');
     const logout = get('[data-followup-logout]');
     let rows = [], current = null, selected = null, drafted = null, pending = false, signingOut = false;
-    let previousFocus = null, working = true, refreshSerial = 0, fallbackInert = [], channel, authSubscription;
+    let previousFocus = null, working = true, refreshSerial = 0, selectionSerial = 0, preparing = false, fallbackInert = [], channel, authSubscription;
     let storage;
     try { storage = window.sessionStorage; } catch {}
     const storageKey = (id) => 'ovr-followup-upload:' + scope + ':' + userId + ':' + id;
@@ -63,12 +66,12 @@
     }
     const forget = (id) => { try { storage?.removeItem(storageKey(id)); } catch {} };
     function controls() {
-      file.disabled = camera.disabled = pending || Boolean(drafted);
+      file.disabled = camera.disabled = gallery.disabled = pending || Boolean(drafted);
       replace.hidden = !drafted;
       replace.disabled = pending;
       confirm.disabled = pending;
-      submit.disabled = pending;
-      submit.textContent = pending ? 'Enregistrement…' : 'Envoyer ma réponse';
+      submit.disabled = pending || preparing;
+      submit.textContent = pending ? 'Enregistrement…' : preparing ? 'Préparation de la photo…' : 'Envoyer ma réponse';
       logout.disabled = signingOut;
     }
 
@@ -104,7 +107,7 @@
       }
       if (current?.id !== next.id) {
         form.reset();
-        selected = null;
+        selectionSerial++; preparing = false; selected = null;
         drafted = savedUpload(next.id);
         status.textContent = '';
         fileStatus.textContent = drafted ? 'Document déjà téléversé : vous pouvez renvoyer votre réponse.' : '';
@@ -134,30 +137,66 @@
       } catch { /* Keep the last verified state; retry on focus, realtime or polling. */ }
     }
 
-    function choose(input, alternate) {
-      input.addEventListener('change', () => {
+    async function convertPhoto(original) {
+      if (original.size > 30 * 1024 * 1024) throw new Error('Photo too large');
+      const url = URL.createObjectURL(original);
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error('Invalid photo');
+        const canvas = document.createElement('canvas');
+        const ratio = Math.min(1, 2600 / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+        const ctx = canvas.getContext('2d', {alpha: false});
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .87));
+        if (!blob?.size || blob.size > 10 * 1024 * 1024 || blob.type !== 'image/jpeg') throw new Error('Invalid photo conversion');
+        return new File([blob], (original.name.replace(/\.[^.]*$/, '') || 'photo') + '.jpg', { type: 'image/jpeg' });
+      } finally { URL.revokeObjectURL(url); }
+    }
+
+    function choose(input, photoOnly = false) {
+      input.addEventListener('change', async () => {
         if (pending || drafted) return;
         const next = input.files?.[0];
         if (!next) return;
-        alternate.value = '';
-        status.textContent = '';
-        if (!allowed[next.type] || next.size < 1 || next.size > 10 * 1024 * 1024) {
-          input.value = '';
-          selected = null;
-          fileStatus.textContent = 'Choisissez un PDF, JPG, PNG ou WebP de 10 Mo maximum.';
-          return;
+        const serial = ++selectionSerial;
+        const requestId = current?.id;
+        [file, camera, gallery].filter(other => other !== input).forEach(other => { other.value = ''; });
+        selected = null; preparing = false; status.textContent = '';
+        const validSelection = () => working && serial === selectionSerial && current?.id === requestId;
+        try {
+          const direct = allowed[next.type] && (next.type !== 'application/pdf' || !photoOnly) && next.size > 0 && next.size <= 10 * 1024 * 1024;
+          if (direct) { selected = next; }
+          else {
+            if (!photoOnly || !next.size || (!next.type.startsWith('image/') && !/\.hei[cf]$/i.test(next.name))) throw new Error('Unsupported');
+            preparing = true; controls();
+            fileStatus.textContent = 'Préparation de la photo…';
+            const photo = await convertPhoto(next);
+            if (!validSelection()) return;
+            selected = photo;
+          }
+          fileStatus.textContent = 'Pièce sélectionnée : ' + selected.name;
+        } catch {
+          if (!validSelection()) return;
+          input.value = ''; selected = null;
+          fileStatus.textContent = photoOnly ? 'Cette photo ne peut pas être lue ici. Essayez en JPG, PNG ou WebP.' : 'Choisissez un PDF, JPG, PNG ou WebP de 10 Mo maximum.';
+        } finally {
+          if (validSelection()) { preparing = false; controls(); }
         }
-        selected = next;
-        fileStatus.textContent = 'Document sélectionné : ' + next.name;
       });
     }
-    choose(file, camera);
-    choose(camera, file);
+    choose(file);
+    choose(camera, true);
+    choose(gallery, true);
     replace.addEventListener('click', () => {
       if (!working || !current || pending || !drafted) return;
       forget(current.id);
       drafted = selected = null;
-      file.value = camera.value = '';
+      file.value = camera.value = gallery.value = '';
       fileStatus.textContent = 'Choisissez le nouveau document.';
       status.textContent = '';
       controls();
@@ -167,7 +206,7 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const request = current;
-      if (!working || !request || pending) return;
+      if (!working || !request || pending || preparing) return;
       if (request.require_document && !selected && !drafted) {
         status.textContent = 'Ajoutez le document demandé avant d’envoyer.';
         file.focus();
