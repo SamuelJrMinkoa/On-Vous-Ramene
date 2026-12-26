@@ -7,7 +7,7 @@
  menu.addEventListener("click",()=>toggleMenu(!app.classList.contains("sidebar-open")));backdrop.addEventListener("click",()=>toggleMenu(false));
  document.addEventListener("keydown",event=>{if(event.key==="Escape")toggleMenu(false);});
  const views=Array.from(document.querySelectorAll("[data-driver-view]"));
- let myovrRequests=null;
+ let myovrRequests=null, driverDossier=null;
  for(const button of views)button.addEventListener("click",()=>{const view=button.dataset.driverView;
    if(view==="requests"&&!myovrRequests)return;
    document.querySelectorAll("[data-driver-panel]").forEach(panel=>{panel.hidden=panel.dataset.driverPanel!==view;});
@@ -19,7 +19,7 @@
  function unavailable(){heading.textContent="Accès indisponible";status.textContent="Votre profil n’a pas pu être vérifié. Réessayez depuis la connexion chauffeur.";back.hidden=false;}
  if(!cfg?.url||!cfg?.anonKey||!window.supabase){unavailable();return;}
  const client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{storageKey:"ovr-driver-"+new URL(cfg.url).hostname+"-auth",detectSessionInUrl:false}});
- const go=()=>{myovrRequests?.stop();myovrRequests=null;location.replace("/espace-chauffeur");};
+ const go=()=>{driverDossier?.stop();myovrRequests?.stop();myovrRequests=null;location.replace("/espace-chauffeur");};
  client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")go();});
  logout.addEventListener("click",async()=>{
  if(logout.disabled||!await (window.OVRConfirmLogout?.ask({scope:"driver",trigger:logout}) ?? window.confirm("Confirmer la déconnexion de votre espace chauffeur ?")))return;
@@ -41,6 +41,7 @@
    if(data.state==="suspended"){
       badge.textContent="Profil suspendu";heading.textContent="Votre accès chauffeur est suspendu";status.textContent="Contactez OVR pour en savoir plus.";return;
    }
+   driverDossier=window.OVRDriverSelfDossier?.attach(client,sessionInfo.session.user?.id);
    if(data.state==="pending")window.OVRDriverLicenseUpload?.mount(client);
    if(data.state==="pending"&&data.photo_status==="rejected"){
      badge.textContent="Action requise";heading.textContent="Votre photo doit être remplacée";
