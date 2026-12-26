@@ -99,3 +99,17 @@
 @media(max-width:680px){
  .driver-onboarding-page #driver-invite-missions .driver-mission-list{grid-template-columns:minmax(0,1fr)}
 }
+
+.driver-onboarding-page #driver-myovr-confirm .driver-step-actions{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .9rem;max-width:none
+}
+.driver-onboarding-page #driver-myovr-confirm .driver-step-actions a.driver-step-back{
+  display:inline-flex;align-items:center;justify-content:flex-start;width:max-content;max-width:100%;
+  border:0;background:transparent;box-shadow:none;border-radius:0;padding:.35rem .1rem;
+  color:#173e66;-webkit-text-fill-color:#173e66;text-decoration:underline;text-underline-offset:.2em;
+  white-space:nowrap;min-height:44px;
+}
+@media(max-width:680px){
+ .driver-onboarding-page #driver-myovr-confirm .driver-step-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .driver-onboarding-page #driver-myovr-confirm .driver-step-actions button{width:100%;margin:0;min-height:48px}
+}
