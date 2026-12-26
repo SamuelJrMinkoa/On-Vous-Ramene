@@ -68,7 +68,7 @@
   const normalizedFaq=faq.map(item=>({item, keys:item[2].map(clean)}));
   const chauffeurProfile = [
     'chauffeur-profile', '', [],
-    'Ouvrez « Mes réservations » et retrouvez votre course. Le bloc « Votre chauffeur » montre son prénom et sa photo lorsque la course est confirmée et qu’un chauffeur avec un portrait validé vous a été attribué. Si le bloc n’apparaît pas et que votre départ approche, contactez OVR sur WhatsApp.',
+    'Oui. Une fois votre réservation confirmée et votre chauffeur attribué, vous recevez son prénom et sa photo dans l’e-mail de confirmation. Vous les retrouvez aussi dans « Mes réservations », sous « Votre chauffeur ».',
     'Voir mes réservations', 'bookings',
   ];
   function asksAboutChauffeurProfile(plain) {
@@ -77,6 +77,38 @@
       || /\b(?:qui va me conduire|qui va me ramener|qui va me raccompagner|qui est (?:mon|le) (?:chauffeur|voiturier))\b/.test(plain);
   }
 
+  const changeChauffeur = [
+    'change-chauffeur', '', [],
+    'Si vous ne souhaitez pas être pris en charge par le chauffeur attribué, contactez un opérateur OVR sur WhatsApp avec votre référence de réservation. Si vous ne vous sentez pas en sécurité, ne montez pas dans le véhicule. L’équipe vérifiera si un autre chauffeur peut prendre la course.',
+    null, null,
+  ];
+  const lateChauffeur = [
+    'late-chauffeur', '', [],
+    'Si votre chauffeur n’est pas arrivé à l’heure prévue, vérifiez d’abord le statut de la course dans « Mes réservations ». Contactez ensuite OVR sur WhatsApp avec votre référence pour que l’équipe puisse vérifier la situation.',
+    'Voir mes réservations', 'bookings',
+  ];
+  const naturalRoutes = [
+    [/\b(?:refuser|changer|remplacer|un autre|une autre|pas avec ce|pas avec cette)\b.{0,30}\b(?:chauffeur|chauffeuse|voiturier|voituriere)\b|\b(?:chauffeur|chauffeuse|voiturier|voituriere)\b.{0,35}\b(?:me fait peur|pas confiance|pas a l aise|pas en securite)\b/, changeChauffeur],
+    [/\b(?:chauffeur|chauffeuse|voiturier|voituriere)\b.{0,25}\b(?:en retard|pas arrive|pas venue|n est pas la|est pas la|je l attends)\b|\b(?:j attends toujours|je ne vois pas)\b.{0,20}\b(?:chauffeur|voiturier)\b/, lateChauffeur],
+    [/\b(?:changer|modifier|decaler|reporter)\b.{0,20}\b(?:heure|horaire|creneau|date|depart|prise en charge)\b|\b(?:annuler|annulation)\b.{0,24}\b(?:course|trajet|reservation|commande)\b/, 'annulation'],
+    [/\b(?:payer|regler|paiement)\b.{0,24}\b(?:carte|especes|liquide|sur place|en ligne|avant la course)\b|\b(?:vous prenez|vous acceptez)\b.{0,18}\b(?:cb|les especes|la carte|le liquide)\b/, 'paiement'],
+    [/\b(?:combien de temps|dans combien de temps|combien d heures)\b.{0,28}\b(?:avant|reserver|commander|prevenir)\b|\b(?:pour tout de suite|pour maintenant|a la derniere minute)\b/, 'délai'],
+    [/\b(?:prix|combien ca coute|combien coute|a combien revient|combien je vais payer|avoir un devis|connaitre le tarif)\b/, 'tarif'],
+    [/\b(?:sans moi|sans passager|juste ma voiture|ma voiture seule|recuperer mes cles|rouler a ma place|rentrer avec ma voiture)\b/, 'service'],
+    [/\b(?:vous intervenez|vous venez|vous desservez|vous couvrez|vous travaillez ou|jusqu ou allez vous)\b/, 'zone'],
+    [/\b(?:ou en est|vous avez confirme|est ce confirme|est elle confirmee|toujours pas de confirmation|j ai pas recu de confirmation)\b/, 'suivi'],
+    [/\b(?:comment (?:je )?(?:reserver|reserve|commander|commande)|comment (?:est ce que je )?fais pour (?:reserver|commander)|je veux (?:reserver|commander)|prendre une course)\b/, 'réserver'],
+  ];
+  let lastTopic = '';
+  function matchNaturalQuestion(plain) {
+    const topic = (naturalRoutes[0][0].test(plain) ? changeChauffeur : null)
+      || (naturalRoutes[1][0].test(plain) ? lateChauffeur : null)
+      || (asksAboutChauffeurProfile(plain) ? chauffeurProfile : null);
+    if (topic) return topic;
+    if (lastTopic === 'chauffeur-profile' && /^(?:et )?(?:sa photo|son prenom|son profil|quelles (?:infos|informations)|par mail|quand exactement|ou le voir)$/.test(plain)) return chauffeurProfile;
+    const match = naturalRoutes.slice(2).find(([pattern])=>pattern.test(plain))?.[1];
+    return typeof match === 'string' ? faq.find(item=>item[0]===match) : match;
+  }
   const suggested = ['réserver','tarif','suivi'];
   let started = false, allowed = true;
   function message(text, mine = false, action = null, offerOperator = false) {
@@ -129,7 +161,7 @@
     return true;
   }
   function reply(plain, chosen) {
-    let entry=chosen || (asksAboutChauffeurProfile(plain) ? chauffeurProfile : null);
+    let entry=chosen || matchNaturalQuestion(plain);
     if (!entry) {
       let best=0;
       const searchable=' '+plain+' ';
@@ -139,7 +171,8 @@
         if(score>best){ best=score; entry=row.item; }
       }
     }
-    if(entry)message(entry[3],false,entry[0]==='assistance'?null:[entry[4],entry[5]],entry[0]==='assistance');
+    lastTopic = entry?.[0] || '';
+    if(entry)message(entry[3],false,entry[4]&&entry[0]!=='assistance'?[entry[4],entry[5]]:null,['assistance','change-chauffeur','late-chauffeur'].includes(entry[0]));
     else if (/^(bonjour|salut|bonsoir|coucou)$/.test(plain)) message('Bonjour ! Je peux vous guider pour une réservation, un tarif, un paiement ou votre compte myOVR.');
     else if (/^merci(?: beaucoup)?$/.test(plain)) message('Avec plaisir !');
     else message('Je n’ai pas de réponse sûre à votre question. Voulez-vous parler à un opérateur OVR sur WhatsApp ?',false,null,true);
@@ -194,6 +227,6 @@
   });
   window.addEventListener('myovr:quokka-preference',event=>setAllowed(event.detail?.enabled!==false));
   window.addEventListener('myovr:signed-out',()=>{
-    started=false;clearThinking();reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();choices.hidden=false;form.reset();
+    started=false;lastTopic='';clearThinking();reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();choices.hidden=false;form.reset();
   });
 })();
