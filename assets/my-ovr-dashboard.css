@@ -392,3 +392,27 @@
 
 /* Use the same body face as OVR without changing the app’s sizing. */
 #account-dashboard.myovr-app {font-family:var(--font-body)}
+
+#account-dashboard [data-myovr-panel="booking"] .myovr-booking-trip-addresses.is-estimate-required {
+  padding:0;
+  border:0;
+  background:transparent;
+}
+#account-dashboard [data-myovr-panel="booking"] .is-estimate-required #myovr-trip-open-simulation {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:64px;
+  padding:13px 18px;
+  border:1px solid #65ccf2;
+  border-radius:15px;
+  background:#10294b !important;
+  color:#fff !important;
+  font-size:clamp(1.05rem,2.4vw,1.22rem);
+  font-weight:800;
+  line-height:1.28;
+  text-align:center;
+}
+#account-dashboard [data-myovr-panel="booking"] .is-estimate-required #myovr-trip-open-simulation:hover {background:#16456d !important}
+#account-dashboard [data-myovr-panel="booking"] .is-estimate-required #myovr-trip-open-simulation:focus-visible {outline:3px solid #078bc3;outline-offset:3px}

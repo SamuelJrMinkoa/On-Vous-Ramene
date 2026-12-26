@@ -8,7 +8,7 @@
   <meta name="description" content="Accédez à votre espace personnel OVR.">
   <title>Espace personnel — OVR</title>
   <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png">
-  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css?v=myovr-estimate-2">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css?v=estimate-guide-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.runtime.js"></script>
   <script src="assets/supabase-client.js" defer></script>
@@ -16,7 +16,7 @@
   <script src="assets/ovr-idle-timeout.js" defer></script>
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="route-simulator.js" defer></script>
-  <script src="assets/my-ovr-booking.js?v=booking-entry-1" defer></script>
+  <script src="assets/my-ovr-booking.js?v=estimate-guide-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invitation-style-2">
   <script src="assets/myovr-club-events.js?v=invitation-style-2" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
   <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/account-portal.js?v=quokka-visibility-2" defer></script>
@@ -187,8 +187,7 @@
                     <div id="myovr-booking-notice" class="myovr-booking-notice" role="status" aria-live="polite"></div>
                   </div>
                   <section class="myovr-card myovr-booking-details">
-                    <section class="myovr-booking-trip-addresses" aria-label="Adresses du trajet">
-                      <p id="myovr-trip-simulation-note">Avant de poursuivre votre réservation, indiquez vos adresses de départ et d’arrivée sur la carte de l’accueil pour obtenir une estimation.</p>
+                    <section class="myovr-booking-trip-addresses is-estimate-required" aria-label="Adresses du trajet">
                       <dl id="myovr-trip-selected-addresses" hidden><div><dt>Adresse de départ</dt><dd id="myovr-trip-summary-origin"></dd></div><div><dt>Adresse d’arrivée</dt><dd id="myovr-trip-summary-destination"></dd></div></dl>
                       <button type="button" class="myovr-button myovr-button-secondary" id="myovr-trip-open-simulation" data-myovr-view="overview">Estimer mon trajet sur la carte</button>
                     </section>

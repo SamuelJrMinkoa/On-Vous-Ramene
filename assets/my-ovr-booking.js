@@ -9,7 +9,6 @@
   const inputs = { origin: form.elements.origin, destination: form.elements.destination };
   const chosen = {};
   const tripSummary = form.querySelector('#myovr-trip-selected-addresses');
-  const tripPrompt = form.querySelector('#myovr-trip-simulation-note');
   const tripLink = form.querySelector('#myovr-trip-open-simulation');
   const tripOrigin = form.querySelector('#myovr-trip-summary-origin');
   const tripDestination = form.querySelector('#myovr-trip-summary-destination');
@@ -101,9 +100,10 @@
   }
   function syncTripSummary() {
     const hasAddresses = Boolean(chosen.origin && chosen.destination);
-    if (!tripSummary || !tripPrompt || !tripLink || !tripOrigin || !tripDestination) return;
-    tripSummary.hidden = !hasAddresses;
-    tripPrompt.hidden = Boolean(points?.quoteReady);
+    if (!tripSummary || !tripLink || !tripOrigin || !tripDestination) return;
+    const hasEstimate = Boolean(points?.quoteReady);
+    tripSummary.hidden = !hasAddresses || !hasEstimate;
+    tripPrompt.closest('.myovr-booking-trip-addresses')?.classList.toggle('is-estimate-required', !hasEstimate);
     tripOrigin.textContent = hasAddresses ? chosen.origin.label : '';
     tripDestination.textContent = hasAddresses ? chosen.destination.label : '';
     tripLink.textContent = points?.quoteReady ? 'Modifier le trajet dans l’accueil' : 'Estimer mon trajet sur la carte';
