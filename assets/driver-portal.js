@@ -7,7 +7,7 @@
   const secretCheck=document.getElementById("driver-secret-check");
   const secretSetup=document.getElementById("driver-secret-setup");
   const secretQuestion=document.getElementById("driver-secret-question");
-  const questions={"premier_amour":"Quel était le prénom de votre première copine ?","animal":"Quel était le nom de votre premier animal de compagnie ?","equipe":"Quelle est votre équipe sportive préférée ?","pays":"Quel est le premier pays que vous avez visité ?","film":"Quel est votre film ou série préféré ?","voiture":"Quelle était la marque de votre première voiture ?"};
+  const questions={"premier_amour":"Quel était le prénom de votre première copine ?","animal":"Quel était le nom de votre premier animal de compagnie ?","equipe":"Quelle est votre équipe sportive préférée ?","pays":"Quel est le premier pays que vous avez visité ?","film":"Quel est votre film ou série préféré ?","voiture":"Quelle était la marque de votre première voiture ?","phrase_film": "Quel titre donneriez-vous à un film imaginaire ?", "phrase_aventure": "Comment commencerait votre récit d’aventure imaginaire ?", "phrase_devise": "Quelle devise inventeriez-vous pour une équipe fictive ?", "phrase_cafe": "Quel slogan inventeriez-vous pour un café imaginaire ?", "phrase_carnet": "Quelle phrase écririez-vous dans un carnet secret ?", "phrase_cle": "Quelle formule inventeriez-vous pour ouvrir une porte magique ?"};
   const cfg = window.OVR_SUPABASE_CONFIG;
   if (!cfg?.url || !cfg?.anonKey || !window.supabase) {
     status.textContent = "Le service de connexion est momentanément indisponible.";
