@@ -1,0 +1,147 @@
+(() => {
+  'use strict';
+  const widget = document.querySelector('[data-quokka-help]');
+  if (!widget) return;
+  const launch = widget.querySelector('.myovr-quokka-launch');
+  const dialog = widget.querySelector('dialog');
+  const form = widget.querySelector('form');
+  const input = form.elements.question;
+  const log = widget.querySelector('.myovr-quokka-log');
+  const choices = widget.querySelector('.myovr-quokka-suggestions');
+  const scroll = widget.querySelector('.myovr-quokka-scroll');
+  const closing = widget.querySelector('[data-quokka-close]');
+  const welcome = [
+    'Bonjour ! Comment puis-je vous aider aujourd’hui ?',
+    'Une question sur votre prochain trajet ?',
+    'Prêt à commander votre chauffeur ? Je peux vous guider.',
+    'Besoin d’un coup de main sur myOVR ?',
+    'On regarde ensemble comment préparer votre trajet ?',
+  ];
+  const faq = [
+    ['réserver','Comment réserver ?', ['reserver','reservation','commander','demande','faire venir','comment faire'],
+      'Sur l’accueil myOVR, choisissez votre départ et votre arrivée pour obtenir une estimation. Touchez ensuite « Commander la course », choisissez le service et l’horaire, puis envoyez votre demande. Elle n’est confirmée qu’une fois acceptée par OVR.', 'Faire une estimation', 'overview'],
+    ['tarif','Combien coûte une course ?', ['tarif','prix','cout','coute','combien','estimation','devis','montant'],
+      'Le montant estimé s’affiche après avoir saisi vos deux adresses sur l’accueil. Vous pouvez voir le tarif avant d’envoyer votre demande.', 'Estimer mon trajet','overview'],
+    ['suivi','Où en est ma réservation ?', ['statut','suivi','ou en est','en cours','confirmee','confirme','refusee','chauffeur arrive','ou est mon','retard','acceptee','attente'],
+      'Le dernier statut de votre demande est dans « Mes réservations ». Lorsqu’une course est acceptée, vous y retrouvez le profil du chauffeur attribué. Si le départ approche et que vous avez un doute, contactez un opérateur OVR sur WhatsApp.', 'Voir mes réservations','bookings'],
+    ['paiement','Comment régler ma course ?', ['paiement','payer','regler','especes','liquide','stripe','carte bancaire','cb','carte bleue','carte de credit','en ligne'],
+      'Les moyens disponibles s’affichent au moment de votre réservation. Le parcours propose actuellement la carte bancaire ou les espèces sur place. Vérifiez le moyen indiqué dans votre récapitulatif.', 'Voir mes réservations','bookings'],
+    ['annulation','Comment annuler ?', ['annuler','annulation','annulee','modifier ma reservation','modifier ma course','changer mon horaire','decaler','reporter','remboursement','rembourser'],
+      'Ouvrez la course dans « Mes réservations ». Si l’annulation est disponible, son bouton apparaît dans le détail. Pour un changement d’horaire ou si vous n’y trouvez pas l’action recherchée, contactez OVR sur WhatsApp avec votre numéro de réservation.', 'Voir mes réservations','bookings'],
+    ['délai','Combien de temps à l’avance ?', ['combien de temps','avance','derniere minute','maintenant','ce soir','delai','minimum','disponibilite','heures avant'],
+      'La réservation myOVR doit être faite au moins deux heures avant l’heure de prise en charge souhaitée. La course reste soumise à confirmation.', 'Préparer un trajet','overview'],
+    ['service','Est-ce ma voiture qui est conduite ?', ['comment ca marche','c est quoi','ma voiture','mon vehicule','mon auto','passager','seule','sans moi','deplacer','raccompagn','cles','voiturier conduit'],
+      'Avec « Moi et ma voiture », un chauffeur vous ramène au volant de votre voiture pendant que vous êtes passager. Si vous choisissez « Ma voiture uniquement », précisez où récupérer les clés et qui les remettra au chauffeur.', 'Voir les services OVR','overview'],
+    ['zone','Intervenez-vous à mon adresse ?', ['zone','ville','clermont','alentours','a mon adresse','secteur','desserv','hors zone','adresse de depart'],
+      'Saisissez les adresses de départ et d’arrivée dans l’estimation myOVR. C’est le moyen de vérifier si ce trajet peut faire l’objet d’une demande.', 'Vérifier mon trajet','overview'],
+    ['facture','Où retrouver ma facture ?', ['facture','recu','justificatif','facturation'],
+      'Retrouvez vos documents disponibles dans « Mes factures ». Si le document attendu ne s’affiche pas, contactez l’équipe OVR avec la référence de la course.', 'Mes factures','invoices'],
+    ['préférences','Comment gérer mes adresses et mes voitures ?', ['adresse favorite','mes adresses','favoris','ajouter un vehicule','ajouter une voiture','mes voitures','preferences','favori'],
+      'Dans « Mes préférences », vous pouvez gérer vos adresses favorites, vos voitures, et vos choix de voiturier et de service. Ces informations peuvent être reprises lors de votre prochaine réservation.', 'Mes préférences','preferences'],
+    ['profil','Comment changer mes coordonnées ?', ['mot de passe','profil','coordonnees','telephone','photo','adresse e-mail','adresse email','google','deconnect','securite','session'],
+      'Ouvrez « Mon profil » pour retrouver vos informations et changer votre mot de passe. « Connexion et sécurité » sert à gérer vos identifiants ; « Sessions » affiche les connexions à votre compte.', 'Mon profil','profile'],
+    ['notifications','Comment changer mes notifications ?', ['notification','notifications','communication','push','sms','courriel','e mail','email de reservation'],
+      'Ouvrez « Notifications » pour régler les e-mails facultatifs. Le suivi « En cours d’étude » peut être coupé ; les confirmations et messages de sécurité restent envoyés. Les SMS et le push ne sont pas disponibles.', 'Mes notifications','notifications'],
+    ['entreprise','J’ai reçu une invitation de mon entreprise', ['entreprise','invitation','evenement','code entreprise','service entreprise'],
+      'Retrouvez les invitations et les courses associées dans « Mes réservations », sous « Mes événements d’entreprise ». Suivez les étapes de l’invitation avant de demander votre trajet.', 'Mes réservations','bookings'],
+    ['assistance','Comment contacter OVR ?', ['humain','assistance','aide','contact','equipe','urgent','probleme','reclamation','perdu','objet','assurance','accident'],
+      'Je peux vous mettre en contact avec l’équipe OVR sur WhatsApp. Si votre question porte sur une course, précisez sa référence, sans envoyer de mot de passe ni de données bancaires.', 'Aide et assistance','support'],
+  ];
+  const clean = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const normalizedFaq=faq.map(item=>({item, keys:item[2].map(clean)}));
+  const suggested = ['réserver','tarif','suivi','paiement','annulation','service'];
+  let started = false, allowed = true, greetingIndex = -1;
+  function message(text, mine = false, action = null, offerOperator = false) {
+    const row = document.createElement('div');
+    row.className='myovr-quokka-message'+(mine?' is-mine':'');
+    const words=document.createElement('p'); words.textContent=text; row.append(words);
+    if (action) {
+      const shortcut=document.createElement('button'); shortcut.type='button'; shortcut.textContent=action[0];
+      shortcut.className='myovr-quokka-shortcut';
+      shortcut.addEventListener('click', () => {
+        dialog.close();
+        const target=[...document.querySelectorAll('#account-dashboard [data-myovr-view]')]
+          .find(node=>node.dataset.myovrView===action[1]);
+        target?.click();
+      });
+      row.append(shortcut);
+    }
+    if (offerOperator) {
+      const operator=widget.querySelector('[data-quokka-whatsapp]').cloneNode(true);
+      operator.removeAttribute('data-quokka-whatsapp');
+      operator.className='myovr-quokka-operator';
+      row.append(operator);
+    }
+    log.append(row);
+    while(log.children.length>42) log.firstElementChild.remove();
+    scroll.scrollTop=scroll.scrollHeight;
+  }
+  function answer(question, chosen = null) {
+    const plain=clean(question); if(!plain)return;
+    message(question,true);
+    let entry=chosen;
+    if (!entry) {
+      let best=0;
+      const searchable=' '+plain+' ';
+      for(const row of normalizedFaq) {
+        const candidates=row.keys.filter(key=>searchable.includes(' '+key+' ') || (key.length>=7&&searchable.includes(' '+key)));
+        const score=Math.max(0,...candidates.map(key=>key.includes(' ')?key.split(' ').length*10+key.length:5+key.length));
+        if(score>best){ best=score; entry=row.item; }
+      }
+    }
+    if(entry)message(entry[3],false,entry[0]==='assistance'?null:[entry[4],entry[5]],entry[0]==='assistance');
+    else if (/^(bonjour|salut|bonsoir|coucou)$/.test(plain)) message('Bonjour ! Je peux vous guider pour une réservation, un tarif, un paiement ou votre compte myOVR.');
+    else if (/^merci(?: beaucoup)?$/.test(plain)) message('Avec plaisir !');
+    else message('Je n’ai pas de réponse sûre à votre question. Voulez-vous parler à un opérateur OVR sur WhatsApp ?',false,null,true);
+  }
+  for(const id of suggested){
+    const item=faq.find(entry=>entry[0]===id);
+    const button=document.createElement('button');button.type='button';button.textContent=item[1];button.addEventListener('click',()=>answer(item[1],item));choices.append(button);
+  }
+  function init() {
+    if(started)return;
+    started=true;
+    let previous=greetingIndex;
+    try{const saved=localStorage.getItem('myovr-quokka-last-welcome');if(saved!==null)previous=Number(saved);}catch(_){}
+    const available=welcome.map((_,i)=>i).filter(i=>i!==previous);
+    greetingIndex=available[Math.floor(Math.random()*available.length)];
+    try{localStorage.setItem('myovr-quokka-last-welcome',String(greetingIndex));}catch(_){}
+    widget.querySelector('[data-quokka-greeting]').textContent=welcome[greetingIndex];
+    widget.classList.remove('has-opened');
+    widget.hidden=!allowed;
+  }
+  launch.addEventListener('click',()=>{
+    if(!started||dialog.open)return;
+    if(!log.childElementCount)message(welcome[greetingIndex]+' Vous pouvez choisir une question ou m’écrire.');
+    dialog.show();
+    widget.classList.add('has-opened');launch.setAttribute('aria-expanded','true');
+    closing.focus({preventScroll:true});
+  });
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const question=input.value.trim().slice(0,240);
+    if(!question)return;
+    input.value='';answer(question);input.focus({preventScroll:true});
+  });
+  closing.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();dialog.close();}
+  });
+  dialog.addEventListener('close',()=>{
+    launch.setAttribute('aria-expanded','false');
+    if(started&&allowed)launch.focus({preventScroll:true});
+  });
+  function setAllowed(enabled) {
+    allowed=enabled;
+    widget.hidden=!started||!allowed;
+    if(!allowed&&dialog.open)dialog.close();
+  }
+  window.addEventListener('myovr:ready',event=>{
+    setAllowed(event.detail?.preferences?.profile_settings?.quokka_help!==false);
+    init();
+  });
+  window.addEventListener('myovr:quokka-preference',event=>setAllowed(event.detail?.enabled!==false));
+  window.addEventListener('myovr:signed-out',()=>{
+    started=false;widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();form.reset();
+  });
+})();

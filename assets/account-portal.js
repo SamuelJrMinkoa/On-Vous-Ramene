@@ -167,6 +167,31 @@
     }
   });
 
+  let quokkaPreferencePending=false;
+  function showQuokkaPreference(preferences) {
+    const field=get('[data-myovr-quokka-switch]');
+    const enabled=preferences?.profile_settings?.quokka_help !== false;
+    if (field) { field.checked=enabled; field.disabled=quokkaPreferencePending; }
+    window.dispatchEvent(new CustomEvent('myovr:quokka-preference',{detail:{enabled}}));
+  }
+  get('[data-myovr-quokka-switch]')?.addEventListener('change',async (event)=>{
+    const field=event.currentTarget, status=get('[data-quokka-setting-status]');
+    if (!activeUser || quokkaPreferencePending) return;
+    const owner=activeUser.id, enabled=field.checked;
+    quokkaPreferencePending=true;field.disabled=true;
+    status.textContent='Enregistrement…';
+    window.dispatchEvent(new CustomEvent('myovr:quokka-preference',{detail:{enabled}}));
+    try {
+      await savePreferences({profile_settings:{...(customerPreferences?.profile_settings||{}),quokka_help:enabled}});
+      if (activeUser?.id===owner) status.textContent=enabled?'Aide du quokka activée.':'Aide du quokka désactivée.';
+    } catch (_) {
+      if (activeUser?.id===owner) status.textContent='Impossible d’enregistrer le choix. Le réglage précédent a été rétabli.';
+    } finally {
+      quokkaPreferencePending=false;
+      if (activeUser?.id===owner) { showQuokkaPreference(customerPreferences); field.focus({preventScroll:true}); }
+    }
+  });
+
   function applyTheme(theme) {
     const selected = themeNames.has(theme) ? theme : 'normal';
     dashboard.dataset.theme = selected;
@@ -699,6 +724,7 @@
     renderQuestionnaireAvailability();
     applyTheme(preferences.appearance_theme);
     applyCommunicationConsent(preferences);
+    showQuokkaPreference(preferences);
       const profileSettings = preferences.profile_settings || {};
       const preferenceForm = get('#myovr-preferences-form');
       const savedService=preferences.onboarding_answers?.main_service;
