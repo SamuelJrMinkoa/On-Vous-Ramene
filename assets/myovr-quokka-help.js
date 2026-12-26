@@ -64,7 +64,7 @@
   ];
   const clean = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const normalizedFaq=faq.map(item=>({item, keys:item[2].map(clean)}));
-  const suggested = ['réserver','tarif','suivi','paiement','annulation','service'];
+  const suggested = ['réserver','suivi'];
   let started = false, allowed = true;
   function message(text, mine = false, action = null, offerOperator = false) {
     const row = document.createElement('div');
@@ -93,6 +93,7 @@
   }
   function answer(question, chosen = null) {
     const plain=clean(question); if(!plain)return;
+    choices.hidden = true;
     message(question,true);
     let entry=chosen;
     if (!entry) {
@@ -123,14 +124,17 @@
     widget.hidden=!allowed;
     showIntro();
   }
-  launch.addEventListener('click',()=>{
-    if(!started||dialog.open)return;
+  function openConversation(){
+    if(!started||!allowed||dialog.open)return;
     reduceIntro();
-    if(!log.childElementCount)message(greeting+' Vous pouvez choisir une question ou nous écrire.');
+    if(!log.childElementCount)message(greeting+' Comment pouvons-nous vous aider ?');
     dialog.show();
     launch.setAttribute('aria-expanded','true');
-    closing.focus({preventScroll:true});
-  });
+    const target = window.matchMedia('(hover: hover) and (pointer: fine)').matches ? input : closing;
+    target.focus({preventScroll:true});
+  }
+  launch.addEventListener('click',openConversation);
+  intro.querySelector('[data-quokka-intro-open]').addEventListener('click',openConversation);
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const question=input.value.trim().slice(0,240);
@@ -156,6 +160,6 @@
   });
   window.addEventListener('myovr:quokka-preference',event=>setAllowed(event.detail?.enabled!==false));
   window.addEventListener('myovr:signed-out',()=>{
-    started=false;reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();form.reset();
+    started=false;reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();choices.hidden=false;form.reset();
   });
 })();

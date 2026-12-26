@@ -25,77 +25,84 @@
 .myovr-quokka-launch img {
   display:block; width:100%; height:auto; filter:drop-shadow(0 5px 8px #08234160);
 }
-.myovr-quokka-intro[hidden],.myovr-quokka-bubbles p[hidden] {display:none!important}
+.myovr-quokka-intro[hidden],.myovr-quokka-line[hidden] {display:none!important}
 .myovr-quokka-intro {
   position:relative; max-width:min(266px,calc(100vw - 28px)); pointer-events:auto;
   max-height:max(72px,calc(100dvh - var(--qh-bottom) - 138px)); overflow:auto;
 }
-.myovr-quokka-bubbles {display:grid; justify-items:end; gap:6px; padding:2px 3px 4px 5px}
-.myovr-quokka-bubbles p {
+#account-dashboard .myovr-quokka-bubbles {
+  display:grid; justify-items:end; gap:6px; padding:2px 3px 4px 5px;
+  max-width:100%; text-align:left; border:0; border-radius:14px; background:transparent; cursor:pointer;
+}
+#account-dashboard .myovr-quokka-bubbles:focus-visible {outline:3px solid #28b2e2;outline-offset:-3px}
+#account-dashboard .myovr-quokka-bubbles:hover .myovr-quokka-line {border-color:#5c9ec4}
+.myovr-quokka-line {
   margin:0; padding:8px 11px; border:1px solid var(--qh-line);
   border-radius:15px 15px 4px 15px; background:var(--qh-panel); color:var(--qh-ink);
   box-shadow:0 2px 8px #08234126; font:750 .86rem/1.35 var(--font-display);
   overflow-wrap:anywhere; animation:qh-arrive .24s ease-out both;
 }
-.myovr-quokka-bubbles p:first-child {padding-right:47px; min-height:38px}
-.myovr-quokka-bubbles p span {font-weight:550; color:var(--qh-muted)}
+.myovr-quokka-line:first-child {padding-right:47px; min-height:38px}
+.myovr-quokka-line span {font-weight:550; color:var(--qh-muted)}
 #account-dashboard .myovr-quokka-intro-close {
   position:absolute; z-index:1; top:0; right:3px; width:42px; height:42px;
   padding:0; background:transparent; color:var(--qh-ink); border:0;
   border-radius:12px; cursor:pointer; font:700 1.25rem/1 var(--font-body);
 }
 @keyframes qh-arrive {from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.myovr-quokka-bubbles p{animation:none}}
+@media(prefers-reduced-motion:reduce){.myovr-quokka-line{animation:none}}
 #account-dashboard .myovr-quokka-launch:focus-visible,
 #account-dashboard .myovr-quokka-dialog :is(button,a,input):focus-visible {outline:3px solid #28b2e2;outline-offset:3px}
 #account-dashboard .myovr-quokka-dialog {
   position:fixed;z-index:16;inset:auto calc(16px + env(safe-area-inset-right)) var(--qh-bottom) auto;
-  width:min(418px,calc(100vw - 26px));height:min(490px,69dvh,calc(100dvh - var(--qh-bottom) - 16px));
+  width:min(440px,calc(100vw - 26px));height:min(620px,80dvh,calc(100dvh - var(--qh-bottom) - 16px));
   max-width:none;max-height:none; margin:0;padding:0;overflow:hidden;
-  border:1px solid var(--qh-line);border-radius:20px;
-  background:var(--qh-panel); color:var(--qh-ink);box-shadow:0 18px 70px #081e4f67;
+  border:1px solid var(--qh-line);border-radius:24px;
+  background:var(--qh-panel); color:var(--qh-ink);box-shadow:0 20px 72px #05132980;
 }
 .myovr-quokka-dialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
-.myovr-quokka-head {display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--qh-pale);border-bottom:1px solid var(--qh-line)}
-.myovr-quokka-head img {object-fit:contain;width:62px;height:48px}
-.myovr-quokka-head h2 {margin:0;color:var(--qh-ink);font:800 1.16rem/1.2 var(--font-display)}
-.myovr-quokka-head p {margin:3px 0 0;color:var(--qh-muted);font-size:.84rem}
+.myovr-quokka-head {display:flex;align-items:center;gap:11px;padding:13px 15px;background:linear-gradient(115deg,#102a50,#173e61);border-bottom:1px solid #477393}
+.myovr-quokka-head img {object-fit:contain;width:64px;height:48px;flex-shrink:0}
+.myovr-quokka-head h2 {margin:0;color:#fff;font:800 1.15rem/1.2 var(--font-display)}
+.myovr-quokka-head p {margin:3px 0 0;color:#d9ebfa;font-size:.81rem}
 #account-dashboard .myovr-quokka-close {
-  margin-left:auto;display:grid;place-items:center;background:transparent;color:var(--qh-ink);
-  border:1px solid var(--qh-line);border-radius:12px;width:44px;height:44px;font-size:1.55rem;cursor:pointer;
+  margin-left:auto;display:grid;place-items:center;background:#ffffff16;color:#fff;
+  border:1px solid #ffffff59;border-radius:14px;width:44px;flex:0 0 44px;height:44px;font-size:1.55rem;cursor:pointer;
 }
-.myovr-quokka-scroll {overflow:auto;overscroll-behavior:contain;padding:13px}
-.myovr-quokka-log {display:grid;gap:9px}
-.myovr-quokka-message {padding:10px 12px;width:fit-content;max-width:95%;border-radius:13px 13px 13px 4px;background:var(--qh-pale);overflow-wrap:anywhere}
-.myovr-quokka-message.is-mine {margin-left:auto;background:#12537c;color:#fff;border-radius:13px 13px 4px}
+.myovr-quokka-scroll {overflow:auto;overscroll-behavior:contain;padding:16px;background:linear-gradient(160deg,var(--qh-pale),var(--qh-panel) 74%)}
+.myovr-quokka-log {display:grid;gap:11px}
+.myovr-quokka-message {padding:11px 14px;width:fit-content;max-width:92%;border:1px solid var(--qh-line);border-radius:17px 17px 17px 5px;background:var(--qh-panel);overflow-wrap:anywhere}
+.myovr-quokka-message.is-mine {margin-left:auto;background:#12537c;border-color:#12537c;color:#fff;border-radius:17px 17px 5px}
 .myovr-quokka-message p {margin:0;font:500 .92rem/1.5 var(--font-body)}
-.myovr-quokka-suggestions {display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.myovr-quokka-suggestions[hidden] {display:none!important}
+.myovr-quokka-suggestions {display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
 #account-dashboard .myovr-quokka-dialog :is(.myovr-quokka-suggestions button,.myovr-quokka-shortcut,.myovr-quokka-operator) {
   display:inline-flex;align-items:center;min-height:44px;padding:5px 10px;
   background:var(--qh-panel);color:var(--qh-accent)!important;border:1px solid var(--qh-line);border-radius:9px;
   font:800 .85rem/1.3 var(--font-display);text-align:left;cursor:pointer;
 }
+#account-dashboard .myovr-quokka-dialog .myovr-quokka-suggestions button {font-size:.79rem;font-weight:650;border-radius:999px;background:transparent;min-height:39px}
 .myovr-quokka-message :is(.myovr-quokka-shortcut,.myovr-quokka-operator) {margin-top:7px}
 #account-dashboard .myovr-quokka-dialog .myovr-quokka-operator {background:#e8fff3;color:#075437!important;border-color:#86c5a5}
-.myovr-quokka-form {display:flex;gap:7px;padding:10px 12px 7px;border-top:1px solid var(--qh-line)}
+.myovr-quokka-form {display:flex;gap:7px;padding:11px 12px 7px;background:var(--qh-panel);border-top:1px solid var(--qh-line)}
 #account-dashboard .myovr-quokka-form input {
-  flex:1;min-width:0;width:100%;min-height:44px;padding:8px;
-  border:1px solid var(--qh-line);border-radius:9px;background:var(--qh-panel);color:var(--qh-ink);font-size:16px;
+  flex:1;min-width:0;width:100%;min-height:46px;padding:8px 11px;
+  border:1px solid var(--qh-line);border-radius:13px;background:var(--qh-pale);color:var(--qh-ink);font-size:16px;
 }
 #account-dashboard .myovr-quokka-form input::placeholder {color:var(--qh-muted)}
-#account-dashboard .myovr-quokka-form button {min-height:44px;padding:6px 10px;border:0;border-radius:9px;background:#12537c;color:#fff;font-weight:800;cursor:pointer}
+#account-dashboard .myovr-quokka-form button {min-height:46px;padding:6px 11px;border:0;border-radius:13px;background:#12537c;color:#fff;font-weight:800;cursor:pointer}
 .myovr-quokka-footer {padding:0 13px 8px;text-align:right}
 .myovr-quokka-footer a {display:inline-flex;align-items:center;min-height:37px;color:var(--qh-accent);font-weight:750;font-size:.81rem;text-decoration:underline}
 .myovr-quokka-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:540px){
-  #account-dashboard .myovr-quokka-dialog {right:calc(10px + env(safe-area-inset-right));width:min(380px,calc(100vw - 20px));height:min(460px,66dvh,calc(100dvh - var(--qh-bottom) - 12px))}
+  #account-dashboard .myovr-quokka-dialog {right:calc(10px + env(safe-area-inset-right));width:min(380px,calc(100vw - 20px));height:min(540px,78dvh,calc(100dvh - var(--qh-bottom) - 12px))}
   .myovr-quokka-dock {right:calc(12px + env(safe-area-inset-right, 0px))}
 }
 
 @media(min-width:950px) and (hover:hover) and (pointer:fine) {
   #account-dashboard .myovr-quokka-launch {width:clamp(182px,15vw,202px)}
   .myovr-quokka-intro {max-width:302px;max-height:max(72px,calc(100dvh - var(--qh-bottom) - 166px))}
-  .myovr-quokka-bubbles p {padding:9px 13px;font-size:.98rem}
-  .myovr-quokka-bubbles p:first-child {padding-right:49px}
+  .myovr-quokka-line {padding:9px 13px;font-size:.98rem}
+  .myovr-quokka-line:first-child {padding-right:49px}
   #account-dashboard:has(.myovr-quokka-help:not([hidden])) > .myovr-main {padding-bottom:calc(220px + env(safe-area-inset-bottom, 0px))}
 }
