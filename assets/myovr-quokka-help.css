@@ -106,3 +106,16 @@
   .myovr-quokka-line:first-child {padding-right:49px}
   #account-dashboard:has(.myovr-quokka-help:not([hidden])) > .myovr-main {padding-bottom:calc(220px + env(safe-area-inset-bottom, 0px))}
 }
+
+.myovr-quokka-thinking {
+  display:flex;align-items:center;width:fit-content;min-height:42px;padding:8px 14px;
+  border:1px solid var(--qh-line);border-radius:16px 16px 16px 5px;
+  color:var(--qh-accent);background:var(--qh-panel);
+}
+.myovr-quokka-dots {display:flex;align-items:center;gap:5px}
+.myovr-quokka-dots i {width:6px;height:6px;border-radius:50%;background:currentColor;animation:qh-thinking 1s ease-in-out infinite}
+.myovr-quokka-dots i:nth-child(2){animation-delay:.13s}
+.myovr-quokka-dots i:nth-child(3){animation-delay:.26s}
+@keyframes qh-thinking {0%,75%,100%{opacity:.55;transform:translateY(0)}35%{opacity:1;transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.myovr-quokka-dots i{animation:none}}
+#account-dashboard .myovr-quokka-form button:disabled {opacity:.65;cursor:default}

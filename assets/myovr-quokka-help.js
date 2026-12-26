@@ -6,6 +6,8 @@
   const dialog = widget.querySelector('dialog');
   const form = widget.querySelector('form');
   const input = form.elements.question;
+  const send = form.querySelector('button[type=submit]');
+  let responseTimer = null, thinking = null;
   const log = widget.querySelector('.myovr-quokka-log');
   const choices = widget.querySelector('.myovr-quokka-suggestions');
   const scroll = widget.querySelector('.myovr-quokka-scroll');
@@ -91,10 +93,31 @@
     while(log.children.length>42) log.firstElementChild.remove();
     scroll.scrollTop=scroll.scrollHeight;
   }
+  function clearThinking(){
+    if(responseTimer!==null)clearTimeout(responseTimer);
+    responseTimer=null;
+    thinking?.remove();
+    thinking=null;
+    send.disabled=false;
+  }
   function answer(question, chosen = null) {
-    const plain=clean(question); if(!plain)return;
+    const plain=clean(question);
+    if(!plain||responseTimer!==null)return false;
     choices.hidden = true;
     message(question,true);
+    thinking=document.createElement('div');
+    thinking.className='myovr-quokka-thinking';
+    thinking.innerHTML='<span class="myovr-quokka-sr">Réponse automatique en préparation…</span><span class="myovr-quokka-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+    log.append(thinking);
+    scroll.scrollTop=scroll.scrollHeight;
+    send.disabled=true;
+    responseTimer=setTimeout(()=>{
+      clearThinking();
+      reply(plain,chosen);
+    },1000+Math.floor(Math.random()*2001));
+    return true;
+  }
+  function reply(plain, chosen) {
     let entry=chosen;
     if (!entry) {
       let best=0;
@@ -138,8 +161,8 @@
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const question=input.value.trim().slice(0,240);
-    if(!question)return;
-    input.value='';answer(question);input.focus({preventScroll:true});
+    if(!question||!answer(question))return;
+    input.value='';input.focus({preventScroll:true});
   });
   closing.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('keydown',event=>{
@@ -160,6 +183,6 @@
   });
   window.addEventListener('myovr:quokka-preference',event=>setAllowed(event.detail?.enabled!==false));
   window.addEventListener('myovr:signed-out',()=>{
-    started=false;reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();choices.hidden=false;form.reset();
+    started=false;clearThinking();reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();choices.hidden=false;form.reset();
   });
 })();
