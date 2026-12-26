@@ -55,7 +55,7 @@
 #account-dashboard .myovr-quokka-dialog :is(button,a,input):focus-visible {outline:3px solid #28b2e2;outline-offset:3px}
 #account-dashboard .myovr-quokka-dialog {
   position:fixed;z-index:16;inset:auto calc(16px + env(safe-area-inset-right)) var(--qh-bottom) auto;
-  width:min(440px,calc(100vw - 26px));height:min(620px,80dvh,calc(100dvh - var(--qh-bottom) - 16px));
+  width:min(440px,calc(100vw - 26px));height:calc(100dvh - var(--qh-bottom) - max(16px,env(safe-area-inset-top,0px)));
   max-width:none;max-height:none; margin:0;padding:0;overflow:hidden;
   border:1px solid var(--qh-line);border-radius:24px;
   background:var(--qh-panel); color:var(--qh-ink);box-shadow:0 20px 72px #05132980;
@@ -95,7 +95,7 @@
 .myovr-quokka-footer a {display:inline-flex;align-items:center;min-height:37px;color:var(--qh-accent);font-weight:750;font-size:.81rem;text-decoration:underline}
 .myovr-quokka-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:540px){
-  #account-dashboard .myovr-quokka-dialog {right:calc(10px + env(safe-area-inset-right));width:min(380px,calc(100vw - 20px));height:min(540px,78dvh,calc(100dvh - var(--qh-bottom) - 12px))}
+  #account-dashboard .myovr-quokka-dialog {right:calc(10px + env(safe-area-inset-right));width:min(380px,calc(100vw - 20px))}
   .myovr-quokka-dock {right:calc(12px + env(safe-area-inset-right, 0px))}
 }
 

@@ -75,7 +75,7 @@
   ];
   const clean = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const normalizedFaq=faq.map(item=>({item, keys:item[2].map(clean)}));
-  const suggested = ['réserver','suivi'];
+  const suggested = ['réserver','tarif','suivi'];
   let started = false, allowed = true;
   function message(text, mine = false, action = null, offerOperator = false) {
     const row = document.createElement('div');
