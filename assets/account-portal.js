@@ -774,6 +774,25 @@
 
 
 
+  const wrongClubAccountMessage = 'Votre adresse e-mail existe déjà sur un compte OVR Club. Pour accéder à myOVR, utilisez une autre adresse e-mail.';
+  let rejectingClubSession = false;
+  async function rejectMyOvrSession(email, message) {
+    rejectingClubSession = true;
+    root.classList.remove('is-dashboard-active');
+    setView('login');
+    hideUnconfirmedAccount();
+    if (signupInvite) signupInvite.hidden = true;
+    if (loginForm?.elements.email && email) loginForm.elements.email.value = email;
+    say('');
+    authFeedback?.show(loginForm, message);
+    try {
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
+    } finally {
+      clearAuthFlowState();
+      rejectingClubSession = false;
+    }
+  }
+
   let finishing = null;
   async function finish(session) {
     if (!session?.user) return;
@@ -796,19 +815,23 @@
       const selectedType = sessionStorage.getItem('ovr-auth-type');
       let role = await getRole(user);
 
-      // The persisted role is authoritative. If Auth metadata identifies a
-      // professional but the role row is missing, continue in that portal.
-      if (!role && metadata.account_type === 'professional') {
-        location.replace('espace-professionnel.html');
-        return;
+      if (role === 'professional' || !role) {
+        // Club ownership is checked server-side for this verified identity only.
+        // Its ordinary business table can be invisible here before Club MFA.
+        const { data: accountKind, error: accountKindError } = await client.rpc('ovr_myovr_sign_in_account_kind_self');
+        if (accountKindError) throw accountKindError;
+        if (accountKind === 'club' || (accountKind !== 'driver' && metadata.account_type === 'professional')) {
+          await rejectMyOvrSession(user.email, wrongClubAccountMessage);
+          return;
+        }
+        if (accountKind === 'driver' && selectedType === 'customer' && metadata.account_type !== 'customer') {
+          location.replace('creation-compte.html?complete=customer');
+          return;
+        }
       }
 
-      if (role === 'professional' && metadata.account_type === 'customer') {
-        const { data: ownedBusiness, error: businessError } = await client.from('businesses').select('id').eq('owner_id', user.id).maybeSingle();
-        if (businessError) throw businessError;
-        if (ownedBusiness) { location.replace('espace-professionnel.html'); return; }
-      }
-
+      // Preserve the server-validated repair for personal accounts that were
+      // assigned the fallback professional role before OVR split account types.
       if (metadata.account_type === 'customer' && (role === 'professional' || !role)) {
         if (metadata.terms_accepted === true && metadata.privacy_accepted === true) {
           await completeCustomer(user, metadata);
@@ -820,16 +843,6 @@
           throw new Error('Les consentements requis pour ce compte sont absents. Reconnectez-vous depuis My OVR pour terminer sa configuration.');
         }
       } else if (selectedType === 'customer' && !metadata.account_type && (role === 'professional' || !role)) {
-        const { data: ownedBusiness, error: businessError } = await client.from('businesses').select('id').eq('owner_id', user.id).maybeSingle();
-        if (businessError) throw businessError;
-        if (ownedBusiness) {
-          sessionStorage.setItem('ovr-auth-type', 'professional');
-          sessionStorage.setItem('ovr-oauth-flow', 'professional');
-          location.replace('espace-professionnel.html');
-          return;
-        }
-        // Legacy customers can lack Auth metadata and a public role. Ask them
-        // to confirm the personal account and legal consents before the RPC.
         location.replace('creation-compte.html?complete=customer');
         return;
       } else if (selectedType === 'customer' && !metadata.account_type && role === 'customer') {
@@ -849,18 +862,8 @@
         say('Pour réserver une course après votre estimation, connectez-vous à un compte personnel My OVR ou créez-en un.', true);
         return;
       }
-      if (role === 'professional') { location.replace('espace-professionnel.html'); return; }
       if (role === 'admin') { location.replace('administration.html'); return; }
       if (role !== 'customer') {
-        // The original OVR trigger assigned `professional` by default to every
-        // Auth user. For a profile with no linked company, require explicit
-        // confirmation in My OVR, then the server RPC can safely repair that
-        // legacy role based on the user's own metadata and consent.
-        if (selectedType === 'customer' && role === 'professional') {
-          const { data: company, error: companyError } = await client.from('businesses').select('id').eq('owner_id', user.id).maybeSingle();
-          if (companyError) throw companyError;
-          if (!company) { location.replace('creation-compte.html?complete=customer'); return; }
-        }
         throw new Error('Ce compte n’est pas encore finalisé pour My OVR. Votre compte existe : complétez son rattachement personnel ou contactez OVR.');
       }
 
@@ -904,7 +907,7 @@
       root.classList.remove('is-dashboard-active');
       dashboard.hidden = true;
       setView('login');
-      say('Vous êtes déconnecté. Connectez-vous pour accéder à My OVR.');
+      if (!rejectingClubSession) say('Vous êtes déconnecté. Connectez-vous pour accéder à My OVR.');
     } else if (event !== 'INITIAL_SESSION' && session) {
       setTimeout(() => finish(session), 0);
     }

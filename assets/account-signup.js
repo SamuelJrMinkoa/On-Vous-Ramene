@@ -119,12 +119,14 @@
       const { data: roleRow, error: roleError } = await client.from('user_roles').select('role').eq('user_id', user.id).maybeSingle();
       if (roleError) throw roleError;
       const role = roleRow?.role || null;
-      if (role === 'professional') {
-        if (recoveryCompletion) {
-          const { data: business, error: businessError } = await client.from('businesses').select('id').eq('owner_id', user.id).maybeSingle();
-          if (businessError) throw businessError;
-          if (business) { clearOAuthState(); location.replace('espace-professionnel.html'); return; }
-        } else { clearOAuthState(); location.replace('espace-professionnel.html'); return; }
+      if (role === 'professional' || !role) {
+        const { data: accountKind, error: accountKindError } = await client.rpc('ovr_myovr_sign_in_account_kind_self');
+        if (accountKindError) throw accountKindError;
+        if (accountKind === 'club' || (accountKind !== 'driver' && metadata.account_type === 'professional')) {
+          clearOAuthState();
+          location.replace(customerPortalUrl());
+          return;
+        }
       }
       if (role === 'admin') { clearOAuthState(); location.replace('administration.html'); return; }
       if (role === 'customer' && metadata.account_type === 'customer' && metadata.terms_accepted === true && metadata.privacy_accepted === true) {
@@ -133,9 +135,6 @@
       const age = Date.now() - Date.parse(user.created_at || '');
       if (role === 'customer' && Number.isFinite(age) && age > 5 * 60 * 1000) {
         clearOAuthState(); location.replace(`espace-personnel.html${bookingIntent ? '?intent=booking' : ''}`); return;
-      }
-      if (metadata.account_type === 'professional') {
-        clearOAuthState(); location.replace('espace-professionnel.html'); return;
       }
 
       const saved = JSON.parse(sessionStorage.getItem('ovr-customer-oauth-details') || '{}');
