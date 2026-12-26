@@ -29,15 +29,6 @@
       if(reduced) line.hidden = false;
       else timers.push(setTimeout(() => {line.hidden = false;}, 700 + i * 850));
     });
-    timers.push(setTimeout(() => {
-      // Don't hide the close/open controls if the visitor is using them.
-      if (!intro.contains(document.activeElement) && !intro.matches(':hover')) intro.hidden = true;
-    }, 8500));
-    timers.push(setTimeout(() => {
-      if (!started || !allowed || dialog.open || !intro.hidden) return;
-      welcomeLines.forEach(line => {line.hidden = false;});
-      intro.hidden = false;
-    }, 18000));
   }
   intro.querySelector('[data-quokka-intro-close]').addEventListener('click', () => {
     reduceIntro();
