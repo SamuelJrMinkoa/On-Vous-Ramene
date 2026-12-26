@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/driver-onboarding.css?v=18"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=20261224-myovr-link" defer></script><link rel="stylesheet" href="/assets/driver-onboarding-contrast.css?v=2"></head><body class="driver-onboarding-page"><main class="account-page driver-onboarding" id="driver-invite-flow">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/driver-onboarding.css?v=18"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=20261226-invite-once" defer></script><link rel="stylesheet" href="/assets/driver-onboarding-contrast.css?v=4"></head><body class="driver-onboarding-page"><main class="account-page driver-onboarding" id="driver-invite-flow">
 
 <div class="driver-onboarding-grid">
 <aside class="driver-onboarding-guide" aria-hidden="true">
@@ -12,44 +12,61 @@
 <p id="driver-invite-status" role="status" aria-live="polite"></p>
 <div id="driver-invite-welcome"><h2>Bienvenue dans votre espace chauffeur !</h2><p>Nous sommes heureux de vous accueillir chez On Vous Ramène.</p><button class="button button-primary driver-step-next" type="button" id="driver-invite-next">Suivant</button></div>
 
-<div id="driver-myovr-choice" hidden>
-<h2>Comment souhaitez-vous continuer ?</h2>
-<p>Si vous avez déjà un compte myOVR, vous pouvez lui ajouter votre espace chauffeur sans créer un autre compte.</p>
-<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="button" id="driver-new-continue">Continuer</button><button class="driver-step-back" type="button" id="driver-myovr-choice-login">J’ai déjà un compte myOVR</button></div>
-<button class="driver-step-back" type="button" data-driver-back="welcome">Retour</button></div>
+<section id="driver-myovr-session-check" hidden aria-labelledby="driver-myovr-session-check-title">
+<h2 id="driver-myovr-session-check-title">Vérification myOVR</h2>
+<p>Aucun compte myOVR connecté à cette adresse dans ce navigateur. Si vous avez déjà un compte, connectez-vous pour l’ajouter à votre espace chauffeur.</p>
+<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="button" id="driver-myovr-check-continue">Continuer vers le code OVR</button><button class="driver-step-back" type="button" id="driver-myovr-check-login">Me connecter à myOVR</button></div>
+<button class="driver-step-back" type="button" data-driver-back="email">Retour</button>
+</section>
 <form id="driver-myovr-login" class="portal-form account-form" hidden>
 <h2>Connectez-vous à myOVR</h2>
 <label>Votre adresse e-mail<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
 <label>Votre mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
-<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Me connecter</button><button class="driver-step-back" type="button" data-driver-back="accountChoice">Retour</button></div>
+<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Me connecter</button><button class="driver-step-back" type="button" data-driver-back="email">Retour</button></div>
 <p class="driver-step-note">Vous vous connectez autrement à myOVR ? <a href="/espace-personnel" target="_blank" rel="noopener noreferrer">Ouvrir myOVR</a>, puis revenez ici.</p>
 <button class="driver-step-back" type="button" id="driver-myovr-check-session">Vérifier ma connexion myOVR</button>
 </form>
 <div id="driver-myovr-confirm" hidden>
-<h2>Vous disposez déjà d’un compte myOVR. Souhaitez-vous y ajouter un espace chauffeur ?</h2>
+<h2>Votre compte myOVR a été repéré. Souhaitez-vous y ajouter un espace chauffeur ?</h2>
 <p>Votre compte myOVR reste inchangé. Le code OVR, la photo et la validation de votre dossier sont toujours nécessaires.</p>
 <p class="driver-step-note">Si vous vous connectez habituellement à myOVR avec Google ou Apple, utilisez <a href="/mot-de-passe-oublie-chauffeur" target="_blank" rel="noopener noreferrer">Mot de passe oublié</a> dans le portail chauffeur pour définir un mot de passe si nécessaire.</p>
 <div class="driver-step-actions"><button class="button button-primary driver-step-next" type="button" id="driver-myovr-confirm-link">Ajouter l’espace chauffeur</button><a class="driver-step-back" href="/espace-chauffeur">Pas maintenant</a></div>
 </div>
 <form id="driver-invite-email" class="portal-form account-form" hidden>
 <h2>Quelle est votre adresse e-mail ?</h2><label>Votre adresse e-mail<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="accountChoice">Retour</button></div></form>
+<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="welcome">Retour</button></div></form>
 <form id="driver-invite-code" class="portal-form account-form" hidden>
 <h2>Quel est votre code d’identification OVR ?</h2>
 <label>Code remis par OVR<input name="code" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="48" required></label>
-<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="beforeCode">Retour</button></div></form>
+<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="beforeCode">Retour</button></div><button type="button" class="driver-step-back" id="driver-invite-myovr-connect">Me connecter à myOVR</button></form>
 <form id="driver-invite-profile" class="portal-form account-form" hidden>
 <h2>Apprenons à nous connaître</h2>
 <label>Prénom<input name="firstName" required autocomplete="given-name" maxlength="80"></label>
 <label>Nom<input name="lastName" required autocomplete="family-name" maxlength="80"></label>
-<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="code">Retour</button></div></form>
+<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="afterCode">Retour</button></div></form>
 <form id="driver-invite-address" class="portal-form account-form" hidden>
 <h2>Quelle est votre adresse ?</h2>
 <label>Adresse<input name="street" type="text" autocomplete="address-line1" maxlength="160" required></label>
 <label>Ville<input name="city" type="text" autocomplete="address-level2" maxlength="100" required></label>
 <label>Code postal<input name="postalCode" type="text" autocomplete="postal-code" maxlength="12" required></label>
 <div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="profile">Retour</button></div></form>
-<form id="driver-invite-missions" class="portal-form account-form" hidden><h2>Quelles missions vous intéressent ?</h2><p>Plusieurs réponses possibles.</p><fieldset class="driver-choice-list driver-mission-list" aria-label="Quelles missions vous intéressent ?"><label class="driver-choice driver-mission-card"><img src="/assets/chauffeur-mission-avec-client.png" alt="" width="1536" height="1024" loading="lazy" decoding="async"><span class="driver-mission-caption"><small>Avec le client</small><strong>Raccompagner un client chez lui dans sa voiture</strong></span><input type="checkbox" name="mission" value="with_customer"></label><label class="driver-choice driver-mission-card"><img src="/assets/chauffeur-mission-voiture.png" alt="" width="1536" height="1024" loading="lazy" decoding="async"><span class="driver-mission-caption"><small>Sans le client</small><strong>Conduire la voiture d’un client sans lui à bord</strong></span><input type="checkbox" name="mission" value="vehicle_only"></label></fieldset><div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="address">Retour</button></div></form>
+<form id="driver-invite-missions" class="portal-form account-form" hidden>
+<h2>Quelles missions vous intéressent ?</h2>
+<p>Touchez une carte pour la sélectionner. Vous pouvez choisir les deux.</p>
+<fieldset class="driver-choice-list driver-mission-list" aria-label="Choisissez vos missions">
+<label class="driver-choice driver-mission-card">
+<input type="checkbox" name="mission" value="with_customer">
+<span class="driver-mission-content"><span class="driver-mission-caption"><strong>Raccompagner le client</strong><small>Vous conduisez sa voiture et le client voyage avec vous.</small></span>
+<img src="/assets/chauffeur-mission-avec-client.png" alt="" width="1536" height="1024" loading="lazy" decoding="async"></span>
+</label>
+<label class="driver-choice driver-mission-card">
+<input type="checkbox" name="mission" value="vehicle_only">
+<span class="driver-mission-content"><span class="driver-mission-caption"><strong>Conduire la voiture sans le client</strong><small>Vous déplacez sa voiture sans passager.</small></span>
+<img src="/assets/chauffeur-mission-voiture.png" alt="" width="1536" height="1024" loading="lazy" decoding="async"></span>
+</label>
+</fieldset>
+<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="address">Retour</button></div>
+</form>
 <form id="driver-invite-days" class="portal-form account-form" hidden><h2>Quels jours êtes-vous disponible ?</h2><fieldset class="driver-choice-list driver-day-modes" aria-label="Choisissez les jours disponibles"><label class="driver-choice"><input type="radio" name="dayMode" value="week" required><span>Lundi au vendredi</span></label><label class="driver-choice"><input type="radio" name="dayMode" value="weekend" required><span>Samedi et dimanche</span></label><label class="driver-choice"><input type="radio" name="dayMode" value="custom" required><span>Choisir mes jours</span></label></fieldset><fieldset class="driver-choice-list" id="driver-custom-days" aria-label="Jours de la semaine" hidden><label class="driver-choice"><input type="checkbox" name="day" value="mon"><span>Lundi</span></label><label class="driver-choice"><input type="checkbox" name="day" value="tue"><span>Mardi</span></label><label class="driver-choice"><input type="checkbox" name="day" value="wed"><span>Mercredi</span></label><label class="driver-choice"><input type="checkbox" name="day" value="thu"><span>Jeudi</span></label><label class="driver-choice"><input type="checkbox" name="day" value="fri"><span>Vendredi</span></label><label class="driver-choice"><input type="checkbox" name="day" value="sat"><span>Samedi</span></label><label class="driver-choice"><input type="checkbox" name="day" value="sun"><span>Dimanche</span></label></fieldset><div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="missions">Retour</button></div></form>
 <form id="driver-invite-periods" class="portal-form account-form" hidden><h2>À quel moment êtes-vous disponible ?</h2><p>Plusieurs réponses possibles.</p><fieldset class="driver-choice-list" aria-label="À quel moment êtes-vous disponible ?"><label class="driver-choice driver-period driver-period-morning"><input type="checkbox" name="period" value="morning"><span class="driver-period-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M6 17a6 6 0 0 1 12 0M12 3v3M4.6 8.6l2 2m10.8 0 2-2"/><path d="M8 22h8"/></svg></span><strong>Matin</strong></label><label class="driver-choice driver-period driver-period-afternoon"><input type="checkbox" name="period" value="afternoon"><span class="driver-period-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"/></svg></span><strong>Après-midi</strong></label><label class="driver-choice driver-period driver-period-evening"><input type="checkbox" name="period" value="evening"><span class="driver-period-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="12.5" r="7"/><path d="M9 10h.01m4 5h.01m-4.5.5h.01M20 3v4m-2-2h4"/></svg></span><strong>Soir</strong></label><label class="driver-choice driver-period driver-period-night"><input type="checkbox" name="period" value="night"><span class="driver-period-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 15.9A8.4 8.4 0 0 1 8.1 3.8 8.8 8.8 0 1 0 20.2 15.9Z"/><path d="M18 3v4m-2-2h4m1 4v2m-1-1h2"/></svg></span><strong>Nuit</strong></label></fieldset><div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="days">Retour</button></div></form>
 <form id="driver-invite-oncall" class="portal-form account-form" hidden>

@@ -20,7 +20,7 @@
  const getMemoryClient=()=>memoryClient??=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{
    storageKey:"ovr-myovr-link-memory-"+new URL(cfg.url).hostname,persistSession:false,autoRefreshToken:true,detectSessionInUrl:false
  }});
- let code,email,firstName,lastName,accountMode="new",linkedCustomer=null,pendingCustomer=null;
+ let code,email,firstName,lastName,accountMode="new",linkedCustomer=null,pendingCustomer=null,validatedInviteEmail=null;
  const passwordTitle=byId("driver-password-heading"),passwordField=byId("driver-create-password-field");
  const showAccountMode=mode=>{
    accountMode=mode;
@@ -28,7 +28,7 @@
    passwordField.hidden=mode==="existing";passwordInput.disabled=mode==="existing";passwordInput.required=mode!=="existing";
    passwordInput.value="";
  };
- const accountChoice=byId("driver-myovr-choice"),accountLogin=byId("driver-myovr-login"),accountConfirm=byId("driver-myovr-confirm");
+ const accountLogin=byId("driver-myovr-login"),accountConfirm=byId("driver-myovr-confirm"),accountCheck=byId("driver-myovr-session-check");
  const normalizeEmail=value=>typeof value==="string"?value.trim().toLowerCase():"";
  async function verifiedMyovr(authClient) {
    const result=await authClient.auth.getUser();
@@ -48,12 +48,15 @@
    showStep("accountConfirm");
  }
  function showNeutral(errorMessage=""){
-   pendingCustomer=null;linkedCustomer=null;code=null;email=null;
+   pendingCustomer=null;linkedCustomer=null;resetInviteForIdentity();email=null;
    showAccountMode("new");
-   showStep("accountChoice");
+   showStep("email");
    if(errorMessage)report(errorMessage);
  }
- function resetInviteForIdentity(){code=null;codeForm.elements.code.value="";}
+ function resetInviteForIdentity(){code=null;validatedInviteEmail=null;codeForm.elements.code.value="";}
+ function advanceAfterAccount(){
+   showStep(validatedInviteEmail===email&&code?"profile":"code");
+ }
  async function assertLinkedCustomer(){
    if(!linkedCustomer)return null;
    const fresh=await verifiedMyovr(linkedCustomer.authClient);
@@ -66,7 +69,7 @@
  const addressForm=byId("driver-invite-address");
  const missionForm=byId("driver-invite-missions"),dayForm=byId("driver-invite-days"),periodForm=byId("driver-invite-periods");
  const onCallForm=byId("driver-invite-oncall"),areaForm=byId("driver-invite-area"),mobilityForm=byId("driver-invite-mobility");
- const steps={welcome,accountChoice,accountLogin,accountConfirm,email:emailForm,code:codeForm,profile:profileForm,address:addressForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,auth:authForm,photo:photoForm};
+ const steps={welcome,accountLogin,accountConfirm,accountCheck,email:emailForm,code:codeForm,profile:profileForm,address:addressForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,auth:authForm,photo:photoForm};
  onCallForm.addEventListener("submit",event=>{event.preventDefault();if(!onCallForm.reportValidity())return;showStep("area");});
  areaForm.addEventListener("submit",event=>{event.preventDefault();if(!areaForm.reportValidity()||areaForm.elements.area.value.trim().length<2){report("Indiquez au moins une commune ou un secteur.");return;}showStep("mobility");});
  mobilityForm.addEventListener("submit",event=>{event.preventDefault();if(!mobilityForm.reportValidity())return;showStep("photo");});
@@ -88,27 +91,24 @@
  }
  document.querySelectorAll("[data-driver-back]").forEach(button=>button.addEventListener("click",()=>{
    if(retake && button.dataset.driverBack==="mobility"){location.href="/espace-chauffeur";return;}
-   if(button.dataset.driverBack==="beforeCode"){showStep(linkedCustomer?"accountConfirm":"email");return;}
+   if(button.dataset.driverBack==="beforeCode"||button.dataset.driverBack==="afterCode"){showStep(linkedCustomer?"accountConfirm":"accountCheck");return;}
    showStep(button.dataset.driverBack);
  }));
- byId("driver-invite-next").addEventListener("click",async event=>{
-   const button=event.currentTarget;button.disabled=true;
-   try{
-     const customer=await storedMyovr();
-     if(customer)presentCustomer(customer);else showNeutral();
-   }catch{showNeutral("La session myOVR n’a pas pu être vérifiée. Vous pourrez réessayer après connexion.");}
-   finally{button.disabled=false;}
- });
- byId("driver-new-continue").addEventListener("click",()=>{
-   pendingCustomer=null;linkedCustomer=null;email=null;resetInviteForIdentity();
-   showAccountMode("new");showStep("email");
- });
- byId("driver-myovr-choice-login").addEventListener("click",()=>showStep("accountLogin"));
+ byId("driver-invite-next").addEventListener("click",()=>showStep("email"));
+ function showMyovrLogin(message=""){
+   accountLogin.elements.email.value=email||normalizeEmail(emailForm.elements.email.value);
+   accountLogin.elements.password.value="";
+   showStep("accountLogin");
+   if(message)report(message);
+ }
+ byId("driver-invite-myovr-connect").addEventListener("click",()=>showMyovrLogin());
+ byId("driver-myovr-check-login").addEventListener("click",()=>showMyovrLogin());
+ byId("driver-myovr-check-continue").addEventListener("click",advanceAfterAccount);
  byId("driver-myovr-check-session").addEventListener("click",async()=>{
    lock(accountLogin,true);
    try{
      const customer=await storedMyovr();
-     if(customer)presentCustomer(customer);else report("Aucune session myOVR vérifiée dans ce navigateur. Connectez-vous, puis réessayez.");
+     if(customer&&customer.email===email)presentCustomer(customer);else report("Aucune session myOVR vérifiée pour cette adresse. Connectez-vous avec la même adresse, puis réessayez.");
    }catch{report("La session myOVR n’a pas pu être vérifiée. Réessayez.");}
    finally{lock(accountLogin,false);}
  });
@@ -116,13 +116,17 @@
    event.preventDefault();
    if(!accountLogin.reportValidity())return;
    const signInEmail=normalizeEmail(accountLogin.elements.email.value);
+   if(signInEmail!==email){
+     emailForm.elements.email.value=signInEmail;
+     showStep("email");report("Validez de nouveau cette adresse pour continuer.");return;
+   }
    const password=accountLogin.elements.password.value;
    lock(accountLogin,true);
    try{
      const authClient=getMemoryClient();
      const auth=await authClient.auth.signInWithPassword({email:signInEmail,password});
      const verified=!auth.error&&auth.data?.session?await verifiedMyovr(authClient):null;
-     if(!verified){report("Connexion myOVR impossible. Vérifiez vos identifiants ou utilisez le lien vers myOVR.");return;}
+     if(!verified||verified.email!==email){report("Connexion myOVR impossible. Vérifiez vos identifiants ou utilisez le lien vers myOVR.");return;}
      presentCustomer(verified);
    }catch{report("Connexion myOVR impossible. Vérifiez vos identifiants ou utilisez le lien vers myOVR.");}
    finally{accountLogin.elements.password.value="";lock(accountLogin,false);}
@@ -133,20 +137,27 @@
    try{
      const fresh=await verifiedMyovr(pendingCustomer.authClient);
      if(!fresh||fresh.user.id!==pendingCustomer.user.id||fresh.email!==pendingCustomer.email){
-       showNeutral("Votre session myOVR n’est plus valide. Reconnectez-vous pour rattacher votre compte.");return;
+       showMyovrLogin("Votre session myOVR n’est plus valide. Reconnectez-vous pour rattacher votre compte.");return;
      }
-     if(!linkedCustomer||linkedCustomer.user.id!==fresh.user.id)resetInviteForIdentity();
-     linkedCustomer=fresh;email=fresh.email;showAccountMode("existing");showStep("code");
-   }catch{showNeutral("Votre session myOVR n’a pas pu être vérifiée. Réessayez avant de poursuivre.");}
+     if(email!==fresh.email)resetInviteForIdentity();
+     linkedCustomer=fresh;email=fresh.email;showAccountMode("existing");advanceAfterAccount();
+   }catch{showMyovrLogin("Votre session myOVR n’a pas pu être vérifiée. Réessayez.");}
    finally{button.disabled=false;}
  });
- emailForm.addEventListener("submit",e=>{
-   e.preventDefault();
+ emailForm.addEventListener("submit",async event=>{
+   event.preventDefault();
    if(!emailForm.reportValidity())return;
    const entered=normalizeEmail(emailForm.elements.email.value);
    if(entered!==email)resetInviteForIdentity();
-   email=entered;
-   showStep("code");
+   email=entered;pendingCustomer=null;linkedCustomer=null;showAccountMode("new");
+   lock(emailForm,true);report("Vérification de votre session…");
+   try{
+     // Never disclose an account by looking up an unauthenticated email.
+     const customer=await storedMyovr();
+     if(customer&&customer.email===entered){presentCustomer(customer);return;}
+     showStep("accountCheck");
+   }catch{showStep("accountCheck");}
+   finally{lock(emailForm,false);}
  });
  codeForm.addEventListener("submit",async e=>{
    e.preventDefault();
@@ -157,19 +168,18 @@
    lock(codeForm,true);report("Vérification du code…");
    try{
      const linked=accountMode==="existing"?await assertLinkedCustomer():null;
-     if(accountMode==="existing"&&!linked){showNeutral("Votre session myOVR a expiré. Reconnectez-vous pour poursuivre.");return;}
+     if(accountMode==="existing"&&!linked){showMyovrLogin("Votre session myOVR a expiré. Reconnectez-vous pour poursuivre.");return;}
      const inviteClient=linked?.authClient||client;
      const {data,error}=await inviteClient.rpc("ovr_driver_invite_check",{p_email:email,p_code:code});
      if(error){report("La vérification est indisponible. Réessayez.");return;}
-     if(data!==true){report("Ce code ne correspond pas à cette adresse, a expiré ou a déjà été utilisé.");return;}
+     if(data!==true){validatedInviteEmail=null;report("Ce code ne correspond pas à cette adresse, a expiré ou a déjà été utilisé.");return;}
+     validatedInviteEmail=email;
      // Route only after checking a valid legacy invitation, not by email lookup.
      // Do not display account existence until verifiedMyovr() confirms an authenticated UID.
      if(!linked&&/^[0-9A-Fa-f]{32}$/.test(code)){
        const hint=await inviteClient.rpc("ovr_driver_invite_account_state",{p_email:email,p_code:code});
        if(!hint.error&&hint.data==="existing"){
-         accountLogin.elements.email.value=email;
-         resetInviteForIdentity();
-         showNeutral("Si vous avez déjà un compte myOVR, connectez-vous. Sinon, vérifiez l’adresse et le code communiqués par OVR.");
+         showMyovrLogin("Connectez-vous à myOVR pour continuer avec cette invitation.");
          return;
        }
      }
@@ -232,7 +242,7 @@
        return;
      }
      const linked=await assertLinkedCustomer();
-     if(!linked){showNeutral("Votre session myOVR a expiré. Reconnectez-vous pour poursuivre.");return;}
+     if(!linked){showMyovrLogin("Votre session myOVR a expiré. Reconnectez-vous pour poursuivre.");return;}
      const ownClient=linked.authClient;
      const configured=await ownClient.rpc("ovr_driver_secret_enroll",{p_question_id:question,p_answer:answer,p_invitation_code:code});
      if(configured.error){report("La question secrète n’a pas pu être enregistrée.");return;}
