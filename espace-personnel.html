@@ -23,6 +23,16 @@
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 <link rel="stylesheet" href="assets/myovr-saved-cards.css?v=1">
 <link rel="stylesheet" href="assets/myovr-payment-methods.css?v=1"><script src="assets/myovr-payment-methods.js?v=1" defer></script><link rel="stylesheet" href="assets/myovr-personal-settings.css?v=3"><link rel="stylesheet" href="assets/myovr-club-rides.css?v=1"><script src="assets/myovr-club-rides.js?v=1" defer></script><link rel="stylesheet" href="/assets/myovr-choice-controls.css?v=1"><link rel="stylesheet" href="/assets/myovr-booking-chauffeur.css?v=1">
+  <style>
+    /* The road banner's blue is the default background throughout the signed-in myOVR area. */
+    #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) {
+      --app-bg:#e5f2fc;
+    }
+    #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) .myovr-main {
+      --myovr-road-fade:#e5f2fc;
+      background:linear-gradient(180deg,#d9eafa 0%,var(--myovr-road-fade) 325px,#f2f7fb 680px,#f6f9fc 100%);
+    }
+  </style>
 </head>
 <body>
   <main class="account-page portal-account-page" data-account-type="customer">
