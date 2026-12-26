@@ -167,6 +167,8 @@
         const actions=node("div",null,"ovr-driver-actions");
         if(canReview(row)){const validate=button("Valider","button button-primary");validate.addEventListener("click",()=>open(row,{review:true}));actions.append(validate);}
         const detail=button("Ouvrir");detail.setAttribute("aria-label","Ouvrir la fiche de "+name(row));detail.addEventListener("click",()=>open(row));actions.append(detail);
+        const followup=window.OVRAdminFollowup?.button({scope:"driver",userId:row.user_id,label:name(row),readOnly:!["pending","active"].includes(row.state)});
+        if(followup)actions.append(followup);
         item.append(avatar,identity,status,actions);list.append(item);
       }
       if(avatars.size)client.storage.from("ovr-driver-portraits").createSignedUrls([...avatars.keys()],120).then(({data,error})=>{
@@ -190,15 +192,15 @@
     workspace.dataset.navigationReady = "true";
     const universes = {
       myovr:{name:"myOVR", description:"Comptes particuliers, réservations, encaissements et tarifs des trajets.", pages:[
-        ["bookings","Réservations",["#admin-booking-list"]],["customers","Comptes myOVR",["#admin-customer-list"]],
+        ["overview-myovr","Tableau de bord",[]],["bookings","Réservations",["#admin-booking-list"]],["customers","Comptes myOVR",["#admin-customer-list"]],
         ["finances","Finances",["#admin-financial-stats"]],["myovr-pricing","Tarifs des trajets",["#admin-route-tariffs"]]
       ]},
       club:{name:"OVR Club",description:"Demandes événementielles, entreprises et tarifs professionnels.",pages:[
-        ["requests","Demandes et événements",["#admin-request-list"]],["businesses","Entreprises",["#business-list","#admin-professional-onboarding-list"]],
+        ["overview-club","Tableau de bord",[]],["requests","Demandes et événements",["#admin-request-list"]],["businesses","Entreprises",["#business-list","#admin-professional-onboarding-list"]],
         ["club-pricing","Tarifs professionnels",["#admin-ovrclub-tariffs"]]
       ]},
       drivers:{name:"OVR Chauffeur",description:"Profils, disponibilités et invitations des chauffeurs.",pages:[
-        ["driver-profiles","Profils et invitations",["#ovr-driver-invite-admin"]]
+        ["overview-drivers","Tableau de bord",[]],["driver-profiles","Profils et invitations",["#ovr-driver-invite-admin"]]
       ]},
       shared:{name:"Accès et notifications",description:"Réglages communs aux trois univers.",pages:[
         ["notifications","Notifications",["#admin-notification-list"]],["security","Accès et rôles",["#admin-role-list"]],
@@ -222,7 +224,7 @@
     landing.append(homeTitle,grid);
     const home=button("admin-nav-item","Accueil des univers");
     home.addEventListener("click",()=>openAdminWorkspace("home"));toolbar.append(home);
-    const pages=new Map(), navButtons=new Map([["home",home]]);
+    const pages=new Map(), overviews=new Map(), navButtons=new Map([["home",home]]);
     for(const [key,universe] of Object.entries(universes)){
       const nav=button("admin-nav-item",universe.name);nav.dataset.adminUniverseNav=key;
       toolbar.append(nav);navButtons.set(key,nav);
@@ -238,6 +240,7 @@
           const section=workspace.querySelector(selector)?.closest(".portal-card");
           if(section){pane.append(section);section.hidden=false;}
         }
+        if(id.startsWith("overview-"))overviews.set(id,window.ovrAdminOverview?.mount(pane,key,client));
         pages.set(id,pane);content.append(pane);
       }
     }
@@ -265,13 +268,14 @@
           item.addEventListener("click",()=>openAdminWorkspace(key,id));subnav.append(item);
         }
       }
+      if(changed&&overviews.has(nextPage))void overviews.get(nextPage)?.();
       if(changed&&nextPage==="driver-profiles")document.getElementById("ovr-driver-review-refresh")?.click();
       if(focus)(universe?heading:homeTitle).focus();
     };
     shell.append(toolbar,landing,activeArea);workspace.append(shell);
     openAdminWorkspace("home",undefined,false);
   }
-  const businessStatuses = { pending: "En attente", approved: "Validé", rejected: "Refusé", suspended: "Suspendu", needs_information: "Demander des informations" };
+  const businessStatuses = { pending: "En attente", approved: "Validé", rejected: "Refusé", suspended: "Suspendu", needs_information: "Complément demandé (ancien suivi)" };
   const requestStatuses = { submitted: "Transmise", under_review: "À l’étude", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée" };
   function statusSelect(current, values, attr, id) { return `<select class="admin-status-select" aria-label="Modifier le statut" data-${attr}="${txt(id)}">${Object.entries(values).map(([key, name]) => `<option value="${key}" ${key === current ? "selected" : ""}>${name}</option>`).join("")}</select>`; }
   const bookingLabels = { pending_validation: "En attente de validation", under_review: "En cours d’étude", accepted: "Acceptée", refused: "Refusée", in_progress: "En cours", completed: "Terminée", cancelled: "Annulée" };
@@ -321,11 +325,11 @@
   async function openBookingFromLink() {
     const params = new URLSearchParams(location.search);
     const id = params.get("booking_id");
-    if (!id) return;
+    if (!id) { document.getElementById("admin-customer-booking-action")?.remove(); return; }
     let panel = document.getElementById("admin-customer-booking-action");
     if (!panel) {
-      panel = document.createElement("section"); panel.id = "admin-customer-booking-action"; panel.className = "portal-card admin-booking-action";
-      panel.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATION MY OVR</p><h2>Traitement sécurisé d’une demande</h2></div></div><p class="portal-copy" data-booking-action-notice>Chargement de la demande…</p><dl class="admin-booking-details" data-booking-action-details></dl><label class="admin-booking-reason-wrap" data-booking-reason-wrap hidden>Motif obligatoire du refus<textarea data-booking-reason rows="3" maxlength="2000"></textarea></label><div class="myovr-booking-actions admin-booking-actions"><button class="button button-secondary" type="button" data-booking-admin-action="under_review">Étudier la demande</button><button class="button button-primary" type="button" data-booking-admin-action="accepted">Accepter</button><button class="button button-danger" type="button" data-booking-admin-action="refused">Refuser</button></div>';
+      panel = document.createElement("section"); panel.id = "admin-customer-booking-action"; panel.className = "portal-card admin-booking-action"; panel.hidden = true;
+      panel.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATION MY OVR</p><h2>Traitement sécurisé d’une demande</h2></div><button type="button" class="button button-secondary" data-close-booking-detail>Fermer le détail</button></div><p class="portal-copy" data-booking-action-notice>Chargement de la demande…</p><dl class="admin-booking-details" data-booking-action-details></dl><label class="admin-booking-reason-wrap" data-booking-reason-wrap hidden>Motif obligatoire du refus<textarea data-booking-reason rows="3" maxlength="2000"></textarea></label><div class="myovr-booking-actions admin-booking-actions"><button class="button button-secondary" type="button" data-booking-admin-action="under_review">Étudier la demande</button><button class="button button-primary" type="button" data-booking-admin-action="accepted">Accepter</button><button class="button button-danger" type="button" data-booking-admin-action="refused">Refuser</button></div>';
       (workspace.querySelector("#admin-page-bookings")||workspace).prepend(panel);
     }
     openAdminWorkspace("myovr","bookings",false);
@@ -333,10 +337,16 @@
     document.getElementById("admin-customer-booking-action").replaceWith(panel);
     const noticeNode = panel.querySelector("[data-booking-action-notice]");
     const detailsNode = panel.querySelector("[data-booking-action-details]");
+    const closeBookingDetail = () => {
+      panel.remove();
+      const clean = new URL(location.href); clean.searchParams.delete("booking_action"); clean.searchParams.delete("booking_id"); history.replaceState({}, "", clean);
+    };
+    panel.querySelector("[data-close-booking-detail]")?.addEventListener("click", closeBookingDetail);
     try {
       const { data: row, error } = await client.from("customer_bookings").select("id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,customer_first_name,customer_last_name,customer_email,customer_phone,preferred_valet,additional_info,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference").eq("id", id).maybeSingle();
       if (error) throw error;
       if (!row) throw new Error("Réservation introuvable ou accès refusé.");
+      panel.hidden = false;
       const showDecisionActions = quickBookingChoices(row.status).length > 0;
       const decisionPanel = panel.querySelector(".admin-booking-actions");
       if (decisionPanel) { decisionPanel.hidden = !showDecisionActions; if (!showDecisionActions) decisionPanel.replaceChildren(); }
@@ -380,7 +390,10 @@
         panel.querySelector(`[data-booking-admin-action="${intent}"]`)?.classList.add("is-email-action");
         if (intent === "refused") reasonWrap.hidden = false;
       }
-    } catch (error) { noticeNode.textContent = error.message || "Impossible de charger cette réservation."; }
+    } catch {
+      closeBookingDetail();
+      message("Impossible d’ouvrir cette réservation. Sélectionnez une demande dans la liste.", true);
+    }
   }
 
   function quickBookingChoices(status) {
@@ -517,6 +530,13 @@
     message("Statut du compte particulier mis à jour.", false);
     await loadData();
   }));
+    customerList?.querySelectorAll("[data-customer-id]").forEach(select=>{
+      const customer=customers.find(row=>row.id===select.dataset.customerId);
+      if(!customer)return;
+      const button=window.OVRAdminFollowup?.button({scope:"personal",userId:customer.id,
+        label:[customer.first_name,customer.last_name].filter(Boolean).join(" ")||"Compte myOVR",readOnly:customer.account_status!=="active"});
+      if(button)select.after(button);
+    });
     const notificationList = document.getElementById("admin-notification-list");
     if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => item.notification_type === "customer_booking" ? `<li><strong>Nouvelle réservation · ${txt(item.payload.reservation_number)}</strong><span>${txt(item.payload.origin)} → ${txt(item.payload.destination)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(item.payload.pickup_at ? new Date(item.payload.pickup_at).toLocaleString("fr-FR") : "")}</small><a class="button button-secondary" href="administration.html?booking_id=${encodeURIComponent(item.payload.booking_id || "")}&booking_action=under_review">Ouvrir et traiter</a></li>` : `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
     const roleList = document.getElementById("admin-role-list");
@@ -528,7 +548,7 @@
       const ownerName = owner ? [owner.first_name, owner.last_name].filter(Boolean).join(" ") : "";
       const history = reviewHistoryByBusiness.get(business.id) || [];
       const historyMarkup = history.length ? `<details class="admin-details"><summary>Historique des décisions (${history.length})</summary><ol>${history.map((item) => { const reviewer = businessReviewerById.get(item.admin_id); const reviewerName = [reviewer?.first_name, reviewer?.last_name].filter(Boolean).join(" ") || reviewer?.email || "Administrateur OVR"; return `<li><strong>${txt(businessStatuses[item.action] || (item.action === "needs_information" ? "Informations demandées" : item.action))}</strong><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(reviewerName)}</small>${item.reason ? `<p>${txt(item.reason)}</p>` : ""}</li>`; }).join("")}</ol></details>` : "<small>Aucune décision enregistrée.</small>";
-      return `<tr data-admin-business="${txt(business.id)}"><td><strong>${txt(business.name)}</strong><small>${txt(ownerName)}${business.legal_name ? " · " + txt(business.legal_name) : ""}</small><small>SIRET ${txt(business.siret || "À vérifier")}</small></td><td><a href="mailto:${txt(owner?.email)}">${txt(owner?.email)}</a><small>${txt(owner?.phone || business.phone)}</small></td><td>${new Date(business.created_at).toLocaleDateString("fr-FR")}</td><td><span class="status-badge ${"status-" + business.status}">${businessStatuses[business.status] || business.status}</span></td><td>${historyMarkup}${statusSelect(business.status, businessStatuses, "business-id", business.id)}<label class="admin-business-reason" data-business-reason-wrap="${txt(business.id)}" hidden>Motif obligatoire<textarea data-business-reason="${txt(business.id)}" rows="2" maxlength="1200" placeholder="Indiquez le motif communiqué à l’entreprise."></textarea></label><button class="button button-secondary" data-confirm-business="${txt(business.id)}" type="button" hidden>Confirmer la décision</button></td></tr>`;
+      return `<tr data-admin-business="${txt(business.id)}"><td><strong>${txt(business.name)}</strong><small>${txt(ownerName)}${business.legal_name ? " · " + txt(business.legal_name) : ""}</small><small>SIRET ${txt(business.siret || "À vérifier")}</small></td><td><a href="mailto:${txt(owner?.email)}">${txt(owner?.email)}</a><small>${txt(owner?.phone || business.phone)}</small></td><td>${new Date(business.created_at).toLocaleDateString("fr-FR")}</td><td><span class="status-badge ${"status-" + business.status}">${businessStatuses[business.status] || business.status}</span></td><td>${historyMarkup}${statusSelect(business.status, {...Object.fromEntries(Object.entries(businessStatuses).filter(([key])=>key!=="needs_information"||business.status===key)),followup:"Demander des informations"}, "business-id", business.id)}<label class="admin-business-reason" data-business-reason-wrap="${txt(business.id)}" hidden>Motif obligatoire<textarea data-business-reason="${txt(business.id)}" rows="2" maxlength="1200" placeholder="Indiquez le motif communiqué à l’entreprise."></textarea></label><button class="button button-secondary" data-confirm-business="${txt(business.id)}" type="button" hidden>Confirmer la décision</button></td></tr>`;
     }).join("") : '<tr><td colspan="5">Aucun compte professionnel pour le moment.</td></tr>';
     document.querySelectorAll("#business-list tr[data-admin-business]").forEach((row) => {
       const companyRequests = documentRequests.filter((request) => request.business_id === row.dataset.adminBusiness);
@@ -615,18 +635,28 @@
       });
     }
     const applyBusinessDecision = async (id, next, reason) => {
+      if(!["pending","approved","rejected","suspended"].includes(next))return;
       const { error } = await client.rpc("admin_review_business", { target_business_id: id, requested_action: next, decision_reason: reason });
       if (error) { console.error("[OVR Admin] Business review action failed", error); message("La décision n’a pas été enregistrée. Vérifiez vos droits et réessayez.", true); return; }
       const { data: emailResult, error: emailError } = await client.functions.invoke("notify-business-status", { body: { businessId: id, action: next, reason } });
       const emailMessage = emailError || emailResult?.emailSent === false ? " La notification est enregistrée dans OVR Club, mais l’e-mail n’a pas été confirmé comme accepté." : " Notification transmise par e-mail.";
-      message((next === "needs_information" ? "Demande d’informations enregistrée." : "Statut du compte mis à jour.") + emailMessage, false);
+      message("Statut du compte mis à jour." + emailMessage, false);
       await loadData();
     };
     document.querySelectorAll("[data-business-id]").forEach((select) => select.addEventListener("change", (event) => {
       const id = event.currentTarget.dataset.businessId; const next = event.currentTarget.value;
-      const reasonRequired = ["rejected", "suspended", "needs_information"].includes(next);
+      const reasonRequired = ["rejected", "suspended"].includes(next);
       const reasonWrap = document.querySelector(`[data-business-reason-wrap="${CSS.escape(id)}"]`);
       const confirmButton = document.querySelector(`[data-confirm-business="${CSS.escape(id)}"]`);
+      if(next==="followup"){
+        const business=businesses.find(row=>row.id===id);
+        event.currentTarget.value=business?.status||"pending";
+        if(reasonWrap)reasonWrap.hidden=true;
+        if(confirmButton)confirmButton.hidden=true;
+        if(business)window.OVRAdminFollowup?.open({scope:"professional",userId:business.owner_id,businessId:id,label:business.name,readOnly:["rejected","suspended"].includes(business.status)});
+        return;
+      }
+      if(next==="needs_information")return;
       if (reasonWrap) reasonWrap.hidden = !reasonRequired;
       if (confirmButton) confirmButton.hidden = !reasonRequired;
       if (reasonRequired) { document.querySelector(`[data-business-reason="${CSS.escape(id)}"]`)?.focus(); return; }

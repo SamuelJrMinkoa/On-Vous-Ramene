@@ -1,0 +1,10 @@
+.admin-overview-header{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.admin-overview-header h3{font-size:clamp(1.6rem,4vw,2.35rem);margin:0}
+.admin-overview-group{margin-top:1.5rem}
+.admin-overview-group h4{font-size:1.13rem;margin:0 0 .25rem;color:#ffdf88}
+.admin-overview-group p{font-size:1rem;margin:.15rem 0 .8rem;color:#e7decb}
+.admin-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.75rem;margin:.6rem 0 0}
+.admin-overview-metric{border:1px solid #806a3c;border-radius:.85rem;background:#252018;padding:.85rem;display:flex;flex-direction:column;gap:.35rem}
+.admin-overview-metric dt{color:#fff4d5;font-weight:700;line-height:1.25}
+.admin-overview-metric dd{font-weight:800;color:#ffdc78;font-size:1.7rem;margin:0;line-height:1.05}
+.admin-overview-notice:empty{display:none}

@@ -565,6 +565,7 @@
     await Promise.all([loadOwnedRecords('vehicle'), loadOwnedRecords('address')]);
     showPendingRoute();
     await loadCustomerBookings();
+    window.OVRMemberFollowup?.start({ client, userId: user.id, scope: 'personal' });
     window.dispatchEvent(new CustomEvent('myovr:ready', { detail: { user, profile, preferences } }));
     const initialView = new URLSearchParams(location.hash.slice(1)).get('view');
     if (bookingIntent) {

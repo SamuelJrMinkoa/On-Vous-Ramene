@@ -1,0 +1,275 @@
+(() => {
+  'use strict';
+  const fields = 'id,scope,target_user_id,business_id,title,message,require_document,require_confirmation,status,created_at';
+  const bucket = 'ovr-followup-documents';
+  const allowed = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  let active;
+
+  function start({ client, userId, scope, onLogout }) {
+    if (!client || !uuid.test(userId || '') || !['personal', 'professional', 'driver'].includes(scope)) return;
+    if (active?.client === client && active.userId === userId && active.scope === scope) return;
+    active?.stop();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'ovr-member-followup';
+    dialog.setAttribute('aria-labelledby', 'ovr-followup-title');
+    dialog.setAttribute('aria-describedby', 'ovr-followup-description');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.innerHTML = `<div class="ovr-followup-pane">
+      <div class="ovr-followup-banner"><strong>ON VOUS RAMÈNE</strong><span aria-hidden="true">!</span></div>
+      <section class="ovr-followup-content">
+        <p class="ovr-followup-eyebrow">DEMANDE D’INFORMATIONS SUPPLÉMENTAIRES</p>
+        <h1 tabindex="-1" id="ovr-followup-title"></h1>
+        <p id="ovr-followup-description"></p>
+        <p class="ovr-followup-explanation">Répondez à cette demande pour continuer dans votre espace.</p>
+        <p data-followup-count></p>
+        <form data-followup-form>
+          <fieldset data-followup-uploads hidden><legend>Ajouter un document</legend>
+            <p>PDF, JPG, PNG ou WebP, jusqu’à 10 Mo.</p>
+            <label>Choisir un fichier<input type="file" data-followup-file accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+            <label>Prendre une photo (sur mobile)<input type="file" data-followup-camera accept="image/jpeg,image/png,image/webp" capture="environment"></label>
+            <p role="status" data-followup-file-status></p>
+            <button type="button" class="ovr-followup-logout" data-followup-replace hidden>Choisir un autre document</button>
+          </fieldset>
+          <label class="ovr-followup-confirm" data-followup-confirm-wrap hidden><input type="checkbox" data-followup-confirm> <span>Je confirme les informations indiquées ci-dessus.</span></label>
+          <button type="submit" class="ovr-followup-send">Envoyer ma réponse</button>
+          <p data-followup-status role="status" aria-live="polite"></p>
+        </form>
+        <button type="button" class="ovr-followup-logout" data-followup-logout>Me déconnecter</button>
+      </section>
+    </div>`;
+    const get = (selector) => dialog.querySelector(selector);
+    const title = get('#ovr-followup-title'), description = get('#ovr-followup-description');
+    const count = get('[data-followup-count]'), status = get('[data-followup-status]');
+    const fileStatus = get('[data-followup-file-status]'), form = get('[data-followup-form]');
+    const file = get('[data-followup-file]'), camera = get('[data-followup-camera]');
+    const uploads = get('[data-followup-uploads]'), confirm = get('[data-followup-confirm]');
+    const replace = get('[data-followup-replace]');
+    const confirmWrap = get('[data-followup-confirm-wrap]'), submit = get('[type=submit]');
+    const logout = get('[data-followup-logout]');
+    let rows = [], current = null, selected = null, drafted = null, pending = false, signingOut = false;
+    let previousFocus = null, working = true, refreshSerial = 0, fallbackInert = [], channel, authSubscription;
+    let storage;
+    try { storage = window.sessionStorage; } catch {}
+    const storageKey = (id) => 'ovr-followup-upload:' + scope + ':' + userId + ':' + id;
+    function savedUpload(id) {
+      try {
+        const value = JSON.parse(storage?.getItem(storageKey(id)) || 'null');
+        const prefix = userId + '/' + id + '/';
+        const base = value?.path?.startsWith(prefix) && value.path.slice(prefix.length).split('.');
+        return base?.length === 2 && uuid.test(base[0]) && Object.values(allowed).includes(base[1]) &&
+          typeof value.name === 'string' && value.name.length <= 180 ? value : null;
+      } catch { return null; }
+    }
+    const forget = (id) => { try { storage?.removeItem(storageKey(id)); } catch {} };
+    function controls() {
+      file.disabled = camera.disabled = pending || Boolean(drafted);
+      replace.hidden = !drafted;
+      replace.disabled = pending;
+      confirm.disabled = pending;
+      submit.disabled = pending;
+      submit.textContent = pending ? 'Enregistrement…' : 'Envoyer ma réponse';
+      logout.disabled = signingOut;
+    }
+
+    function open() {
+      if (dialog.open) return;
+      previousFocus = document.activeElement;
+      if (!dialog.isConnected) document.body.append(dialog);
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else {
+        fallbackInert = Array.from(document.body.children).filter(node => node !== dialog && !node.inert);
+        fallbackInert.forEach(node => { node.inert = true; });
+        dialog.setAttribute('open', '');
+      }
+      title.focus({ preventScroll: true });
+    }
+    function close() {
+      if (!dialog.open) return;
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+      fallbackInert.forEach(node => { node.inert = false; });
+      fallbackInert = [];
+      if (previousFocus?.isConnected) previousFocus.focus?.({ preventScroll: true });
+    }
+    dialog.addEventListener('cancel', (event) => event.preventDefault());
+
+    function render() {
+      if (current && !rows.some(row => row.id === current.id)) forget(current.id);
+      const next = rows[0];
+      if (!next) {
+        current = selected = drafted = null;
+        close();
+        return;
+      }
+      if (current?.id !== next.id) {
+        form.reset();
+        selected = null;
+        drafted = savedUpload(next.id);
+        status.textContent = '';
+        fileStatus.textContent = drafted ? 'Document déjà téléversé : vous pouvez renvoyer votre réponse.' : '';
+      }
+      current = next;
+      title.textContent = next.title || 'Réponse demandée par OVR';
+      description.textContent = next.message || 'Consultez les éléments à compléter ci-dessous.';
+      count.textContent = rows.length > 1 ? 'Demandes en attente : ' + rows.length + '. Répondez à chacune pour continuer.' : '';
+      uploads.hidden = !next.require_document;
+      confirmWrap.hidden = !next.require_confirmation;
+      controls();
+      open();
+    }
+
+    async function refresh() {
+      if (!working) return;
+      const serial = ++refreshSerial;
+      try {
+        const { data, error } = await client.from('ovr_followup_requests').select(fields)
+          .eq('scope', scope).eq('target_user_id', userId).eq('status', 'requested')
+          .order('created_at', { ascending: true }).limit(50);
+        if (!working || serial !== refreshSerial || error || !Array.isArray(data)) return;
+        rows = data.filter(row => uuid.test(row?.id || '') && row.target_user_id === userId &&
+          row.scope === scope && row.status === 'requested');
+        // Do not replace a form while its upload/RPC is in progress.
+        if (!pending) render();
+      } catch { /* Keep the last verified state; retry on focus, realtime or polling. */ }
+    }
+
+    function choose(input, alternate) {
+      input.addEventListener('change', () => {
+        if (pending || drafted) return;
+        const next = input.files?.[0];
+        if (!next) return;
+        alternate.value = '';
+        status.textContent = '';
+        if (!allowed[next.type] || next.size < 1 || next.size > 10 * 1024 * 1024) {
+          input.value = '';
+          selected = null;
+          fileStatus.textContent = 'Choisissez un PDF, JPG, PNG ou WebP de 10 Mo maximum.';
+          return;
+        }
+        selected = next;
+        fileStatus.textContent = 'Document sélectionné : ' + next.name;
+      });
+    }
+    choose(file, camera);
+    choose(camera, file);
+    replace.addEventListener('click', () => {
+      if (!working || !current || pending || !drafted) return;
+      forget(current.id);
+      drafted = selected = null;
+      file.value = camera.value = '';
+      fileStatus.textContent = 'Choisissez le nouveau document.';
+      status.textContent = '';
+      controls();
+      file.focus();
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const request = current;
+      if (!working || !request || pending) return;
+      if (request.require_document && !selected && !drafted) {
+        status.textContent = 'Ajoutez le document demandé avant d’envoyer.';
+        file.focus();
+        return;
+      }
+      if (request.require_confirmation && !confirm.checked) {
+        status.textContent = 'Cochez la confirmation avant d’envoyer votre réponse.';
+        confirm.focus();
+        return;
+      }
+      const confirmed = request.require_confirmation ? confirm.checked : false;
+      pending = true;
+      controls();
+      status.textContent = 'Enregistrement de votre réponse…';
+      try {
+        if (request.require_document && !drafted) {
+          const chosen = selected;
+          const path = userId + '/' + request.id + '/' + crypto.randomUUID() + '.' + allowed[chosen.type];
+          const name = chosen.name.replace(/[\\/\u0000-\u001f\u007f]/g, '_').trim().slice(0, 180) || 'document.' + allowed[chosen.type];
+          const result = await client.storage.from(bucket).upload(path, chosen, { upsert: false, contentType: chosen.type });
+          if (result.error) throw new Error('upload');
+          if (!working) return;
+          drafted = { path, name };
+          try { storage?.setItem(storageKey(request.id), JSON.stringify(drafted)); } catch {}
+          fileStatus.textContent = 'Document téléversé. Enregistrement de votre réponse…';
+        }
+        const result = await client.rpc('ovr_followup_submit', {
+          p_request_id: request.id,
+          p_confirmed: confirmed,
+          p_storage_path: request.require_document ? drafted.path : null,
+          p_original_name: request.require_document ? drafted.name : null
+        });
+        if (!working) return;
+        const row = Array.isArray(result.data) ? result.data[0] : result.data;
+        if (result.error || row?.id !== request.id || row.status !== 'submitted') throw new Error('submit');
+        forget(request.id);
+        ++refreshSerial;
+        rows = rows.filter(item => item.id !== request.id);
+        pending = false;
+        render();
+        void refresh();
+      } catch {
+        if (working) {
+          status.textContent = drafted
+            ? 'Votre document a été téléversé, mais la réponse n’a pas été confirmée. Réessayez sans ajouter le fichier.'
+            : 'Votre réponse n’a pas été enregistrée. Vérifiez le document ou votre connexion et réessayez.';
+          void refresh();
+        }
+      } finally {
+        pending = false;
+        if (working) controls();
+      }
+    });
+
+    logout.addEventListener('click', async () => {
+      if (!working || signingOut) return;
+      signingOut = true;
+      controls();
+      try {
+        const result = await client.auth.signOut({ scope: 'local' });
+        if (result?.error) throw result.error;
+        stop();
+        if (typeof onLogout === 'function') onLogout();
+        else location.reload();
+      } catch {
+        if (working) status.textContent = 'La déconnexion n’a pas abouti. Réessayez.';
+      } finally { signingOut = false; if (working) controls(); }
+    });
+
+    const focused = () => { if (document.visibilityState !== 'hidden') void refresh(); };
+    const timer = window.setInterval(focused, 15000);
+    window.addEventListener('focus', focused);
+    document.addEventListener('visibilitychange', focused);
+    authSubscription = client.auth.onAuthStateChange?.((event) => {
+      if (event === 'SIGNED_OUT') stop();
+    })?.data?.subscription;
+    try {
+      channel = client.channel?.('ovr-followup-' + scope + '-' + userId)
+        ?.on('postgres_changes', { event: '*', schema: 'public', table: 'ovr_followup_requests', filter: 'target_user_id=eq.' + userId }, focused)
+        ?.subscribe();
+    } catch {}
+    function stop() {
+      if (!working) return;
+      working = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', focused);
+      document.removeEventListener('visibilitychange', focused);
+      authSubscription?.unsubscribe();
+      try {
+        const prefix = 'ovr-followup-upload:' + scope + ':' + userId + ':';
+        for (let index = (storage?.length || 0) - 1; index >= 0; index--) {
+          const key = storage.key(index);
+          if (key?.startsWith(prefix)) storage.removeItem(key);
+        }
+      } catch {}
+      if (channel) void client.removeChannel(channel);
+      close();
+      dialog.remove();
+      if (active?.stop === stop) active = null;
+    }
+    active = { client, userId, scope, stop };
+    void refresh();
+  }
+  window.OVRMemberFollowup = Object.freeze({ start });
+})();

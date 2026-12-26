@@ -609,6 +609,7 @@
       document.getElementById("club-legacy-prebookings").hidden=prebookingRows.length===0;
       gate.hidden = true;
       workspace.hidden = false;
+      window.OVRMemberFollowup?.start({ client, userId: user.id, scope: "professional", onLogout: redirectToLogin });
       const requestedSettings=viewFromUrl();if(requestedSettings)showView(requestedSettings);else if(!document.querySelector("[data-club-view].is-active"))showView("overview");
       showApprovalWelcome(business?.status, user.id);
       if (locked) showMessage("Votre espace est ouvert. Les demandes se débloqueront après validation de votre entreprise.");

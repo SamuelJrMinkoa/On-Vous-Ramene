@@ -33,6 +33,7 @@
    if(error)throw error;
    if(!data||["secret_setup","secret_required"].includes(data.state)||!["pending","active","suspended"].includes(data.state)){go();return;}
    logout.hidden=false;nav.hidden=false;badge.hidden=false;badge.dataset.state=data.state;
+   window.OVRMemberFollowup?.start({client,userId:sessionInfo.session.user?.id,scope:"driver",onLogout:go});
    byId("driver-dash-email").textContent=sessionInfo.session.user?.email||"Non renseignée";
    byId("driver-dash-profile-state").textContent={active:"Actif",pending:"En attente de validation OVR",suspended:"Suspendu"}[data.state];
    if(data.state==="suspended"){
