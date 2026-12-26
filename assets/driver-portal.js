@@ -10,7 +10,7 @@
   const secretCheck=document.getElementById("driver-secret-check");
   const secretSetup=document.getElementById("driver-secret-setup");
   const secretQuestion=document.getElementById("driver-secret-question");
-  const questions={"premier_amour":"Quel était le prénom de votre première copine ?","animal":"Quel était le nom de votre premier animal de compagnie ?","equipe":"Quelle est votre équipe sportive préférée ?","pays":"Quel est le premier pays que vous avez visité ?","film":"Quel est votre film ou série préféré ?","voiture":"Quelle était la marque de votre première voiture ?","phrase_film": "Quel titre donneriez-vous à un film imaginaire ?", "phrase_aventure": "Comment commencerait votre récit d’aventure imaginaire ?", "phrase_devise": "Quelle devise inventeriez-vous pour une équipe fictive ?", "phrase_cafe": "Quel slogan inventeriez-vous pour un café imaginaire ?", "phrase_carnet": "Quelle phrase écririez-vous dans un carnet secret ?", "phrase_cle": "Quelle formule inventeriez-vous pour ouvrir une porte magique ?"};
+  const questions={dernier_pays:"Quel est le dernier pays que vous avez visité ?",pref_equipe:"Quelle est votre équipe préférée ?",nom_jeune_fille_mere:"Quel est le nom de jeune fille de votre mère ?",premiere_banque:"Quel était le nom de votre première banque ?","premier_amour":"Quel était le prénom de votre première copine ?","animal":"Quel était le nom de votre premier animal de compagnie ?","equipe":"Quelle est votre équipe sportive préférée ?","pays":"Quel est le premier pays que vous avez visité ?","film":"Quel est votre film ou série préféré ?","voiture":"Quelle était la marque de votre première voiture ?","phrase_film": "Quel titre donneriez-vous à un film imaginaire ?", "phrase_aventure": "Comment commencerait votre récit d’aventure imaginaire ?", "phrase_devise": "Quelle devise inventeriez-vous pour une équipe fictive ?", "phrase_cafe": "Quel slogan inventeriez-vous pour un café imaginaire ?", "phrase_carnet": "Quelle phrase écririez-vous dans un carnet secret ?", "phrase_cle": "Quelle formule inventeriez-vous pour ouvrir une porte magique ?"};
   const cfg = window.OVR_SUPABASE_CONFIG;
   if (!cfg?.url || !cfg?.anonKey || !window.supabase) {
     status.textContent = "Le service de connexion est momentanément indisponible.";
@@ -21,6 +21,7 @@
   });
   const params = new URLSearchParams(location.search);
   const postSignup=params.get("inscription");
+  const setupOptionalSecret=params.get("question")==="activer";
   function lockLogin(locked) { passwordSubmit.disabled = locked; google.disabled = locked; }
   async function render(session, viaGoogle = false) {
     form.hidden = Boolean(session);
@@ -52,6 +53,9 @@
     }
     if(data?.state==="secret_setup"){
       secretSetup.hidden=false;status.textContent="Ajoutez ce contrôle supplémentaire à votre connexion chauffeur.";return;
+    }
+    if (setupOptionalSecret && ["pending","active"].includes(data?.state) && data.secret_enabled===false) {
+      secretSetup.hidden=false;status.textContent="Vous pouvez ajouter une question secrète si vous le souhaitez.";return;
     }
     if (["pending","active","suspended"].includes(data?.state)) {
       location.replace("/tableau-de-bord-chauffeur");
@@ -138,14 +142,18 @@
   }
   for(const [f,enroll] of [[secretCheck,false],[secretSetup,true]])f.addEventListener("submit",async e=>{
     e.preventDefault();const button=f.querySelector('button[type="submit"]');
-    button.disabled=true;const answer=f.elements.secretAnswer.value.trim();
+    const answer=f.elements.secretAnswer.value.trim();
+    if(enroll&&([...answer].length<3||new TextEncoder().encode(answer).length>64)){
+      status.textContent="Choisissez une réponse de 3 caractères minimum (64 octets maximum).";return;
+    }
+    button.disabled=true;
     try{
        const r=enroll
          ? await client.rpc("ovr_driver_secret_enroll",{p_question_id:f.elements.secretQuestion.value,p_answer:answer})
          : await client.rpc("ovr_driver_secret_verify",{p_answer:answer});
        if (r.error || (enroll?r.data!==true:r.data!=="verified")) {
          status.textContent=r.data==="try_later"?"Trop de tentatives. Réessayez dans 15 minutes."
-           : enroll?"Impossible d’enregistrer la réponse. Choisissez une réponse secrète de 12 à 64 caractères simples."
+           : enroll?"Impossible d’enregistrer la réponse. Choisissez une réponse de 3 caractères minimum."
            :"La réponse secrète ne correspond pas.";
          return;
        }

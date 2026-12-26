@@ -1,9 +1,20 @@
 (() => {
  const byId = id => document.getElementById(id);
  const codeForm = byId("driver-invite-code"), profileForm = byId("driver-invite-profile"), authForm = byId("driver-invite-auth");
+ const secretFields=byId("driver-optional-secret-fields");
  const passwordInput=byId("driver-create-password"), passwordEye=byId("driver-create-password-eye");
  const setPasswordShown=(shown)=>{passwordInput.type=shown?"text":"password";passwordEye.dataset.visible=String(shown);passwordEye.setAttribute("aria-label",shown?"Masquer le mot de passe":"Afficher le mot de passe");};
  passwordEye.addEventListener("click",()=>setPasswordShown(passwordInput.type==="password"));
+ function syncOptionalSecret(){
+   const enabled=authForm.elements.useSecret.checked;
+   secretFields.hidden=!enabled;
+   for(const field of [authForm.elements.secretQuestion,authForm.elements.secretAnswer]){
+     field.disabled=!enabled;field.required=enabled;
+   }
+   if(!enabled)authForm.elements.secretAnswer.value="";
+ }
+ authForm.elements.useSecret.addEventListener("change",syncOptionalSecret);
+ syncOptionalSecret();
  const notice = byId("driver-invite-status");
  const photoForm=byId("driver-invite-photo"), preview=byId("driver-photo-preview");
  const photoButton=photoForm.querySelector("button");
@@ -186,7 +197,7 @@
  const fieldNames={
    email:["email"],profile:["firstName","lastName"],address:["street","city","postalCode"],license:["licenseYears"],
    missions:["mission"],days:["dayMode","day"],periods:["period"],oncall:["onCall"],
-   area:["area"],mobility:["mobility"],auth:["secretQuestion"]
+   area:["area"],mobility:["mobility"],auth:["useSecret","secretQuestion"]
  };
  function clearLocalDraft(){try{sessionStorage.removeItem(draftKey);}catch{} clearProof();}
  function saveLocalDraft(){
@@ -234,6 +245,7 @@
    returnToAuth=saved.returnToAuth===true;
    afterLicense=saved.afterLicense==="auth"?"auth":"missions";
    syncPeriods();
+   syncOptionalSecret();
    dayForm.dispatchEvent(new Event("change"));
    const restoredStep=email&&(saved.step!=="password"||accountMode!=="existing")?saved.step:"email";
    if(restoredStep==="auth")returnToAuth=true;
@@ -572,10 +584,11 @@
    if(!code||validatedInviteEmail!==email){await resumeInvitation();return;}
    if(!photo){returnToAuth=true;showStep("photo");report("Joignez de nouveau votre portrait pour terminer.");return;}
    const existing=accountMode==="existing",password=passwordInput.value;
-   const question=authForm.elements.secretQuestion.value,answer=authForm.elements.secretAnswer.value.trim();
+   const useSecret=authForm.elements.useSecret.checked;
+   const question=useSecret?authForm.elements.secretQuestion.value:"",answer=useSecret?authForm.elements.secretAnswer.value.trim():"";
    const length=new TextEncoder().encode(answer).length;
-   if(!question || length<12 || length>64){report("Choisissez une question et une réponse secrète de 12 à 64 octets.");return;}
-   if(!existing&&answer===password){report("La réponse secrète doit être différente de votre mot de passe.");return;}
+   if(useSecret&&(!question || [...answer].length<3 || length>64)){report("Choisissez une question et une réponse de 3 caractères minimum (64 octets maximum).");return;}
+   if(useSecret&&!existing&&answer===password){report("La réponse secrète doit être différente de votre mot de passe.");return;}
    if(!existing && password.length<12){showStep("password");report("Choisissez un mot de passe de 12 caractères minimum.");return;}
    lock(authForm,true);
    try {
@@ -605,11 +618,16 @@
      const linked=await assertLinkedCustomer()||await storedOvrAccount(email);
      if(!linked){showOvrLogin("Votre session OVR a expiré. Reconnectez-vous pour poursuivre.");return;}
      const ownClient=linked.authClient;
-     const configured=await ownClient.rpc("ovr_driver_secret_enroll",{p_question_id:question,p_answer:answer,p_invitation_code:code});
-     if(configured.error){report("La question secrète n’a pas pu être enregistrée.");return;}
-     if(configured.data!==true){
-       const check=await ownClient.rpc("ovr_driver_secret_verify",{p_answer:answer});
-       if(check.error||check.data!=="verified"){report(check.data==="try_later"?"Trop de tentatives. Réessayez dans 15 minutes.":"La réponse secrète ne correspond pas.");return;}
+     if(useSecret){
+       const configured=await ownClient.rpc("ovr_driver_secret_enroll",{p_question_id:question,p_answer:answer,p_invitation_code:code});
+       if(configured.error){report("La question secrète n’a pas pu être enregistrée.");return;}
+       if(configured.data!==true){
+         const check=await ownClient.rpc("ovr_driver_secret_verify",{p_answer:answer});
+         if(check.error||check.data!=="verified"){report(check.data==="try_later"?"Trop de tentatives. Réessayez dans 15 minutes.":"La réponse secrète ne correspond pas.");return;}
+       }
+     }else{
+       const skipped=await ownClient.rpc("ovr_driver_secret_skip_signup",{p_invitation_code:code});
+       if(skipped.error||skipped.data!==true){report("Impossible de poursuivre sans question. Vérifiez votre invitation. Si une question a déjà été activée, utilisez votre réponse enregistrée.");return;}
      }
      if((await sendPortrait(linked.user,photo,ownClient)).error){report("La photo n’a pas été envoyée. Réessayez.");return;}
      const saved=await ownClient.rpc("ovr_driver_submit_onboarding",{p_code:code,p_first_name:firstName,p_last_name:lastName,p_preferences:preferences()});

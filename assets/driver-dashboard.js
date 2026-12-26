@@ -26,6 +26,23 @@
  logout.disabled=true;
  try{const r=await client.auth.signOut({scope:"local"});if(r.error)throw r.error;go();}
  catch{status.textContent="Déconnexion impossible. Réessayez.";logout.disabled=false;}});
+ const secretCard=byId("driver-dash-secret"), secretStatus=byId("driver-dash-secret-status");
+ const secretEnable=byId("driver-dash-secret-enable"), secretDisable=byId("driver-dash-secret-disable");
+ function displaySecret(enabled){
+   secretCard.hidden=false;
+   secretStatus.textContent=enabled?"La question secrète est activée.":"La question secrète est désactivée. Vous pouvez l’activer quand vous voulez.";
+   secretEnable.hidden=enabled;secretDisable.hidden=!enabled;
+ }
+ secretDisable.addEventListener("click",async()=>{
+   if(secretDisable.disabled||!window.confirm("Désactiver la question secrète de votre compte chauffeur ?"))return;
+   secretDisable.disabled=true;
+   try{
+     const {data,error}=await client.rpc("ovr_driver_secret_disable");
+     if(error||data!==true)throw error||new Error();
+     displaySecret(false);
+   }catch{secretStatus.textContent="Impossible de désactiver la question. Reconnectez-vous, puis réessayez.";}
+   finally{secretDisable.disabled=false;}
+ });
  (async()=>{
   try {
    const {data:sessionInfo,error:sessionError}=await client.auth.getSession();
@@ -41,6 +58,7 @@
    if(data.state==="suspended"){
       badge.textContent="Profil suspendu";heading.textContent="Votre accès chauffeur est suspendu";status.textContent="Contactez OVR pour en savoir plus.";return;
    }
+   if(typeof data.secret_enabled==="boolean")displaySecret(data.secret_enabled);
    driverDossier=window.OVRDriverSelfDossier?.attach(client,sessionInfo.session.user?.id);
    if(data.state==="pending")window.OVRDriverLicenseUpload?.mount(client);
    if(data.state==="pending"&&data.photo_status==="rejected"){
