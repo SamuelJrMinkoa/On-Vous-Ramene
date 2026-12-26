@@ -68,3 +68,23 @@
 .myovr-session-row strong {color:var(--text)}
 #account-dashboard .myovr-profile-back {color:var(--myovr-heading-on-page,#f0f7ff)!important}
 .myovr-profile-extras {margin-top:18px}
+
+#account-dashboard [data-profile-pane][hidden] {display:none!important}
+.myovr-profile-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 22px}
+.myovr-profile-tabs .myovr-button {min-width:0;min-height:44px;padding:8px;white-space:normal;line-height:1.25}
+#account-dashboard .myovr-profile-tabs [aria-pressed="true"] {background:#d7f4ff;color:#11344d!important;border-color:#52bbdd}
+.myovr-profile-tabs button:focus-visible {outline:2px solid #53bde6;outline-offset:3px}
+.myovr-profile-pane-heading {margin:0 0 16px;color:var(--myovr-heading-on-page,#f0f7ff)}
+.myovr-profile-pane-heading h2 {margin:0 0 6px;color:inherit;font-size:clamp(1.2rem,4vw,1.7rem)}
+.myovr-profile-pane-heading p,.myovr-profile-action-row p {margin:0;color:inherit}
+.myovr-profile-action-row {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.myovr-profile-action-row button {min-height:44px}
+.myovr-profile-dialog {width:min(480px,calc(100% - 26px));max-height:calc(100dvh - 26px);margin:auto;color:var(--text);background:var(--surface);text-align:left}
+.myovr-profile-dialog::backdrop {background:#061223b6;backdrop-filter:blur(3px)}
+.myovr-profile-dialog .myovr-form {margin-top:16px}
+.myovr-profile-dialog-actions {display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}
+@media(max-width:700px){.myovr-profile-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}}
+.myovr-google-info {margin:8px 0;overflow-wrap:anywhere}
+.myovr-google-info div:not([hidden]) {display:flex;flex-wrap:wrap;gap:4px 10px}
+.myovr-google-info dt {font-weight:750}
+.myovr-google-info dd {margin:0;color:var(--text)}

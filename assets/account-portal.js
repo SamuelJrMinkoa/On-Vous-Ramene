@@ -177,29 +177,41 @@
     activePreferencePane = requested === 'questionnaire' && customerPreferences?.onboarding_completed_at ? 'addresses' : requested;
     getAll('[data-preference-pane]').forEach((pane) => { pane.hidden = pane.dataset.preferencePane !== activePreferencePane; });
   }
+  const profilePanes = ['profile', 'security', 'sessions', 'preferences'];
   function navigateDashboard(name) {
     const preferenceTarget = Object.hasOwn(preferenceHeadings, name) ? name : null;
-    if (preferenceTarget) name = 'preferences';
-    if (name === 'preferences') showPreferencePane(preferenceTarget || 'addresses');
-    getAll('[data-myovr-panel]').forEach((panel) => { panel.hidden = panel.dataset.myovrPanel !== name; });
+    const profilePane = preferenceTarget ? 'preferences' : profilePanes.includes(name) ? name : null;
+    const visibleView = profilePane ? 'profile' : name;
+    const insideProfile = profilePane && get('[data-myovr-panel="profile"]')?.hidden === false;
+    if (profilePane === 'preferences') showPreferencePane(preferenceTarget || 'addresses');
+    getAll('[data-myovr-panel]').forEach((panel) => { panel.hidden = panel.dataset.myovrPanel !== visibleView; });
+    getAll('[data-profile-pane]').forEach((pane) => { pane.hidden = pane.dataset.profilePane !== profilePane; });
     getAll('[data-myovr-view]').forEach((button) => {
-      const active = button.hasAttribute('data-preference-shortcut')
-        ? name === 'preferences' && button.dataset.myovrView === activePreferencePane
-        : button.dataset.myovrView === name;
+      const preferenceShortcut = button.hasAttribute('data-preference-shortcut');
+      const profileShortcut = button.hasAttribute('data-profile-shortcut');
+      const active = preferenceShortcut ? profilePane === 'preferences' && button.dataset.myovrView === activePreferencePane
+        : profileShortcut ? button.dataset.myovrView === profilePane
+        : button.classList.contains('myovr-user-profile') ? visibleView === 'profile'
+        : button.dataset.myovrView === (profilePane || visibleView);
       button.classList.toggle('is-active', active);
-      if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+      if (profileShortcut) button.setAttribute('aria-pressed', String(active));
+      else if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
     });
     dashboard.classList.remove('sidebar-open');
     const backdrop = get('[data-menu-close]');
     if (backdrop) backdrop.hidden = true;
     const toggle = get('[data-menu-toggle]');
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
-    get('.myovr-main')?.scrollTo({ top: 0, behavior: 'instant' });
-    if (preferenceTarget) get(preferenceHeadings[activePreferencePane])?.focus({preventScroll:true});
-    else if (['settings','profile','security','sessions','notifications','appearance','preferences','privacy','about'].includes(name)) {
-      get('[data-myovr-panel="'+name+'"] h1')?.focus({preventScroll:true});
+    if (!insideProfile) get('.myovr-main')?.scrollTo({ top: 0, behavior:'instant' });
+    if (preferenceTarget) {
+      get('[data-preference-shortcut][aria-current="page"]')?.focus({preventScroll:true});
+    } else if (insideProfile) {
+      get('[data-profile-shortcut][aria-pressed="true"]')?.focus({preventScroll:true});
+    } else if (['settings','profile','notifications','appearance','privacy','about'].includes(visibleView)) {
+      get('[data-myovr-panel="'+visibleView+'"] h1')?.focus({preventScroll:true});
     }
-    window.dispatchEvent(new CustomEvent('myovr:view-changed', { detail: { view: name } }));
+    window.dispatchEvent(new CustomEvent('myovr:view-changed', { detail: { view: profilePane || visibleView } }));
   }
 
   function markAvatar(path) {
@@ -601,15 +613,32 @@
   }
 
   async function initializeDashboard(user, profile) {
+    const preserveDashboard = !dashboard.hidden && activeUser?.id === user.id;
     activeUser = user;
     const verifiedAddress=get("[data-myovr-verified-email]"),currentConnection=get("[data-myovr-current-session]");
     if(verifiedAddress)verifiedAddress.textContent=(user.email_confirmed_at||user.confirmed_at)&&user.email?"Adresse vérifiée : "+user.email:"Adresse e-mail non vérifiée.";
     if(currentConnection)currentConnection.textContent="Session myOVR ouverte sur ce navigateur.";
-    const googleLinked=Array.isArray(user.identities)&&user.identities.some(identity=>identity.provider==="google");
+    const googleIdentity=Array.isArray(user.identities) ? user.identities.find(identity=>identity.provider==="google") : null;
+    const googleLinked=Boolean(googleIdentity);
+    const googleData=googleIdentity?.identity_data || {};
+    const googleDisplayName=googleData.full_name || googleData.name || [googleData.given_name,googleData.family_name].filter(x=>typeof x==='string').join(' ');
+    const googleEmail=googleData.email;
+    const fillGoogleInfo=(field,value) => {
+      const row=get('[data-myovr-google-'+field+'-row]');
+      const node=get('[data-myovr-google-'+field+']');
+      const text=typeof value==='string' ? value.trim() : '';
+      if (row && node) { row.hidden=!googleLinked || !text; node.textContent=text; }
+    };
+    const googleInfo=get('[data-myovr-google-info]');
+    if (googleInfo) googleInfo.hidden=!googleLinked;
+    fillGoogleInfo('name',googleDisplayName);
+    fillGoogleInfo('email',googleEmail);
     getAll("[data-myovr-google-method]").forEach((node) => {
       node.hidden=false;
-      node.textContent=googleLinked?"Google est associé à ce compte.":"Aucun compte Google associé.";
+      node.textContent=googleLinked?"Google est associé à ce compte.":"Associez Google pour vous connecter à ce compte myOVR.";
     });
+    if (get('[data-myovr-google-link]')) get('[data-myovr-google-link]').hidden=googleLinked;
+
 
     root.classList.add('is-dashboard-active');
     if (dashboardNotice) dashboardNotice.textContent = '';
@@ -661,7 +690,15 @@
       if (pendingCard) pendingCard.hidden = true;
     }
     const requestedViewExists = getAll('[data-myovr-panel]').some((panel) => panel.dataset.myovrPanel === initialView);
-    navigateDashboard(bookingIntent ? 'booking' : (requestedViewExists || Object.hasOwn(preferenceHeadings, initialView) ? initialView : 'overview'));
+    const pendingGoogleLink = sessionStorage.getItem('myovr-google-link-return');
+    if (pendingGoogleLink) sessionStorage.removeItem('myovr-google-link-return');
+    if (pendingGoogleLink === user.id) {
+      navigateDashboard('profile');
+      const feedback=get('[data-myovr-google-feedback]');
+      if (feedback) feedback.textContent=googleLinked?'Compte Google associé.':'La liaison Google n’a pas été confirmée.';
+    } else if (!preserveDashboard) {
+      navigateDashboard(bookingIntent ? 'booking' : (requestedViewExists || profilePanes.includes(initialView) || Object.hasOwn(preferenceHeadings, initialView) ? initialView : 'overview'));
+    }
     if (!bookingIntent && initialView === 'profile' && destination.get('section') === 'photo') {
       const photo = get('#myovr-profile-photo');
       if (photo) requestAnimationFrame(() => {
@@ -1182,6 +1219,44 @@
     catch (error) { applyTheme(customerPreferences?.appearance_theme || 'normal'); say(error.message || 'Le thème n’a pas pu être enregistré.', true); }
   }));
 
+  get('[data-myovr-google-link]')?.addEventListener('click', async (event) => {
+    const button=event.currentTarget, feedback=get('[data-myovr-google-feedback]');
+    if (!activeUser || button.disabled) return;
+    button.disabled=true;
+    try {
+      sessionStorage.setItem('myovr-google-link-return',activeUser.id);
+      if (feedback) feedback.textContent='Ouverture de Google…';
+      const { error } = await client.auth.linkIdentity({
+        provider:'google', options:{redirectTo:new URL('/espace-personnel.html',location.origin).href}
+      });
+      if (error) throw error;
+    } catch (error) {
+      sessionStorage.removeItem('myovr-google-link-return');
+      if (feedback) feedback.textContent=error?.code === 'manual_linking_disabled'
+        ? 'La liaison Google n’est pas encore activée pour myOVR.'
+        : error?.code === 'identity_already_exists'
+        ? 'Ce compte Google est déjà associé à un autre compte.'
+        : 'Impossible d’associer Google pour le moment. Réessayez.';
+    } finally { button.disabled=false; }
+  });
+  const passwordDialog = get('#myovr-password-dialog');
+  let passwordTrigger;
+  getAll('[data-edit-myovr-password]').forEach((button) => button.addEventListener('click', () => {
+    passwordTrigger=button;
+    passwordDialog?.showModal();
+  }));
+  get('[data-close-myovr-password]')?.addEventListener('click', () => {
+    if (!passwordDialog.querySelector('[type="submit"]').disabled) passwordDialog.close();
+  });
+  passwordDialog?.addEventListener('cancel', (event) => {
+    if (passwordDialog.querySelector('[type="submit"]').disabled) event.preventDefault();
+  });
+  passwordDialog?.addEventListener('close', () => {
+    get('#customer-password-form')?.reset();
+    const feedback=passwordDialog.querySelector('[data-auth-feedback]');
+    if (feedback) { feedback.hidden=true; feedback.textContent=''; }
+    if (passwordTrigger?.isConnected) passwordTrigger.focus({preventScroll:true});
+  });
   get('#customer-password-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -1193,6 +1268,7 @@
       const { error } = await client.auth.updateUser({ password });
       if (error) throw error;
       form.reset();
+      passwordDialog?.close();
       say('Votre mot de passe a été modifié.');
     } catch (error) { console.error('[myOVR] Password update failed', error); authFeedback?.show(form, authFeedback?.normalize(error)); }
     finally { submit.disabled = false; }
