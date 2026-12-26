@@ -16,7 +16,7 @@
   <script src="assets/ovr-idle-timeout.js" defer></script>
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="route-simulator.js" defer></script>
-  <script src="assets/my-ovr-booking.js?v=myovr-road-welcome-1" defer></script>
+  <script src="assets/my-ovr-booking.js?v=myovr-positron-blue-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invite-4steps-20261225">
   <script src="assets/myovr-club-events.js?v=pickup-slots-1" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
   <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/account-portal.js?v=myovr-bookings-stay-in-bookings-1" defer></script>
@@ -24,13 +24,24 @@
 <link rel="stylesheet" href="assets/myovr-saved-cards.css?v=1">
 <link rel="stylesheet" href="assets/myovr-payment-methods.css?v=1"><script src="assets/myovr-payment-methods.js?v=1" defer></script><link rel="stylesheet" href="assets/myovr-personal-settings.css?v=3"><link rel="stylesheet" href="assets/myovr-club-rides.css?v=1"><script src="assets/myovr-club-rides.js?v=1" defer></script><link rel="stylesheet" href="/assets/myovr-choice-controls.css?v=1"><link rel="stylesheet" href="/assets/myovr-booking-chauffeur.css?v=1">
   <style>
-    /* The road banner's blue is the default background throughout the signed-in myOVR area. */
+    /* The exact navy sampled from the left side of the myOVR road banner. */
     #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) {
-      --app-bg:#e5f2fc;
+      --myovr-road-navy:#10294b;
+      --app-bg:var(--myovr-road-navy);
     }
     #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) .myovr-main {
-      --myovr-road-fade:#e5f2fc;
-      background:linear-gradient(180deg,#d9eafa 0%,var(--myovr-road-fade) 325px,#f2f7fb 680px,#f6f9fc 100%);
+      --myovr-road-fade:var(--myovr-road-navy);
+      background:var(--myovr-road-navy);
+    }
+    #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) .myovr-view > .myovr-page-heading :is(h1,h2,button),
+    #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) .myovr-view > .myovr-section-heading h2,
+    #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) #myovr-booking-form .myovr-map-stage #account-welcome-copy {
+      color:#fff!important;
+    }
+    #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) .myovr-view > :is(.myovr-page-heading,.myovr-section-heading) .myovr-eyebrow,
+    #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) .myovr-view > .myovr-page-heading > p:not(.myovr-eyebrow),
+    #account-dashboard:not([data-theme="black"]):not([data-theme="white"]) #myovr-booking-form .myovr-map-stage .myovr-booking-notice {
+      color:#cfe5ff;
     }
   </style>
 </head>

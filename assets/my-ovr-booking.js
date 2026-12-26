@@ -5,7 +5,7 @@
 
   const client = window.ovrSupabase;
   const key = () => window.OVR_MAP_CONFIG?.apiKey?.trim();
-  const mapStyle = 'osm-carto'; // Keep the map clear and readable in all My OVR themes.
+  const mapStyle = 'positron-blue'; // Visual basemap only; keep geocoding, routing and pricing unchanged.
   const inputs = { origin: form.elements.origin, destination: form.elements.destination };
   const chosen = {};
   const tripSummary = form.querySelector('#myovr-trip-selected-addresses');
