@@ -46,3 +46,5 @@
 .myovr-preferences-list .myovr-form :is(select,input) {min-height:44px}
 .myovr-preferences-list .myovr-form small {line-height:1.55}
 .myovr-app [data-myovr-panel="preferences"] .myovr-settings-back {color:var(--myovr-heading-on-page,#f0f7ff)!important}
+.myovr-preference-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.myovr-preference-shortcuts .myovr-button{min-height:44px}
