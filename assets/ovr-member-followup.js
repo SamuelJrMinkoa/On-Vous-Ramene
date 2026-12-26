@@ -12,7 +12,8 @@
     if (active?.client === client && active.userId === userId && active.scope === scope) return;
     active?.stop();
     const dialog = document.createElement('dialog');
-    dialog.className = 'ovr-member-followup';
+    const compact = scope === 'driver';
+    dialog.className = 'ovr-member-followup' + (compact ? ' ovr-followup-compact' : '');
     dialog.setAttribute('aria-labelledby', 'ovr-followup-title');
     dialog.setAttribute('aria-describedby', 'ovr-followup-description');
     dialog.setAttribute('aria-modal', 'true');
@@ -21,6 +22,7 @@
       <section class="ovr-followup-content">
         <p class="ovr-followup-eyebrow">DEMANDE D’INFORMATIONS SUPPLÉMENTAIRES</p>
         <h1 tabindex="-1" id="ovr-followup-title"></h1>
+        <h2 class="ovr-followup-request-title" data-followup-request-title hidden></h2>
         <p id="ovr-followup-description"></p>
         <p class="ovr-followup-explanation">Vous pouvez répondre maintenant ou retrouver cette demande dans votre espace.</p>
         <p data-followup-count></p>
@@ -41,6 +43,8 @@
         </form>
       </section>
       <footer class="ovr-followup-actions">
+        <button type="button" class="ovr-followup-send" data-followup-next hidden>Suivant</button>
+        <button type="button" class="ovr-followup-logout" data-followup-back hidden>Retour</button>
         <button type="submit" form="ovr-followup-reply" class="ovr-followup-send">Envoyer ma réponse</button>
         <button type="button" class="ovr-followup-logout" data-followup-later>Plus tard</button>
         <button type="button" class="ovr-followup-logout" data-followup-logout>Me déconnecter</button>
@@ -55,6 +59,8 @@
     const replace = get('[data-followup-replace]');
     const confirmWrap = get('[data-followup-confirm-wrap]'), submit = get('[type=submit]');
     const logout = get('[data-followup-logout]');
+    const heading = get('[data-followup-request-title]'), forward = get('[data-followup-next]'), back = get('[data-followup-back]');
+    let step = 1;
     const later = get('[data-followup-later]'), dismiss = get('[data-followup-close]');
     const panelSelector = {
       personal: '[data-myovr-panel="overview"]', professional: '[data-club-panel="overview"]',
@@ -103,7 +109,43 @@
       submit.textContent = pending ? 'Enregistrement…' : preparing ? 'Préparation de la photo…' : 'Envoyer ma réponse';
       later.disabled = dismiss.disabled = pending || signingOut;
       logout.disabled = pending || signingOut;
+      forward.disabled = back.disabled = pending || signingOut;
     }
+
+    function focusStep() {
+      get('.ovr-followup-content').scrollTop = 0;
+      title.focus({ preventScroll: true });
+    }
+    function showStep() {
+      const wizard = compact && !isLicense(current);
+      const stepTitle = step === 1 ? 'Une demande d’informations a été exigée de la part d’OVR.' :
+        step === 2 ? 'Merci de bien vouloir nous communiquer' : 'Votre réponse';
+      title.textContent = wizard ? stepTitle : current.title || 'Réponse demandée par OVR';
+      heading.hidden = !wizard || step !== 2;
+      heading.textContent = wizard && step === 2 ? (current.title || 'Informations demandées') : '';
+      description.hidden = wizard && step !== 2;
+      description.textContent = !description.hidden ? (current.message || 'Consultez les éléments à compléter ci-dessous.') : '';
+      get('.ovr-followup-eyebrow').hidden = wizard;
+      get('.ovr-followup-explanation').hidden = wizard;
+      count.hidden = wizard;
+      const onForm = !wizard || step === 3;
+      form.hidden = !onForm;
+      submit.hidden = !onForm;
+      forward.hidden = onForm;
+      back.hidden = !wizard || step === 1;
+      logout.hidden = compact;
+      later.hidden = compact;
+    }
+    function goStep(delta) {
+      if (!compact || !current || isLicense(current) || !dialog.open || pending || signingOut) return;
+      const nextStep = step + delta;
+      if (nextStep < 1 || nextStep > 3) return;
+      step = nextStep;
+      showStep();
+      focusStep();
+    }
+    forward.addEventListener('click', () => goStep(1));
+    back.addEventListener('click', () => goStep(-1));
 
     function open() {
       if (dialog.open) return;
@@ -115,8 +157,7 @@
         fallbackInert.forEach(node => { node.inert = true; });
         dialog.setAttribute('open', '');
       }
-      get('.ovr-followup-content').scrollTop = 0;
-      title.focus({ preventScroll: true });
+      focusStep();
     }
     function close() {
       if (!dialog.open) return;
@@ -176,7 +217,9 @@
         close();
         return;
       }
-      if (current?.id !== next.id) {
+      const changed = current?.id !== next.id;
+      if (changed) {
+        step = 1;
         form.reset();
         selectionSerial++; preparing = false; selected = null;
         drafted = isLicense(next) ? null : savedUpload(next.id);
@@ -187,8 +230,8 @@
       selectedRequestId = next.id;
       get('.ovr-followup-eyebrow').textContent = isLicense(next) ? 'DERNIÈRE ÉTAPE DE L’INSCRIPTION' : 'DEMANDE D’INFORMATIONS SUPPLÉMENTAIRES';
       get('.ovr-followup-explanation').textContent = isLicense(next) ? 'Vous pouvez choisir une option ci-dessous ou revenir plus tard.' : 'Vous pouvez répondre maintenant ou retrouver cette demande dans votre espace.';
-      title.textContent = next.title || 'Réponse demandée par OVR';
-      description.textContent = next.message || 'Consultez les éléments à compléter ci-dessous.';
+      showStep();
+      if (changed && dialog.open) focusStep();
       count.textContent = rows.length > 1 ? 'Demandes en attente : ' + rows.length : '';
       uploads.hidden = !next.require_document;
       confirmWrap.hidden = !next.require_confirmation;
@@ -280,7 +323,7 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const request = current;
-      if (!working || !request || pending || preparing) return;
+      if (!working || !request || pending || preparing || (compact && !isLicense(request) && step !== 3)) return;
       if (request.require_document && !selected && !drafted) {
         status.textContent = 'Ajoutez le document demandé avant d’envoyer.';
         file.focus();
