@@ -172,9 +172,22 @@
     thinking=null;
     send.disabled=false;
   }
+  const recentQuestions = [];
+  const repeatFillers = new Set('est ce que je vous tu me moi mon ma mes votre le la les un une du de des d l en sur a au et ou peux puis pourrais pouvez peut pourrais-je voudrais aimerais veux savoir voir avoir connaitre infos information informations svp plait merci'.split(' '));
+  function isRepeatedQuestion(plain) {
+    if (/^(?:bonjour|bonsoir|salut|coucou|merci(?: beaucoup)?|ok|oui|non)$/.test(plain)) return false;
+    const now=Date.now();
+    const tokens=plain.split(' ').filter(token=>!repeatFillers.has(token));
+    const fingerprint=tokens.length>=2 ? tokens.join(' ') : '';
+    const repeat=recentQuestions.some(item=>now-item.at<5*60*1000 && (item.plain===plain || (fingerprint && fingerprint===item.fingerprint)));
+    recentQuestions.push({plain,fingerprint,at:now});
+    if(recentQuestions.length>6) recentQuestions.shift();
+    return repeat;
+  }
   function answer(question, chosen = null) {
     const plain=clean(question);
     if(!plain||responseTimer!==null)return false;
+    const repeated = isRepeatedQuestion(plain);
     choices.hidden = true;
     message(question,true);
     thinking=document.createElement('div');
@@ -185,7 +198,8 @@
     send.disabled=true;
     responseTimer=setTimeout(()=>{
       clearThinking();
-      reply(plain,chosen);
+      if(repeated) message('On a peut-être mal compris votre question. Vous pouvez la reformuler ici ou écrire à l’équipe OVR sur WhatsApp.',false,null,true);
+      else reply(plain,chosen);
     },1000+Math.floor(Math.random()*2001));
     return true;
   }
@@ -256,6 +270,6 @@
   });
   window.addEventListener('myovr:quokka-preference',event=>setAllowed(event.detail?.enabled!==false));
   window.addEventListener('myovr:signed-out',()=>{
-    started=false;lastTopic='';clearThinking();reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();choices.hidden=false;form.reset();
+    started=false;lastTopic='';recentQuestions.length=0;clearThinking();reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();choices.hidden=false;form.reset();
   });
 })();
