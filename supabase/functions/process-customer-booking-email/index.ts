@@ -128,6 +128,32 @@ Deno.serve(async (request) => {
   if (!systemWebhook && ((outbox.event_type === 'booking_created' && !isOwner && !isAdmin) || (outbox.event_type === 'status_changed' && !isAdmin))) return json(request, { error: 'Acc\u00e8s refus\u00e9.' }, 403);
   if (outbox.delivery_status === 'sent') return json(request, { sent: true, duplicate: true });
 
+  if (outbox.delivery_status === 'skipped') return json(request, { sent:false, skipped:true, duplicate:true });
+
+  const { data: historyEvent, error: historyError } = await adminClient.from('customer_booking_status_history')
+    .select('status,reason,created_at').eq('id', outbox.event_id).eq('booking_id', booking.id).maybeSingle();
+  if (outbox.event_type === 'status_changed' && booking.status === 'under_review' && (historyError || !historyEvent)) {
+    return json(request, { error:'Le type de notification n’a pas pu être vérifié. Réessayez.' }, 503);
+  }
+  if (outbox.event_type === 'status_changed' && historyEvent?.status === 'under_review') {
+    // Read the live outbox so retrying the original immutable webhook cannot undo a skip.
+    const { data: current, error: currentError } = await adminClient.from('customer_booking_email_outbox')
+      .select('delivery_status').eq('id',outbox.id).eq('booking_id',booking.id).eq('event_id',outbox.event_id).maybeSingle();
+    if (currentError || !current) return json(request,{error:'La notification n’a pas pu être vérifiée. Réessayez.'},503);
+    if (current.delivery_status === 'sent') return json(request,{sent:true,duplicate:true});
+    if (current.delivery_status === 'skipped') return json(request,{sent:false,skipped:true,duplicate:true});
+    const { data: prefs, error: prefsError } = await adminClient.from('customer_preferences')
+      .select('notification_preferences').eq('user_id',booking.user_id).maybeSingle();
+    if (prefsError) return json(request,{error:'La préférence e-mail n’a pas pu être vérifiée. Réessayez.'},503);
+    if (prefs?.notification_preferences?.booking_review_email === false) {
+      const { error: skipError } = await adminClient.from('customer_booking_email_outbox')
+        .update({delivery_status:'skipped',last_error:''}).eq('id',outbox.id).eq('booking_id',booking.id)
+        .in('delivery_status',['pending','failed']);
+      if (skipError) return json(request,{error:'La préférence e-mail n’a pas pu être appliquée. Réessayez.'},503);
+      return json(request,{sent:false,skipped:true});
+    }
+  }
+
   if (booking.vehicle_id && !Object.prototype.hasOwnProperty.call(booking.vehicle_snapshot || {}, 'registration')) {
     const { data: vehicle, error: vehicleError } = await adminClient.from('customer_vehicles')
       .select('registration').eq('id', booking.vehicle_id).eq('user_id', booking.user_id).maybeSingle();
@@ -135,7 +161,6 @@ Deno.serve(async (request) => {
     booking.vehicle_snapshot = { ...(booking.vehicle_snapshot || {}), registration: vehicle?.registration || '' };
   }
 
-  const { data: historyEvent } = await adminClient.from('customer_booking_status_history').select('status,reason,created_at').eq('id', outbox.event_id).maybeSingle();
   const bodyRows = detailRows({ ...booking, status: historyEvent?.status || booking.status });
   let to: string[]; let subject: string; let html: string; let text: string;
   let attachments: { filename: string; content: string; content_type: string; content_id: string }[] | undefined;

@@ -131,28 +131,39 @@
     return data;
   }
 
-  function applyCommunicationConsent(preferences){
-    const form=get("#customer-communication-consent-form");
-    if(!form)return;
-    const consent=form.elements.ovr_news;
-    consent.checked=preferences?.notification_preferences?.ovr_news===true;
-    consent.disabled=false;form.querySelector('[type="submit"]').disabled=false;
+  const communicationDefaults = Object.freeze({ booking_review_email:true, ovr_news:false });
+  function applyCommunicationConsent(preferences) {
+    const form=get('#customer-communication-consent-form');
+    if (!form) return;
+    for (const [name, fallback] of Object.entries(communicationDefaults)) {
+      const field=form.elements[name], saved=preferences?.notification_preferences?.[name];
+      if (!field) continue;
+      field.checked=typeof saved==='boolean' ? saved : fallback;
+      field.disabled=communicationPending;
+    }
   }
-  get("#customer-communication-consent-form")?.addEventListener("submit",async event=>{
-    event.preventDefault();
-    const form=event.currentTarget,button=form.querySelector('[type="submit"]'),checkbox=form.elements.ovr_news;
-    const feedback=get("#myovr-communications-feedback");
-    if(button.disabled||!activeUser)return;
-    const activeId=activeUser.id,next=checkbox.checked;
-    button.disabled=checkbox.disabled=true;feedback.textContent="Enregistrement…";
-    try{
-      const changed=await savePreferences({notification_preferences:{...(customerPreferences?.notification_preferences||{}),ovr_news:next}});
-      if(activeUser?.id!==activeId)return;
-      applyCommunicationConsent(changed);
-      feedback.textContent=next?"Votre accord a été enregistré.":"Votre accord a été retiré.";
-    }catch{
-      if(activeUser?.id!==activeId)return;
-      applyCommunicationConsent(customerPreferences);feedback.textContent="Votre choix n’a pas pu être enregistré.";
+  let communicationPending=false;
+  get('#customer-communication-consent-form')?.addEventListener('submit', (event) => event.preventDefault());
+  get('#customer-communication-consent-form')?.addEventListener('change', async (event) => {
+    const field=event.target, form=event.currentTarget, feedback=get('#myovr-communications-feedback');
+    if (!activeUser || communicationPending || !Object.hasOwn(communicationDefaults,field.name)) return;
+    const owner=activeUser.id, next=field.checked;
+    communicationPending=true;
+    for (const name of Object.keys(communicationDefaults)) form.elements[name].disabled=true;
+    feedback.textContent='Enregistrement…';
+    try {
+      const changed=await savePreferences({
+        notification_preferences:{...(customerPreferences?.notification_preferences||{}),[field.name]:next}
+      });
+      if (activeUser?.id!==owner) return;
+      feedback.textContent=next?'Préférence activée.':'Préférence désactivée.';
+      customerPreferences=changed;
+    } catch (_) {
+      if (activeUser?.id===owner) feedback.textContent='Impossible d’enregistrer le choix. Le réglage précédent a été rétabli.';
+    } finally {
+      communicationPending=false;
+      if (activeUser?.id===owner) applyCommunicationConsent(customerPreferences);
+      if (activeUser?.id===owner && !form.closest('[hidden]')) field.focus({preventScroll:true});
     }
   });
 

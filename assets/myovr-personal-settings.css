@@ -88,3 +88,21 @@
 .myovr-google-info div:not([hidden]) {display:flex;flex-wrap:wrap;gap:4px 10px}
 .myovr-google-info dt {font-weight:750}
 .myovr-google-info dd {margin:0;color:var(--text)}
+
+#account-dashboard .myovr-communication-back {color:var(--myovr-heading-on-page,#f0f7ff)!important}
+.myovr-communication-matrix table {width:100%;border-collapse:collapse;text-align:left;overflow-wrap:anywhere}
+.myovr-communication-matrix th,.myovr-communication-matrix td {padding:14px 8px;border-block-end:1px solid var(--line);vertical-align:middle}
+.myovr-communication-matrix td,.myovr-communication-matrix thead th:last-child {width:clamp(74px,18%,138px);text-align:center}
+.myovr-communication-matrix th {font:750 1rem/1.35 var(--font-display);color:var(--text)}
+.myovr-communication-matrix th small {display:block;margin-top:3px;font:500 .87rem/1.45 var(--font-body);color:var(--muted)}
+.myovr-communication-matrix .myovr-communication-channel-note {font-size:.88rem;margin:14px 8px 0;color:var(--muted)}
+.myovr-communication-essential {color:var(--text);font-size:.86rem;font-weight:700}
+.myovr-communication-sr,.myovr-notification-switch input {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0}
+.myovr-notification-switch {position:relative;display:inline-grid;place-items:center;min-height:44px;min-width:52px;cursor:pointer}
+.myovr-notification-switch span {position:relative;display:block;width:48px;height:27px;border-radius:20px;background:#62707f;transition:background .16s ease}
+.myovr-notification-switch span::before {content:"";position:absolute;inset:4px auto auto 4px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .16s ease}
+.myovr-notification-switch input:checked+span {background:#087845}
+.myovr-notification-switch input:checked+span::before {transform:translateX(21px)}
+.myovr-notification-switch input:focus-visible+span {outline:3px solid #0093b8;outline-offset:3px}
+.myovr-notification-switch input:disabled+span {opacity:.55}
+@media(prefers-reduced-motion:reduce){.myovr-notification-switch :is(span,span::before){transition:none}}
