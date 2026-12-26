@@ -23,3 +23,13 @@
 .myovr-settings-fold{border:1px solid var(--line,#d9ceed);border-radius:14px;background:var(--surface,#fff)}
 .myovr-settings-fold summary{padding:1rem;cursor:pointer;font-weight:800}
 .myovr-settings-fold .myovr-card{box-shadow:none;border:0;margin:0}
+
+/* These headings sit directly on the page, not on the light tiles. */
+.myovr-app[data-theme] .myovr-settings-group>h2 {
+  color:var(--myovr-heading-on-page,#f0f7ff);
+  font-family:var(--font-display);
+  font-weight:800;
+  letter-spacing:-.025em;
+  line-height:1.25;
+}
+.myovr-app[data-theme="white"] {--myovr-heading-on-page:#182c47}

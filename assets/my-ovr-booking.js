@@ -5,7 +5,7 @@
 
   const client = window.ovrSupabase;
   const key = () => window.OVR_MAP_CONFIG?.apiKey?.trim();
-  const mapStyle = 'positron-blue'; // Visual basemap only; keep geocoding, routing and pricing unchanged.
+  const mapStyle = 'dark-matter'; // Visual basemap only; keep geocoding, routing and pricing unchanged.
   const inputs = { origin: form.elements.origin, destination: form.elements.destination };
   const chosen = {};
   const tripSummary = form.querySelector('#myovr-trip-selected-addresses');
@@ -282,14 +282,53 @@
   function animateRouteCar(coordinates) {
     if (!coordinates || coordinates.length < 2 || !maplibre) return;
     if (routeCarFrame) cancelAnimationFrame(routeCarFrame); routeCarMarker?.remove();
-    const element = document.createElement('span'); element.className = 'myovr-route-car'; element.setAttribute('aria-label', 'Voiture OVR sur l\u2019itin\u00e9raire'); element.innerHTML = '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M13 25 18 13q1-3 5-3h18q3 0 5 3l5 12 4 2v7H9v-7z" fill="#351078" stroke="#fff" stroke-width="2"/><path d="m21 14-4 9h30l-4-9q-.5-1-2-1H23q-1 0-2 1" fill="#b9eff7"/><circle cx="19" cy="33" r="5" fill="#201533" stroke="#fff" stroke-width="2"/><circle cx="45" cy="33" r="5" fill="#201533" stroke="#fff" stroke-width="2"/><text x="32" y="22" text-anchor="middle" font-size="7" font-weight="800" fill="#fff">OVR</text></svg>';
-    routeCarMarker = new maplibre.Marker({ element, anchor: 'center', rotationAlignment: 'map' }).setLngLat(coordinates[0]).addTo(map);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { routeCarMarker.setLngLat(coordinates[Math.floor(coordinates.length / 2)]); return; }
-    const lengths=[]; let total=0;
-    for(let i=1;i<coordinates.length;i++){const a=coordinates[i-1],b=coordinates[i],d=Math.hypot((b[0]-a[0])*Math.cos((a[1]+b[1])*Math.PI/360),b[1]-a[1]);lengths.push(d);total+=d;}
-    if(!total)return;const duration=18000,started=performance.now();
-    const step=(now)=>{if(!routeCarMarker||!map)return;let left=((now-started)%duration)/duration*total,index=0;while(index<lengths.length-1&&left>lengths[index])left-=lengths[index++];const a=coordinates[index],b=coordinates[index+1],f=lengths[index]?left/lengths[index]:0;const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,bearing=Math.atan2((b[0]-a[0])*Math.cos((a[1]+b[1])*Math.PI/360),b[1]-a[1])*180/Math.PI;routeCarMarker.setLngLat([lng,lat]).setRotation(bearing);routeCarFrame=requestAnimationFrame(step);};
-    routeCarFrame=requestAnimationFrame(step);
+    const element = document.createElement('span');
+    element.className = 'myovr-route-car';
+    element.setAttribute('aria-hidden', 'true');
+    const car = document.createElement('img');
+    car.src = '/assets/myovr-route-car.svg';
+    car.alt = '';
+    element.append(car);
+    const segments = [];
+    let total = 0;
+    for (let i = 1; i < coordinates.length; i++) {
+      const a = coordinates[i - 1], b = coordinates[i];
+      const east = (b[0] - a[0]) * Math.cos((a[1] + b[1]) * Math.PI / 360);
+      const north = b[1] - a[1];
+      const distance = Math.hypot(east, north);
+      if (!distance) continue;
+      segments.push({ a, b, distance, start: total, bearing: Math.atan2(east, north) * 180 / Math.PI });
+      total += distance;
+    }
+    if (!segments.length) return;
+    let rotation = segments[0].bearing;
+    routeCarMarker = new maplibre.Marker({ element, anchor: 'center', rotationAlignment: 'map' })
+      .setLngLat(coordinates[0]).setRotation(rotation).addTo(map);
+    function place(progress, smooth = true) {
+      const travelled = progress * total;
+      let low = 0, high = segments.length - 1;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (segments[mid + 1].start <= travelled) low = mid + 1; else high = mid;
+      }
+      const { a, b, distance, start, bearing } = segments[low];
+      const f = (travelled - start) / distance;
+      const turn = ((bearing - rotation + 180) % 360 + 360) % 360 - 180;
+      rotation = smooth ? rotation + turn * .22 : bearing;
+      routeCarMarker.setLngLat([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]).setRotation(rotation);
+    }
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduceMotion.matches) { place(.5, false); return; }
+    const duration = 18000, started = performance.now();
+    const step = (now) => {
+      if (!routeCarMarker || !map) return;
+      if (reduceMotion.matches) { place(.5, false); car.style.opacity = '1'; routeCarFrame = 0; return; }
+      const progress = ((now - started) % duration) / duration;
+      place(progress, progress > .02);
+      car.style.opacity = String(Math.min(1, progress * 40, (1 - progress) * 40));
+      routeCarFrame = requestAnimationFrame(step);
+    };
+    routeCarFrame = requestAnimationFrame(step);
   }
   function drawRoute(route) {
     if (!map || !maplibre) return;
@@ -303,8 +342,8 @@
       const source = map.getSource('myovr-route');
       if (!source) map.addSource('myovr-route', { type: 'geojson', data });
       else source.setData(data);
-      if (!map.getLayer('myovr-route-casing')) map.addLayer({ id: 'myovr-route-casing', type: 'line', source: 'myovr-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#351078', 'line-width': 10, 'line-opacity': .94 } });
-      if (!map.getLayer('myovr-route-line')) map.addLayer({ id: 'myovr-route-line', type: 'line', source: 'myovr-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#35e7f2', 'line-width': 5, 'line-opacity': .98 } });
+      if (!map.getLayer('myovr-route-casing')) map.addLayer({ id: 'myovr-route-casing', type: 'line', source: 'myovr-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#101f2e', 'line-width': 9, 'line-opacity': .94 } });
+      if (!map.getLayer('myovr-route-line')) map.addLayer({ id: 'myovr-route-line', type: 'line', source: 'myovr-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#6deaf4', 'line-width': 4.5, 'line-opacity': .98 } });
       startMarker?.remove(); endMarker?.remove();
       startMarker = marker(route.origin.coordinates, 'Départ', 'start');
       endMarker = marker(route.destination.coordinates, 'Arrivée', 'end');
@@ -672,6 +711,6 @@
   window.addEventListener('myovr:addresses-updated', async () => { if (!user) return; try { const { data, error } = await client.from('customer_favorite_addresses').select('id,label,address,category,latitude,longitude').eq('user_id', user.id).order('created_at', { ascending: false }); if (error) throw error; favorites = data || []; renderFavoriteButtons(); } catch { note('Les adresses favorites n’ont pas pu être actualisées.', true); } });
   window.addEventListener('myovr:profile-updated', async (event) => { const oldHome = profile?.home_address; profile = { ...profile, ...event.detail.profile }; if (profile.home_address && (!inputs.destination.value || inputs.destination.value === oldHome)) { inputs.destination.value = profile.home_address; try { chosen.destination = await resolve(profile.home_address); scheduleCalculate(); } catch { delete chosen.destination; } } renderFavoriteButtons(); });
   window.addEventListener('myovr:booking-created', () => window.MyOVRRefreshBookings?.());
-  window.addEventListener('myovr:theme-changed', () => { /* Keep this map’s light cartography in all three dashboard themes. */ });
+  window.addEventListener('myovr:theme-changed', () => { /* Keep this map’s dark cartography in all three dashboard themes. */ });
   window.addEventListener('beforeunload', () => { if (realtimeChannel) client.removeChannel(realtimeChannel); });
 })();

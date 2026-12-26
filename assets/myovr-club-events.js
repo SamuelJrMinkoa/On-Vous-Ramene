@@ -215,6 +215,7 @@
       card.append(E("p",[date(entry.event_date),String(entry.start_time||"").slice(0,5),entry.venue].filter(Boolean).join(" · ")));
       const slot=E("div",null,"myovr-club-event-actions");
       const respond=action("Voir mon invitation",true);
+      respond.classList.add("myovr-club-event-open");
       slot.append(respond);card.append(slot);list.append(card);
       async function open(){
         respond.disabled=true;
