@@ -5,6 +5,51 @@ const subject = "Votre compte chauffeur OVR est validé";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const businessStatuses = new Set(["not_queued","manual_review","in_progress","retryable"]);
 
+const baseUrl = "https://onvousramene.com";
+const logoUrl = `${baseUrl}/assets/logo-ovr-transparent.png`;
+const dashboardUrl = `${baseUrl}/espace-chauffeur`;
+const portraitId = "ovr-driver-portrait";
+const maxPortraitBytes = 2 * 1024 * 1024;
+const esc = (value: unknown) => String(value ?? 'Non renseigné').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
+function shell(title: string, body: string) {
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f2eff8;font-family:Arial,sans-serif;color:#21143b"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2eff8;padding:24px 10px"><tr><td align="center"><table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fff;border-radius:18px;overflow:hidden"><tr><td style="padding:24px;text-align:center;background:#351078"><img src="${logoUrl}" width="150" alt="OVR — On Vous Ramène" style="display:block;width:150px;max-width:100%;height:auto;margin:auto"></td></tr><tr><td style="padding:28px 30px"><h1 style="margin:0 0 18px;font-size:24px;color:#351078">${esc(title)}</h1>${body}<p style="margin:28px 0 0;color:#6b6376">À très bientôt,<br><strong>L’équipe OVR</strong></p></td></tr><tr><td style="height:6px;background:linear-gradient(90deg,#7028e8,#35e7f2)"></td></tr></table></td></tr></table></body></html>`;
+}
+
+function imageBase64(bytes: Uint8Array) {
+  let binary = '';
+  for (let index=0; index<bytes.length; index+=8192) binary += String.fromCharCode(...bytes.subarray(index,index+8192));
+  return btoa(binary);
+}
+
+function approvalMail(firstName: string, portrait: Uint8Array) {
+ const greeting=firstName.trim() ? `Bonjour ${firstName.trim()},` : "Bonjour,";
+ const message="Vous pouvez désormais recevoir des courses OVR.";
+ const body=`<p style="margin:0 0 20px;line-height:1.5">${esc(greeting)}</p>
+   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f7f2ff;border-radius:18px">
+     <tr><td align="center" style="padding:24px 16px">
+       <img src="cid:${portraitId}" width="144" height="144" alt="Votre portrait chauffeur" style="display:block;width:144px;height:144px;margin:0 auto;object-fit:cover;border-radius:50%;border:3px solid #7028e8">
+       <p style="margin:16px 0 0;font-size:18px;line-height:1.45;color:#351078"><strong>${message}</strong></p>
+     </td></tr>
+   </table>
+   <p style="margin:24px 0 0;text-align:center"><a href="${dashboardUrl}" style="display:inline-block;padding:14px 20px;border-radius:10px;background:#542094;color:#fff;text-decoration:none;font-weight:bold">Accéder à mon espace chauffeur</a></p>`;
+ const text=`${greeting}\n\n${subject}. ${message}\n\nAccéder à mon espace chauffeur : ${dashboardUrl}\n\nÀ très bientôt,\nL’équipe OVR`;
+ return {subject,text,html:shell(subject,body),attachments:[
+   {filename:"portrait-chauffeur.jpg",content:imageBase64(portrait),content_type:"image/jpeg",content_id:portraitId},
+ ]};
+}
+
+async function approvedPortrait(server: ReturnType<typeof createClient>, userId: string) {
+ // The owner is the admin-approved job's UUID; neither the request nor the profile can supply a storage URL.
+ const {data,error}=await server.storage.from("ovr-driver-portraits").download(`${userId.toLowerCase()}/portrait.jpg`);
+ if(error||!data||data.size<5||data.size>maxPortraitBytes)throw new Error("Approved portrait unavailable");
+ const bytes=new Uint8Array(await data.arrayBuffer());
+ if(bytes[0]!==0xff||bytes[1]!==0xd8||bytes[2]!==0xff||bytes[bytes.length-2]!==0xff||bytes[bytes.length-1]!==0xd9){
+   throw new Error("Approved portrait is not a JPEG");
+ }
+ return bytes;
+}
+
 Deno.serve(async (req: Request) => {
  const origin = req.headers.get("Origin");
  const headers = {
@@ -53,20 +98,21 @@ Deno.serve(async (req: Request) => {
    if(job.status!=="claimed")return reply(200,{sent:false,status:businessStatuses.has(job.status)?job.status:"retryable"});
    if(!uuid.test(job.delivery_id)||!uuid.test(job.lease_id)||typeof job.recipient_email!=="string"||typeof job.first_name!=="string")
      return reply(200,{sent:false,status:"retryable"});
-   const text="Bonjour "+job.first_name+",\n\nVotre compte chauffeur OVR est validé. Vous pouvez maintenant vous connecter à votre espace chauffeur : https://onvousramene.com/espace-chauffeur\n\nÀ bientôt,\nL’équipe On Vous Ramène";
    let providerId=null, retryable=true;
    try{
+     const portrait=await approvedPortrait(server,userId);
+     const mail=approvalMail(job.first_name,portrait);
      const response=await fetch("https://api.resend.com/emails",{
        method:"POST",
        headers:{Authorization:"Bearer "+resend,"Content-Type":"application/json","Idempotency-Key":"ovr-driver-approved/"+job.delivery_id},
-       body:JSON.stringify({from,to:[job.recipient_email],subject,text}),
+       body:JSON.stringify({from,to:[job.recipient_email],...mail}),
        signal:AbortSignal.timeout(10000),
      });
      if(response.ok){
        const accepted=await response.json();
        if(typeof accepted?.id==="string"&&accepted.id.trim()&&accepted.id.length<=128)providerId=accepted.id;
      }else retryable=[408,409,425,429].includes(response.status)||response.status>=500;
-   }catch{/* Ambiguous delivery: retry only under the same idempotency key and expiry policy. */}
+   }catch{/* Missing portrait or ambiguous delivery: use the existing bounded retry policy. */}
    const result=await server.rpc("ovr_driver_approval_email_finish",{
      p_user_id:userId,p_lease_id:job.lease_id,p_provider_email_id:providerId,p_retryable:retryable && !providerId,
    });
