@@ -1,6 +1,9 @@
 (() => {
   const form = document.getElementById("driver-login");
   const status = document.getElementById("driver-status");
+  const google = document.getElementById("driver-signin-google");
+  const passwordSubmit = form.querySelector('button[type="submit"]');
+  const googlePendingKey = "ovr-driver-portal-google-pending";
   const logout = document.getElementById("driver-signout");
   const replacePhoto = document.getElementById("driver-replace-photo");
   const draftRetry=document.getElementById("driver-draft-retry");
@@ -14,10 +17,12 @@
     return;
   }
   const client = window.supabase.createClient(cfg.url, cfg.anonKey, {
-    auth: { storageKey: "ovr-driver-" + new URL(cfg.url).hostname + "-auth", detectSessionInUrl: false }
+    auth: { storageKey: "ovr-driver-" + new URL(cfg.url).hostname + "-auth", detectSessionInUrl: false, flowType: "pkce" }
   });
-  const postSignup=new URLSearchParams(location.search).get("inscription");
-  async function render(session) {
+  const params = new URLSearchParams(location.search);
+  const postSignup=params.get("inscription");
+  function lockLogin(locked) { passwordSubmit.disabled = locked; google.disabled = locked; }
+  async function render(session, viaGoogle = false) {
     form.hidden = Boolean(session);
     logout.hidden = !session;
     if (replacePhoto) replacePhoto.hidden = true;
@@ -52,12 +57,16 @@
       location.replace("/tableau-de-bord-chauffeur");
       return;
     }
+    if (viaGoogle) {
+      await client.auth.signOut({ scope: "local" });
+      await render(null);
+    }
     status.textContent = "Ce compte ne dispose pas encore d’un profil chauffeur.";
   }
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const button = form.querySelector("button");
-    button.disabled = true;
+    if (passwordSubmit.disabled) return;
+    lockLogin(true);
     status.textContent = "Connexion…";
     try {
       const { data, error } = await client.auth.signInWithPassword({
@@ -68,8 +77,65 @@
       await render(data.session);
     } catch {
       status.textContent = "Le service de connexion est momentanément indisponible.";
-    } finally { form.elements.password.value = ""; button.disabled = false; }
+    } finally { form.elements.password.value = ""; lockLogin(false); }
   });
+  google.addEventListener("click", async () => {
+    if (google.disabled) return;
+    lockLogin(true);
+    form.elements.password.value = "";
+    status.textContent = "Redirection vers Google…";
+    try {
+      sessionStorage.removeItem("ovr-driver-google-pending");
+      sessionStorage.setItem(googlePendingKey, String(Date.now() + 10 * 60 * 1000));
+      const { error } = await client.auth.signInWithOAuth({ provider: "google", options: {
+        redirectTo: new URL("/espace-personnel.html", location.origin).href,
+        queryParams: { prompt: "select_account" }
+      }});
+      if (error) throw error;
+    } catch {
+      try { sessionStorage.removeItem(googlePendingKey); } catch {}
+      lockLogin(false);
+      status.textContent = "La connexion Google est momentanément indisponible. Réessayez.";
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    try { sessionStorage.removeItem(googlePendingKey); } catch {}
+    lockLogin(false);
+    if (status.textContent === "Redirection vers Google…") status.textContent = "";
+  });
+  async function resumeGoogle() {
+    const code = params.get("code");
+    history.replaceState(null, "", location.pathname);
+    let pending = 0;
+    try {
+      pending = Number(sessionStorage.getItem(googlePendingKey));
+      sessionStorage.removeItem(googlePendingKey);
+    } catch {}
+    if (!code || !(pending > Date.now())) {
+      await render(null);
+      status.textContent = "La connexion Google a été annulée ou a expiré. Vous pouvez réessayer.";
+      return;
+    }
+    lockLogin(true);
+    status.textContent = "Vérification de votre accès chauffeur…";
+    try {
+      const { data, error } = await client.auth.exchangeCodeForSession(code);
+      if (error || !data?.session) throw error || new Error("No session");
+      const verified = await client.auth.getUser();
+      if (verified.error || !verified.data?.user?.email_confirmed_at ||
+          verified.data.user.id !== data.session.user.id) {
+        await client.auth.signOut({ scope: "local" });
+        throw new Error("Unverified account");
+      }
+      await render(data.session, true);
+    } catch {
+      await render(null);
+      status.textContent = "La connexion Google n’a pas pu être vérifiée. Réessayez.";
+    } finally {
+      lockLogin(false);
+    }
+  }
   for(const [f,enroll] of [[secretCheck,false],[secretSetup,true]])f.addEventListener("submit",async e=>{
     e.preventDefault();const button=f.querySelector('button[type="submit"]');
     button.disabled=true;const answer=f.elements.secretAnswer.value.trim();
@@ -94,7 +160,10 @@
     if (error) { status.textContent = "Déconnexion impossible. Réessayez."; return; }
     await render(null);
   });
-  client.auth.getSession().then(({ data }) => render(data.session)).catch(() => {
+  const start=params.get("driver-google")==="1"
+    ? resumeGoogle()
+    : client.auth.getSession().then(({ data }) => render(data.session));
+  start.catch(() => {
     status.textContent = "Le service de connexion est momentanément indisponible.";
   });
 })();
