@@ -71,7 +71,7 @@
     } finally { form.elements.password.value = ""; button.disabled = false; }
   });
   for(const [f,enroll] of [[secretCheck,false],[secretSetup,true]])f.addEventListener("submit",async e=>{
-    e.preventDefault();const button=f.querySelector("button");
+    e.preventDefault();const button=f.querySelector('button[type="submit"]');
     button.disabled=true;const answer=f.elements.secretAnswer.value.trim();
     try{
        const r=enroll
