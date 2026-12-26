@@ -44,8 +44,8 @@
       color:#cfe5ff;
     }
   </style>
-<link rel="stylesheet" href="/assets/myovr-quokka-help.css?v=2">
-<script src="/assets/myovr-quokka-help.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/myovr-quokka-help.css?v=3">
+<script src="/assets/myovr-quokka-help.js?v=2" defer></script>
 </head>
 <body>
   <main class="account-page portal-account-page" data-account-type="customer">
@@ -378,18 +378,27 @@
 </article></div></section>
 <section class="myovr-view" data-myovr-panel="support" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">NOUS SOMMES À VOTRE ÉCOUTE</p><h1>Aide et assistance</h1></div><article class="myovr-card myovr-support-card"><h2>Comment pouvons-nous vous aider ?</h2><p>Notre équipe peut vous accompagner pour votre compte ou vos trajets.</p><a class="myovr-button" href="mailto:contact@onvousramene.fr">Écrire à OVR</a></article></section>
 <section class="myovr-quokka-help" aria-label="Aide myOVR" data-quokka-help hidden>
-  <button class="myovr-quokka-launch" type="button" aria-label="Ouvrir le chat d’aide myOVR" aria-haspopup="dialog" aria-controls="myovr-quokka-dialog" aria-expanded="false">
-    <span class="myovr-quokka-speech" data-quokka-greeting></span>
-    <span class="myovr-quokka-face"><img src="/assets/quokka-ovr-guide-costume.png" alt="" width="58" height="58" loading="lazy"></span>
-  </button>
+  <div class="myovr-quokka-dock">
+    <aside class="myovr-quokka-intro" id="myovr-quokka-intro" aria-label="Message de bienvenue" data-quokka-intro hidden>
+      <button class="myovr-quokka-intro-close" type="button" aria-label="Réduire les messages de bienvenue" title="Réduire les messages" data-quokka-intro-close>×</button>
+      <div class="myovr-quokka-bubbles" role="status" aria-live="polite" aria-atomic="false">
+        <p data-quokka-line hidden></p>
+        <p data-quokka-line hidden>Nous sommes les quokkas OVR.</p>
+        <p data-quokka-line hidden>Comment pouvons-nous vous aider aujourd’hui ?<br><span>N’hésitez pas si vous avez besoin.</span></p>
+      </div>
+    </aside>
+    <button class="myovr-quokka-launch" type="button" aria-label="Ouvrir le chat des quokkas OVR" aria-haspopup="dialog" aria-controls="myovr-quokka-dialog" aria-expanded="false">
+      <img src="/assets/myovr-quokkas-duo.webp" alt="" width="420" height="300" decoding="async">
+    </button>
+  </div>
   <dialog class="myovr-quokka-dialog" id="myovr-quokka-dialog" aria-labelledby="myovr-quokka-help-title">
     <header class="myovr-quokka-head">
-      <img src="/assets/quokka-ovr-guide-costume.png" alt="" width="44" height="44" loading="lazy">
-      <div><h2 id="myovr-quokka-help-title">Le quokka OVR</h2><p>Assistant d’aide myOVR</p></div>
+      <img src="/assets/myovr-quokkas-duo.webp" alt="" width="62" height="48" loading="lazy">
+      <div><h2 id="myovr-quokka-help-title">Les quokkas OVR</h2><p>Assistance myOVR</p></div>
       <button type="button" class="myovr-quokka-close" data-quokka-close aria-label="Réduire le chat d’aide" title="Réduire la conversation">×</button>
     </header>
     <div class="myovr-quokka-scroll">
-      <div class="myovr-quokka-log" role="log" aria-live="polite" aria-label="Conversation avec le quokka"></div>
+      <div class="myovr-quokka-log" role="log" aria-live="polite" aria-label="Conversation avec les quokkas"></div>
       <div class="myovr-quokka-suggestions" aria-label="Questions fréquentes"></div>
     </div>
     <form class="myovr-quokka-form">

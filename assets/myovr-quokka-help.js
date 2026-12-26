@@ -10,13 +10,28 @@
   const choices = widget.querySelector('.myovr-quokka-suggestions');
   const scroll = widget.querySelector('.myovr-quokka-scroll');
   const closing = widget.querySelector('[data-quokka-close]');
-  const welcome = [
-    'Bonjour ! Comment puis-je vous aider aujourd’hui ?',
-    'Une question sur votre prochain trajet ?',
-    'Prêt à commander votre chauffeur ? Je peux vous guider.',
-    'Besoin d’un coup de main sur myOVR ?',
-    'On regarde ensemble comment préparer votre trajet ?',
-  ];
+  const intro = widget.querySelector('[data-quokka-intro]');
+  const welcomeLines = [...widget.querySelectorAll('[data-quokka-line]')];
+  let timers = [], greeting = 'Bonjour !';
+  function reduceIntro(){
+    timers.forEach(clearTimeout);
+    timers = [];
+    intro.hidden = true;
+  }
+  function showIntro() {
+    if (!allowed) return;
+    welcomeLines.forEach((line,i) => {line.hidden = i !== 0;});
+    intro.hidden = false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    welcomeLines.slice(1).forEach((line,i) => {
+      if(reduced) line.hidden = false;
+      else timers.push(setTimeout(() => {line.hidden = false;}, 700 + i * 850));
+    });
+  }
+  intro.querySelector('[data-quokka-intro-close]').addEventListener('click', () => {
+    reduceIntro();
+    launch.focus({preventScroll:true});
+  });
   const faq = [
     ['réserver','Comment réserver ?', ['reserver','reservation','commander','demande','faire venir','comment faire'],
       'Sur l’accueil myOVR, choisissez votre départ et votre arrivée pour obtenir une estimation. Touchez ensuite « Commander la course », choisissez le service et l’horaire, puis envoyez votre demande. Elle n’est confirmée qu’une fois acceptée par OVR.', 'Faire une estimation', 'overview'],
@@ -50,7 +65,7 @@
   const clean = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const normalizedFaq=faq.map(item=>({item, keys:item[2].map(clean)}));
   const suggested = ['réserver','tarif','suivi','paiement','annulation','service'];
-  let started = false, allowed = true, greetingIndex = -1;
+  let started = false, allowed = true;
   function message(text, mine = false, action = null, offerOperator = false) {
     const row = document.createElement('div');
     row.className='myovr-quokka-message'+(mine?' is-mine':'');
@@ -98,23 +113,22 @@
     const item=faq.find(entry=>entry[0]===id);
     const button=document.createElement('button');button.type='button';button.textContent=item[1];button.addEventListener('click',()=>answer(item[1],item));choices.append(button);
   }
-  function init() {
+  function init(detail){
     if(started)return;
     started=true;
-    let previous=greetingIndex;
-    try{const saved=localStorage.getItem('myovr-quokka-last-welcome');if(saved!==null)previous=Number(saved);}catch(_){}
-    const available=welcome.map((_,i)=>i).filter(i=>i!==previous);
-    greetingIndex=available[Math.floor(Math.random()*available.length)];
-    try{localStorage.setItem('myovr-quokka-last-welcome',String(greetingIndex));}catch(_){}
-    widget.querySelector('[data-quokka-greeting]').textContent=welcome[greetingIndex];
-    widget.classList.remove('has-opened');
+    const raw = detail?.profile?.first_name || detail?.user?.user_metadata?.first_name;
+    const name = typeof raw === 'string' ? raw.trim().slice(0, 40) : '';
+    greeting = name ? `Bonjour, ${name} !` : 'Bonjour !';
+    welcomeLines[0].textContent = greeting;
     widget.hidden=!allowed;
+    showIntro();
   }
   launch.addEventListener('click',()=>{
     if(!started||dialog.open)return;
-    if(!log.childElementCount)message(welcome[greetingIndex]+' Vous pouvez choisir une question ou m’écrire.');
+    reduceIntro();
+    if(!log.childElementCount)message(greeting+' Vous pouvez choisir une question ou nous écrire.');
     dialog.show();
-    widget.classList.add('has-opened');launch.setAttribute('aria-expanded','true');
+    launch.setAttribute('aria-expanded','true');
     closing.focus({preventScroll:true});
   });
   form.addEventListener('submit',event=>{
@@ -134,14 +148,14 @@
   function setAllowed(enabled) {
     allowed=enabled;
     widget.hidden=!started||!allowed;
-    if(!allowed&&dialog.open)dialog.close();
+    if(!allowed){reduceIntro();if(dialog.open)dialog.close();}
   }
   window.addEventListener('myovr:ready',event=>{
     setAllowed(event.detail?.preferences?.profile_settings?.quokka_help!==false);
-    init();
+    init(event.detail);
   });
   window.addEventListener('myovr:quokka-preference',event=>setAllowed(event.detail?.enabled!==false));
   window.addEventListener('myovr:signed-out',()=>{
-    started=false;widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();form.reset();
+    started=false;reduceIntro();welcomeLines[0].textContent='';greeting='Bonjour !';widget.hidden=true;if(dialog.open)dialog.close();log.replaceChildren();form.reset();
   });
 })();
