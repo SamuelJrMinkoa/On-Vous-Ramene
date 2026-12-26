@@ -416,3 +416,49 @@
 }
 #account-dashboard [data-myovr-panel="booking"] .is-estimate-required #myovr-trip-open-simulation:hover {background:#16456d !important}
 #account-dashboard [data-myovr-panel="booking"] .is-estimate-required #myovr-trip-open-simulation:focus-visible {outline:3px solid #078bc3;outline-offset:3px}
+
+#account-dashboard .myovr-service-photo-options {gap:14px}
+#account-dashboard .myovr-service-photo-options .myovr-service-option {
+  position:relative; isolation:isolate; display:grid; grid-template-rows:auto 1fr;
+  align-items:end; gap:0; min-height:clamp(210px,25vw,276px); margin:0;
+  padding:15px; overflow:hidden; border:2px solid #6e8aa2; border-radius:17px;
+  background:#10294b; color:#fff; cursor:pointer;
+}
+#account-dashboard .myovr-service-photo-options .myovr-service-option > img {
+  position:absolute; z-index:-2; inset:0; display:block; width:100%; height:100%;
+  object-fit:cover; object-position:50% 40%; pointer-events:none;
+}
+#account-dashboard .myovr-service-photo-options .myovr-service-option::after {
+  content:""; position:absolute; z-index:-1; inset:0; pointer-events:none;
+  background:linear-gradient(180deg,#071d354a 0%,#071d3500 24%,#071d35bc 57%,#071d35 100%);
+}
+#account-dashboard .myovr-service-photo-options .myovr-service-option:is(:hover,:focus-within) {border-color:#5bd7ff}
+#account-dashboard .myovr-service-photo-options .myovr-service-option:has(input:checked) {
+  border-color:#53d9ff; box-shadow:0 0 0 2px #1688b6;
+}
+#account-dashboard .myovr-service-photo-options .myovr-service-option:has(input:focus-visible) {
+  outline:3px solid #08a0d4; outline-offset:3px;
+}
+#account-dashboard .myovr-service-photo-options .myovr-service-option input {
+  inset:10px 10px auto auto; width:1px; height:1px; margin:0;
+}
+#account-dashboard .myovr-service-select {
+  display:inline-flex; align-items:center; justify-self:end; align-self:start; gap:7px;
+  min-height:34px; padding:5px 9px; border:1px solid #d7ecfb; border-radius:999px;
+  background:#0b2844; color:#fff; font-size:.8rem; font-weight:750;
+}
+#account-dashboard .myovr-service-select i {
+  display:grid; place-items:center; width:15px; height:15px; border:1px solid currentColor; border-radius:50%;
+}
+#account-dashboard .myovr-service-select-active,
+#account-dashboard .myovr-service-option:has(input:checked) .myovr-service-select-idle {display:none}
+#account-dashboard .myovr-service-option:has(input:checked) .myovr-service-select-active {display:inline}
+#account-dashboard .myovr-service-option:has(input:checked) .myovr-service-select {background:#d6f6ff;color:#092a43}
+#account-dashboard .myovr-service-option:has(input:checked) .myovr-service-select i::before {
+  content:""; width:7px; height:7px; border-radius:50%; background:currentColor;
+}
+#account-dashboard .myovr-service-photo-copy strong {color:#fff;font-size:clamp(1rem,2vw,1.22rem);line-height:1.2}
+#account-dashboard .myovr-service-photo-copy small {color:#eef8ff;font-size:.88rem;line-height:1.4}
+@media(prefers-reduced-motion:reduce) {
+  #account-dashboard .myovr-service-photo-options .myovr-service-option {transition:none;transform:none}
+}
