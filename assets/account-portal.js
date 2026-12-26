@@ -820,12 +820,11 @@
 
   get('[data-confirmation-back]')?.addEventListener('click', () => { setView('login'); say('Vous pouvez vous connecter après avoir confirmé votre adresse e-mail.'); });
 
-  const signoutDialog = get('#myovr-signout-dialog');
-  let pendingSignoutButton = null;
-  getAll('[data-signout]').forEach((button) => button.addEventListener('click', () => {
-    pendingSignoutButton = button;
-    if (signoutDialog?.showModal) signoutDialog.showModal();
-    else if (window.confirm('Souhaitez-vous vraiment vous d\u00e9connecter de votre espace myOVR ?')) performSignout(button);
+
+  getAll('[data-signout]').forEach((button) => button.addEventListener('click', async () => {
+    if(button.disabled)return;
+    if(!await (window.OVRConfirmLogout?.ask({scope:'myovr',trigger:button}) ?? window.confirm('Confirmer la déconnexion de myOVR ?')))return;
+    await performSignout(button);
   }));
   async function performSignout(button) {
     button.disabled = true;
@@ -840,16 +839,10 @@
       location.replace(new URL('espace-personnel.html', location.href).href);
     } catch (error) { say(error.message || 'La d\u00e9connexion a \u00e9chou\u00e9.', true); button.disabled = false; }
   }
-  get('[data-signout-cancel]')?.addEventListener('click', () => { signoutDialog?.close(); pendingSignoutButton = null; });
-  get('[data-signout-confirm]')?.addEventListener('click', async () => {
-    const button = pendingSignoutButton;
-    if (!button) return;
-    signoutDialog?.close();
-    await performSignout(button);
-    pendingSignoutButton = null;
-  });
   get('[data-signout-everywhere]')?.addEventListener('click', async (event) => {
-    const button = event.currentTarget; button.disabled = true;
+    const button = event.currentTarget;
+    if(button.disabled||!await (window.OVRConfirmLogout?.ask({scope:'myovr',everywhere:true,trigger:button}) ?? window.confirm('Se déconnecter de tous les appareils ?')))return;
+    button.disabled = true;
     try { const { error } = await client.auth.signOut({ scope: 'global' }); if (error) throw error; clearAuthFlowState(); location.replace(new URL('espace-personnel.html', location.href).href); }
     catch (error) { say(error.message || 'Impossible de révoquer les autres sessions.', true); button.disabled = false; }
   });

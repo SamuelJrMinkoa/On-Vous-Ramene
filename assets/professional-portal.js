@@ -243,7 +243,7 @@
   client.auth.getSession().then(({ data, error }) => error ? (console.error("[OVR Club] Auth session check failed", error), authFeedback?.show(document.getElementById("login-form"), authFeedback?.normalize(error))) : renderSession(data.session));
   client.auth.onAuthStateChange((event, session) => {
     if (event === "PASSWORD_RECOVERY") { passwordRecoveryMode = true; sessionStorage.setItem("ovr-password-recovery-space", "professional"); location.replace("reinitialiser-mot-de-passe.html?space=professional"); }
-    else if (event === "SIGNED_OUT") { clearAuthFlowState(); workspace.hidden = true; authPanel.hidden = false; currentUser = null; currentBusiness = null; }
+    else if (event === "SIGNED_OUT") { window.OVRConfirmLogout?.dismiss(); clearAuthFlowState(); workspace.hidden = true; authPanel.hidden = false; currentUser = null; currentBusiness = null; }
     else if (event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0);
   });
   window.addEventListener("pageshow", (event) => {
@@ -342,6 +342,7 @@
   });
   document.getElementById("sign-out").addEventListener("click", async (event) => {
     const button = event.currentTarget;
+    if(button.disabled||!await (window.OVRConfirmLogout?.ask({scope:"club",trigger:button}) ?? window.confirm("Confirmer la déconnexion d’OVR Club ?")))return;
     button.disabled = true;
     try {
       const { error } = await client.auth.signOut({ scope: "local" });

@@ -21,7 +21,9 @@
  const client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{storageKey:"ovr-driver-"+new URL(cfg.url).hostname+"-auth",detectSessionInUrl:false}});
  const go=()=>{myovrRequests?.stop();myovrRequests=null;location.replace("/espace-chauffeur");};
  client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")go();});
- logout.addEventListener("click",async()=>{logout.disabled=true;
+ logout.addEventListener("click",async()=>{
+ if(logout.disabled||!await (window.OVRConfirmLogout?.ask({scope:"driver",trigger:logout}) ?? window.confirm("Confirmer la déconnexion de votre espace chauffeur ?")))return;
+ logout.disabled=true;
  try{const r=await client.auth.signOut({scope:"local"});if(r.error)throw r.error;go();}
  catch{status.textContent="Déconnexion impossible. Réessayez.";logout.disabled=false;}});
  (async()=>{

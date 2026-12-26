@@ -263,6 +263,9 @@
 
     logout.addEventListener('click', async () => {
       if (!working || signingOut) return;
+      const logoutScope={personal:"myovr",professional:"club",driver:"driver"}[scope];
+      if(!await (window.OVRConfirmLogout?.ask({scope:logoutScope,trigger:logout}) ?? window.confirm("Confirmer la déconnexion ?")))return;
+      if(!working||signingOut)return;
       signingOut = true;
       controls();
       try {

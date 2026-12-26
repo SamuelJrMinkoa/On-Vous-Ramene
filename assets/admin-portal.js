@@ -247,7 +247,7 @@
     const originalLogout=workspace.querySelector("#admin-sign-out");
     if(originalLogout)originalLogout.hidden=true;
     const logout=button("admin-nav-item admin-nav-logout","Déconnexion");
-    logout.addEventListener("click",()=>originalLogout?.click());toolbar.append(logout);
+    logout.addEventListener("click",()=>{void confirmAdminSignout(logout);});toolbar.append(logout);
     let activeUniverse, activePage;
     openAdminWorkspace=(key,page,focus=true)=>{
       if(key!=="home"&&!Object.hasOwn(universes,key))key="home";
@@ -761,7 +761,10 @@
   }
   if (!client) { authPanel.hidden = false; message(window.ovrSupabaseSetupError, true); return; }
   client.auth.getSession().then(({ data, error }) => error ? message(error.message, true) : renderSession(data.session));
-  client.auth.onAuthStateChange((_event, session) => { if (_event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0); });
+  client.auth.onAuthStateChange((_event, session) => {
+    if (_event === "SIGNED_OUT") window.OVRConfirmLogout?.dismiss();
+    if (_event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0);
+  });
   document.getElementById("admin-login-form").addEventListener("submit", async (event) => {
     event.preventDefault(); const form = event.currentTarget; const data = Object.fromEntries(new FormData(form));
     if (!data.email || !data.password) return loginMessage("Veuillez compléter tous les champs obligatoires.");
@@ -799,5 +802,12 @@
     try { const registration = await navigator.serviceWorker.register("/service-worker.js"); const existing = await registration.pushManager.getSubscription(); const encoded = window.OVR_VAPID_PUBLIC_KEY.replace(/-/g,"+").replace(/_/g,"/"); const padded = encoded + "=".repeat((4 - encoded.length % 4) % 4); const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(padded), c => c.charCodeAt(0)) }); const user = (await client.auth.getUser()).data.user; const { error } = await client.from("web_push_subscriptions").upsert({ user_id: user.id, endpoint: subscription.endpoint, subscription: subscription.toJSON(), disabled_at: null }, { onConflict: "endpoint" }); if (error) throw error; message("Notifications push activées sur cet appareil.", false); }
     catch (error) { message("Activation push impossible : " + error.message, true); }
   });
-  document.getElementById("admin-sign-out").addEventListener("click", async () => { const { error } = await client.auth.signOut(); if (error) message(error.message, true); });
+  document.getElementById("admin-sign-out").addEventListener("click", event => {void confirmAdminSignout(event.currentTarget);});
+  async function confirmAdminSignout(button) {
+    if(button.disabled||!await (window.OVRConfirmLogout?.ask({scope:"admin",trigger:button}) ?? window.confirm("Confirmer la déconnexion d’OVR Admin ?")))return;
+    button.disabled=true;
+    try { const { error } = await client.auth.signOut(); if (error) message(error.message, true); }
+    catch { message("La déconnexion n’a pas abouti. Réessayez.", true); }
+    finally { button.disabled=false; }
+  }
 })();

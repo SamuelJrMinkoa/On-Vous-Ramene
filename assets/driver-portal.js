@@ -89,6 +89,7 @@
   });
   draftRetry.addEventListener("click",async()=>{draftRetry.disabled=true;try{const {data}=await client.auth.getSession();await render(data.session);}finally{draftRetry.disabled=false;}});
   logout.addEventListener("click", async () => {
+    if(logout.disabled||!await (window.OVRConfirmLogout?.ask({scope:"driver",trigger:logout}) ?? window.confirm("Confirmer la déconnexion de votre espace chauffeur ?")))return;
     const { error } = await client.auth.signOut({ scope: "local" });
     if (error) { status.textContent = "Déconnexion impossible. Réessayez."; return; }
     await render(null);

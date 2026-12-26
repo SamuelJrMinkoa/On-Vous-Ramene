@@ -304,8 +304,8 @@
     finally{if(isCurrent())refresh.disabled=false;}
   }
   document.getElementById("club-session-refresh")?.addEventListener("click",refreshPersonalSession);
-  document.getElementById("club-session-local-signout")?.addEventListener("click",()=>{
-    if(clubLockedToBrowser()&&window.confirm("Se déconnecter d’OVR Club sur ce navigateur ?"))document.getElementById("sign-out")?.click();
+  document.getElementById("club-session-local-signout")?.addEventListener("click",event=>{
+    if(clubLockedToBrowser())void confirmClubSignout(event.currentTarget);
   });
   const capabilities=document.querySelector('[data-club-panel="settings-capabilities"]');
   const capabilityText=(key,text)=>{const target=capabilities?.querySelector('[data-capability-'+key+']');if(target)target.textContent=text;};
@@ -756,8 +756,9 @@
     await loadDashboard();
     showView("quotes");
   });
-  document.getElementById("sign-out")?.addEventListener("click", async (event) => {
-    const button = event.currentTarget;
+  document.getElementById("sign-out")?.addEventListener("click",event=>{void confirmClubSignout(event.currentTarget);});
+  async function confirmClubSignout(button) {
+    if(button.disabled||!await (window.OVRConfirmLogout?.ask({scope:"club",trigger:button}) ?? window.confirm("Confirmer la déconnexion d’OVR Club ?")))return;
     button.disabled = true;
     try {
       const { error } = await client.auth.signOut({ scope: "local" });
@@ -771,5 +772,5 @@
       showMessage("La déconnexion n’a pas abouti. Réessayez.", true);
       button.disabled = false;
     }
-  });
+  }
 })();
