@@ -19,7 +19,7 @@
   <script src="assets/my-ovr-booking.js?v=booking-entry-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invitation-style-2">
   <script src="assets/myovr-club-events.js?v=invitation-style-2" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
-  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/account-portal.js?v=quokka-help-1" defer></script>
+  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/account-portal.js?v=profile-tabs-1" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 <link rel="stylesheet" href="assets/myovr-saved-cards.css?v=1">
 <link rel="stylesheet" href="assets/myovr-payment-methods.css?v=1"><script src="assets/myovr-payment-methods.js?v=secure-card-1" defer></script><link rel="stylesheet" href="assets/myovr-personal-settings.css?v=10"><link rel="stylesheet" href="assets/myovr-club-rides.css?v=1"><script src="assets/myovr-club-rides.js?v=1" defer></script><link rel="stylesheet" href="/assets/myovr-choice-controls.css?v=1"><link rel="stylesheet" href="/assets/myovr-booking-chauffeur.css?v=1">
@@ -317,25 +317,40 @@
   <button type="button" data-myovr-view="security" data-profile-shortcut aria-pressed="false" aria-controls="myovr-profile-security-pane">Connexion et sécurité</button>
   <button type="button" data-myovr-view="sessions" data-profile-shortcut aria-pressed="false" aria-controls="myovr-profile-sessions-pane">Sessions</button>
   <button type="button" data-myovr-view="preferences" data-profile-shortcut aria-pressed="false" aria-controls="myovr-profile-preferences-pane">Mes préférences</button>
+  <button type="button" data-myovr-view="language" data-profile-shortcut aria-pressed="false" aria-controls="myovr-profile-language-pane">Langue</button>
+  <button type="button" data-myovr-view="units" data-profile-shortcut aria-pressed="false" aria-controls="myovr-profile-units-pane">Unités</button>
+  <button type="button" data-myovr-view="account" data-profile-shortcut aria-pressed="false" aria-controls="myovr-profile-account-pane">Votre compte</button>
 </nav>
 <section id="myovr-profile-profile-pane" data-profile-pane="profile" hidden aria-labelledby="myovr-personal-title">
 <form class="myovr-card myovr-form" id="customer-profile-form"><h2 id="myovr-personal-title">Informations personnelles</h2><div class="myovr-photo-editor" id="myovr-profile-photo" tabindex="-1" role="group" aria-label="Photo de profil"><span class="myovr-avatar myovr-avatar-large" data-avatar-fallback="profile" aria-hidden="true">OVR</span><img class="myovr-avatar myovr-avatar-large myovr-avatar-image" data-avatar-image="profile" alt="Photo de profil" hidden><div><strong>Photo de profil</strong><small>Image JPG, PNG ou WebP, 3 Mo maximum.</small><div class="myovr-photo-actions"><button type="button" class="myovr-button myovr-button-small" data-avatar-choose>Choisir une photo</button><input id="customer-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="myovr-inline-link" data-avatar-delete>Supprimer la photo</button></div></div></div><div class="myovr-form-row"><label>Prénom<input id="customer-first-name" name="first_name" maxlength="80" autocomplete="given-name" required></label><label>Nom<input id="customer-last-name" name="last_name" maxlength="100" autocomplete="family-name" required></label></div><label>Adresse e-mail<input id="customer-email" type="email" autocomplete="email" disabled><small>Pour la modifier, ouvrez « Connexion et sécurité ».</small></label><label>Téléphone<input id="customer-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></label><label>Adresse du domicile<input id="customer-home-address" name="home_address" maxlength="300" autocomplete="street-address"></label><label>Adresse professionnelle<input id="customer-work-address" name="work_address" maxlength="300" autocomplete="work street-address"></label><label>Informations complémentaires<textarea id="customer-additional-info" name="additional_info" rows="3" maxlength="1000"></textarea></label><button class="myovr-button" type="submit">Enregistrer mon profil</button></form><div class="myovr-settings-detail-list myovr-profile-extras">
   <article class="myovr-card myovr-profile-action-row">
-    <div><h2>Mot de passe</h2><p>Modifiez le mot de passe de votre compte myOVR.</p></div>
-    <button class="myovr-button myovr-button-secondary" type="button" data-edit-myovr-password>Modifier le mot de passe</button>
-  </article>
-  <form class="myovr-card myovr-form" id="myovr-regional-settings">
-    <h2>Langue et unités</h2><p>Enregistrez vos préférences régionales. L’interface myOVR reste actuellement en français.</p>
-    <div class="myovr-form-row"><label>Langue<select name="language"><option value="fr">Fran&ccedil;ais</option><option value="en">English</option></select></label><label>Unit&eacute; de distance<select name="distance_unit"><option value="km">Kilom&egrave;tres</option><option value="mi">Miles</option></select></label></div>
-    <button class="myovr-button" type="submit">Enregistrer</button>
-  </form>
-  <article class="myovr-card myovr-profile-action-row">
     <div><h2>Compte Google</h2><p data-myovr-google-method>Vérification du compte…</p><dl class="myovr-google-info" data-myovr-google-info hidden><div data-myovr-google-name-row hidden><dt>Nom Google</dt><dd data-myovr-google-name></dd></div><div data-myovr-google-email-row hidden><dt>Adresse Google</dt><dd data-myovr-google-email></dd></div></dl><p data-myovr-google-feedback role="status"></p></div>
     <button class="myovr-button myovr-button-secondary" type="button" data-myovr-google-link hidden>Connecter mon compte à Google</button>
   </article>
-  <article class="myovr-card myovr-form"><h2>Votre compte</h2><p>myOVR · Espace client</p>
-  <button class="myovr-button myovr-button-secondary" type="button" data-myovr-view="security">Gérer mes identifiants</button></article>
 </div></section>
+<section id="myovr-profile-language-pane" data-profile-pane="language" hidden aria-labelledby="myovr-profile-language-title">
+  <header class="myovr-profile-pane-heading"><h2 id="myovr-profile-language-title">Langue</h2></header>
+  <form class="myovr-card myovr-form" id="myovr-language-settings" data-myovr-regional-setting="language">
+    <p>L’interface myOVR reste actuellement en français. Vous pouvez enregistrer votre langue préférée.</p>
+    <label>Langue préférée<select name="language"><option value="fr">Français</option><option value="en">English</option></select></label>
+    <button class="myovr-button" type="submit">Enregistrer la langue</button>
+    <p role="status" data-myovr-regional-result hidden></p>
+  </form>
+</section>
+<section id="myovr-profile-units-pane" data-profile-pane="units" hidden aria-labelledby="myovr-profile-units-title">
+  <header class="myovr-profile-pane-heading"><h2 id="myovr-profile-units-title">Unités</h2></header>
+  <form class="myovr-card myovr-form" id="myovr-units-settings" data-myovr-regional-setting="distance_unit">
+    <label>Unité de distance préférée<select name="distance_unit"><option value="km">Kilomètres</option><option value="mi">Miles</option></select></label>
+    <button class="myovr-button" type="submit">Enregistrer l’unité</button>
+    <p role="status" data-myovr-regional-result hidden></p>
+  </form>
+</section>
+<section id="myovr-profile-account-pane" data-profile-pane="account" hidden aria-labelledby="myovr-profile-account-title">
+  <header class="myovr-profile-pane-heading"><h2 id="myovr-profile-account-title">Votre compte</h2></header>
+  <article class="myovr-card myovr-form"><h3>myOVR · Espace client</h3>
+    <button class="myovr-button myovr-button-secondary" type="button" data-myovr-view="security">Gérer mes identifiants</button>
+  </article>
+</section>
           <section id="myovr-profile-security-pane" data-profile-pane="security" hidden aria-labelledby="myovr-profile-security-title"><header class="myovr-profile-pane-heading"><h2 id="myovr-profile-security-title">Connexion et sécurité</h2><p>Vérifiez votre connexion ou modifiez vos identifiants.</p></header><div class="myovr-settings-detail-list"><article class="myovr-card myovr-form myovr-personal-session"><h2>Votre connexion</h2><p data-myovr-verified-email></p><p data-myovr-current-session></p><p data-myovr-google-method hidden></p><button class="myovr-button myovr-button-secondary" type="button" data-signout>Se déconnecter de ce navigateur</button></article><details class="myovr-settings-fold"><summary>Modifier mon adresse e-mail</summary><form class="myovr-card myovr-form" id="customer-email-form"><label>Nouvelle adresse e-mail<input id="customer-email-change" name="email" type="email" autocomplete="email" required></label><button class="myovr-button myovr-button-secondary" type="submit">Demander le changement d’e-mail</button><small>Vous recevrez un lien de confirmation par e-mail.</small></form></details><article class="myovr-card myovr-profile-action-row"><h2>Mot de passe</h2><button class="myovr-button myovr-button-secondary" type="button" data-edit-myovr-password>Modifier le mot de passe</button></article><article class="myovr-card myovr-form"><h2>Autres appareils</h2><p>Consultez les sessions ouvertes sur votre compte.</p><button class="myovr-button myovr-button-secondary" type="button" data-myovr-view="sessions">Voir mes sessions</button><p>Vous pouvez aussi déconnecter tous les appareils, y compris celui-ci.</p><button class="myovr-button myovr-button-secondary" type="button" data-signout-everywhere>D&eacute;connexion de tous les appareils</button></article></div></section>
 <section id="myovr-profile-sessions-pane" data-profile-pane="sessions" hidden aria-labelledby="myovr-profile-sessions-title">
   <header class="myovr-profile-pane-heading"><h2 id="myovr-profile-sessions-title">Sessions</h2><p>Une session correspond à une connexion dans un navigateur ou une application, pas forcément à un appareil distinct.</p></header>

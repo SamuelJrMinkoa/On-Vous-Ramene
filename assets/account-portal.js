@@ -227,7 +227,7 @@
     getAll('[data-myovr-settings-group-tab]').forEach((tab) => tab.setAttribute('aria-pressed',String(tab===button)));
     revealMyovrTab(button);
   }));
-  const profilePanes = ['profile', 'security', 'sessions', 'preferences'];
+  const profilePanes = ['profile', 'security', 'sessions', 'preferences', 'language', 'units', 'account'];
   function navigateDashboard(name) {
     const preferenceTarget = Object.hasOwn(preferenceHeadings, name) ? name : null;
     const profilePane = preferenceTarget ? 'preferences' : profilePanes.includes(name) ? name : null;
@@ -730,7 +730,7 @@
       const savedService=preferences.onboarding_answers?.main_service;
       const serviceValue={return_with_client:'personal_return',vehicle_only:'vehicle_only',both:'both',unknown:'unknown'}[savedService]||'personal_return';
       const values = { language:'fr', distance_unit:'km', valet_gender:preferences.onboarding_answers?.valet_gender || 'no_preference', preferred_service:serviceValue, ...profileSettings };
-      for (const form of [preferenceForm, get('#myovr-regional-settings')]) {
+      for (const form of [preferenceForm, ...getAll('[data-myovr-regional-setting]')]) {
         if (form) Object.entries(values).forEach(([name,value]) => { if (form.elements[name]) form.elements[name].value=value; });
       }
     await Promise.all([loadOwnedRecords('vehicle'), loadOwnedRecords('address')]);
@@ -1118,17 +1118,29 @@
     getAll('[data-settings-tab]').forEach((tab) => tab.classList.toggle('is-active', tab === button));
   }));
 
-  get('#myovr-regional-settings')?.addEventListener('submit', async (event) => {
+  const regionalForms = getAll('[data-myovr-regional-setting]');
+  let regionalSaving = false;
+  regionalForms.forEach((form) => form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const form=event.currentTarget, button=form.querySelector('button[type="submit"]');
-    const { language, distance_unit } = Object.fromEntries(new FormData(form));
-    button.disabled=true;
+    if (regionalSaving) return;
+    const field = form.dataset.myovrRegionalSetting;
+    const value = new FormData(form).get(field);
+    const allowed = field === 'language' ? ['fr','en'] : field === 'distance_unit' ? ['km','mi'] : [];
+    if (!allowed.includes(value)) return;
+    const feedback = form.querySelector('[data-myovr-regional-result]');
+    regionalSaving = true;
+    regionalForms.forEach((entry) => { entry.querySelector('[type="submit"]').disabled = true; });
     try {
-      await savePreferences({profile_settings:{...(customerPreferences?.profile_settings || {}), language, distance_unit}});
-      say('Vos préférences régionales ont été enregistrées.');
-    } catch (_) { say('Vos préférences régionales n’ont pas pu être enregistrées.', true); }
-    finally { button.disabled=false; }
-  });
+      await savePreferences({profile_settings:{...(customerPreferences?.profile_settings || {}), [field]:value}});
+      feedback.textContent = field === 'language' ? 'Votre langue préférée a été enregistrée.' : 'Votre unité de distance a été enregistrée.';
+    } catch (_) {
+      feedback.textContent = 'Le réglage n’a pas pu être enregistré.';
+    } finally {
+      feedback.hidden = false;
+      regionalSaving = false;
+      regionalForms.forEach((entry) => { entry.querySelector('[type="submit"]').disabled = false; });
+    }
+  }));
   get('#myovr-preferences-form')?.addEventListener('submit', async (event) => {
     event.preventDefault(); const form = event.currentTarget; const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
     const values = Object.fromEntries(new FormData(form).entries());
