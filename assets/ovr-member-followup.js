@@ -16,14 +16,14 @@
     dialog.setAttribute('aria-describedby', 'ovr-followup-description');
     dialog.setAttribute('aria-modal', 'true');
     dialog.innerHTML = `<div class="ovr-followup-pane">
-      <div class="ovr-followup-banner"><strong>ON VOUS RAMÈNE</strong><span aria-hidden="true">!</span></div>
+      <div class="ovr-followup-banner"><strong>ON VOUS RAMÈNE</strong><button type="button" class="ovr-followup-close" data-followup-close aria-label="Fermer la demande"><span aria-hidden="true">×</span></button></div>
       <section class="ovr-followup-content">
         <p class="ovr-followup-eyebrow">DEMANDE D’INFORMATIONS SUPPLÉMENTAIRES</p>
         <h1 tabindex="-1" id="ovr-followup-title"></h1>
         <p id="ovr-followup-description"></p>
-        <p class="ovr-followup-explanation">Répondez à cette demande pour continuer dans votre espace.</p>
+        <p class="ovr-followup-explanation">Vous pouvez répondre maintenant ou retrouver cette demande dans votre espace.</p>
         <p data-followup-count></p>
-        <form data-followup-form>
+        <form id="ovr-followup-reply" data-followup-form>
           <fieldset data-followup-uploads hidden><legend>Ajouter un document</legend>
             <p>Choisissez une seule pièce. Formats envoyés : PDF, JPG, PNG ou WebP (10 Mo max.).</p>
             <div class="ovr-followup-file-options">
@@ -35,11 +35,15 @@
             <button type="button" class="ovr-followup-logout" data-followup-replace hidden>Choisir un autre document</button>
           </fieldset>
           <label class="ovr-followup-confirm" data-followup-confirm-wrap hidden><input type="checkbox" data-followup-confirm> <span>Je confirme les informations indiquées ci-dessus.</span></label>
-          <button type="submit" class="ovr-followup-send">Envoyer ma réponse</button>
+
           <p data-followup-status role="status" aria-live="polite"></p>
         </form>
-        <button type="button" class="ovr-followup-logout" data-followup-logout>Me déconnecter</button>
       </section>
+      <footer class="ovr-followup-actions">
+        <button type="submit" form="ovr-followup-reply" class="ovr-followup-send">Envoyer ma réponse</button>
+        <button type="button" class="ovr-followup-logout" data-followup-later>Plus tard</button>
+        <button type="button" class="ovr-followup-logout" data-followup-logout>Me déconnecter</button>
+      </footer>
     </div>`;
     const get = (selector) => dialog.querySelector(selector);
     const title = get('#ovr-followup-title'), description = get('#ovr-followup-description');
@@ -50,10 +54,34 @@
     const replace = get('[data-followup-replace]');
     const confirmWrap = get('[data-followup-confirm-wrap]'), submit = get('[type=submit]');
     const logout = get('[data-followup-logout]');
+    const later = get('[data-followup-later]'), dismiss = get('[data-followup-close]');
+    const panelSelector = {
+      personal: '[data-myovr-panel="overview"]', professional: '[data-club-panel="overview"]',
+      driver: '[data-driver-panel="home"]'
+    }[scope];
+    const launcher = document.createElement('section');
+    launcher.className = 'ovr-followup-launcher';
+    launcher.hidden = true;
+    launcher.setAttribute('aria-label', 'Demandes OVR en attente');
+    const label = document.createElement('strong'), links = document.createElement('div');
+    label.textContent = 'Demandes OVR en attente';
+    links.className = 'ovr-followup-links';
+    launcher.append(label, links);
+    let selectedRequestId = null, launcherSignature = '';
+    const requestButtons = new Map();
     let rows = [], current = null, selected = null, drafted = null, pending = false, signingOut = false;
     let previousFocus = null, working = true, refreshSerial = 0, selectionSerial = 0, preparing = false, fallbackInert = [], channel, authSubscription;
     let storage;
     try { storage = window.sessionStorage; } catch {}
+    const postponementKey = 'ovr-followup-later:' + scope + ':' + userId;
+    const postponed = new Set();
+    try {
+      const saved = JSON.parse(storage?.getItem(postponementKey) || '[]');
+      if (Array.isArray(saved)) saved.filter(id => uuid.test(id)).slice(-100).forEach(id => postponed.add(id));
+    } catch {}
+    const rememberPostponements = () => {
+      try { storage?.setItem(postponementKey, JSON.stringify(Array.from(postponed).slice(-100))); } catch {}
+    };
     const storageKey = (id) => 'ovr-followup-upload:' + scope + ':' + userId + ':' + id;
     function savedUpload(id) {
       try {
@@ -72,7 +100,8 @@
       confirm.disabled = pending;
       submit.disabled = pending || preparing;
       submit.textContent = pending ? 'Enregistrement…' : preparing ? 'Préparation de la photo…' : 'Envoyer ma réponse';
-      logout.disabled = signingOut;
+      later.disabled = dismiss.disabled = pending || signingOut;
+      logout.disabled = pending || signingOut;
     }
 
     function open() {
@@ -85,6 +114,7 @@
         fallbackInert.forEach(node => { node.inert = true; });
         dialog.setAttribute('open', '');
       }
+      get('.ovr-followup-content').scrollTop = 0;
       title.focus({ preventScroll: true });
     }
     function close() {
@@ -93,13 +123,53 @@
       else dialog.removeAttribute('open');
       fallbackInert.forEach(node => { node.inert = false; });
       fallbackInert = [];
-      if (previousFocus?.isConnected) previousFocus.focus?.({ preventScroll: true });
+      const button = requestButtons.get(current?.id) || links.firstElementChild;
+      const restore = button || previousFocus;
+      if (restore?.isConnected) restore.focus?.({ preventScroll: true });
     }
-    dialog.addEventListener('cancel', (event) => event.preventDefault());
+    function postpone() {
+      if (pending || signingOut || !dialog.open) return;
+      rows.forEach(row => postponed.add(row.id));
+      rememberPostponements();
+      close();
+    }
+    later.addEventListener('click', postpone);
+    dismiss.addEventListener('click', postpone);
+    dialog.addEventListener('cancel', (event) => { event.preventDefault(); postpone(); });
 
-    function render() {
+    function renderLauncher() {
+      launcher.hidden = !rows.length;
+      if (rows.length && !launcher.isConnected) {
+        const panel = document.querySelector(panelSelector);
+        if (panel) panel.before(launcher); // Outside panel visibility so accessible from every tab.
+        else document.body.append(launcher);
+      }
+      const signature = JSON.stringify(rows.map(row => [row.id, row.title]));
+      if (signature === launcherSignature) return;
+      launcherSignature = signature;
+      requestButtons.clear();
+      links.replaceChildren();
+      for (const row of rows) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = row.title || 'Réponse demandée par OVR';
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.addEventListener('click', () => {
+          if (!working || pending || !rows.some(item => item.id === row.id)) return;
+          selectedRequestId = row.id;
+          render(true);
+        });
+        requestButtons.set(row.id, button);
+        links.append(button);
+      }
+    }
+
+    function render(explicit = false) {
       if (current && !rows.some(row => row.id === current.id)) forget(current.id);
-      const next = rows[0];
+      renderLauncher();
+      const preferred = rows.find(row => row.id === selectedRequestId);
+      const unpostponed = rows.find(row => !postponed.has(row.id));
+      const next = (explicit || dialog.open ? preferred : null) || unpostponed || preferred || rows[0];
       if (!next) {
         current = selected = drafted = null;
         close();
@@ -113,13 +183,14 @@
         fileStatus.textContent = drafted ? 'Document déjà téléversé : vous pouvez renvoyer votre réponse.' : '';
       }
       current = next;
+      selectedRequestId = next.id;
       title.textContent = next.title || 'Réponse demandée par OVR';
       description.textContent = next.message || 'Consultez les éléments à compléter ci-dessous.';
-      count.textContent = rows.length > 1 ? 'Demandes en attente : ' + rows.length + '. Répondez à chacune pour continuer.' : '';
+      count.textContent = rows.length > 1 ? 'Demandes en attente : ' + rows.length : '';
       uploads.hidden = !next.require_document;
       confirmWrap.hidden = !next.require_confirmation;
       controls();
-      open();
+      if (explicit || !postponed.has(next.id)) open();
     }
 
     async function refresh() {
@@ -243,6 +314,8 @@
         const row = Array.isArray(result.data) ? result.data[0] : result.data;
         if (result.error || row?.id !== request.id || row.status !== 'submitted') throw new Error('submit');
         forget(request.id);
+        postponed.delete(request.id);
+        rememberPostponements();
         ++refreshSerial;
         rows = rows.filter(item => item.id !== request.id);
         pending = false;
@@ -302,12 +375,13 @@
         const prefix = 'ovr-followup-upload:' + scope + ':' + userId + ':';
         for (let index = (storage?.length || 0) - 1; index >= 0; index--) {
           const key = storage.key(index);
-          if (key?.startsWith(prefix)) storage.removeItem(key);
+          if (key === postponementKey || key?.startsWith(prefix)) storage.removeItem(key);
         }
       } catch {}
       if (channel) void client.removeChannel(channel);
       close();
       dialog.remove();
+      launcher.remove();
       if (active?.stop === stop) active = null;
     }
     active = { client, userId, scope, stop };
