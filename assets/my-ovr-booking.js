@@ -103,7 +103,7 @@
     if (!tripSummary || !tripLink || !tripOrigin || !tripDestination) return;
     const hasEstimate = Boolean(points?.quoteReady);
     tripSummary.hidden = !hasAddresses || !hasEstimate;
-    tripPrompt.closest('.myovr-booking-trip-addresses')?.classList.toggle('is-estimate-required', !hasEstimate);
+    tripLink.closest('.myovr-booking-trip-addresses')?.classList.toggle('is-estimate-required', !hasEstimate);
     tripOrigin.textContent = hasAddresses ? chosen.origin.label : '';
     tripDestination.textContent = hasAddresses ? chosen.destination.label : '';
     tripLink.textContent = points?.quoteReady ? 'Modifier le trajet dans l’accueil' : 'Estimer mon trajet sur la carte';
