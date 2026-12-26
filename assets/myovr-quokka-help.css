@@ -91,3 +91,11 @@
   #account-dashboard .myovr-quokka-dialog {right:calc(10px + env(safe-area-inset-right));width:min(380px,calc(100vw - 20px));height:min(460px,66dvh,calc(100dvh - var(--qh-bottom) - 12px))}
   .myovr-quokka-dock {right:calc(12px + env(safe-area-inset-right, 0px))}
 }
+
+@media(min-width:950px) and (hover:hover) and (pointer:fine) {
+  #account-dashboard .myovr-quokka-launch {width:clamp(182px,15vw,202px)}
+  .myovr-quokka-intro {max-width:302px;max-height:max(72px,calc(100dvh - var(--qh-bottom) - 166px))}
+  .myovr-quokka-bubbles p {padding:9px 13px;font-size:.98rem}
+  .myovr-quokka-bubbles p:first-child {padding-right:49px}
+  #account-dashboard:has(.myovr-quokka-help:not([hidden])) > .myovr-main {padding-bottom:calc(220px + env(safe-area-inset-bottom, 0px))}
+}
