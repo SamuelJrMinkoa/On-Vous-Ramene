@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/driver-onboarding.css?v=18"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=20261226-visual-availability" defer></script><link rel="stylesheet" href="/assets/driver-onboarding-contrast.css?v=10"><link rel="stylesheet" href="/assets/driver-secret-visibility.css?v=1"><script src="/assets/driver-secret-visibility.js?v=1" defer></script></head><body class="driver-onboarding-page"><main class="account-page driver-onboarding" id="driver-invite-flow">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/driver-onboarding.css?v=18"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=driver-ovr-account-resume-1" defer></script><link rel="stylesheet" href="/assets/driver-onboarding-contrast.css?v=10"><link rel="stylesheet" href="/assets/driver-secret-visibility.css?v=1"><script src="/assets/driver-secret-visibility.js?v=1" defer></script></head><body class="driver-onboarding-page"><main class="account-page driver-onboarding" id="driver-invite-flow">
 
 <div class="driver-onboarding-grid">
 <aside class="driver-onboarding-guide" aria-hidden="true">
@@ -12,24 +12,18 @@
 <p id="driver-invite-status" role="status" aria-live="polite"></p>
 <div id="driver-invite-welcome"><h2>Bienvenue dans votre espace chauffeur !</h2><p>Nous sommes heureux de vous accueillir chez On Vous Ramène.</p><button class="button button-primary driver-step-next" type="button" id="driver-invite-next">Suivant</button></div>
 
-<section id="driver-myovr-session-check" hidden aria-labelledby="driver-myovr-session-check-title">
-<h2 id="driver-myovr-session-check-title">Vérification myOVR</h2>
-<p>Aucun compte myOVR connecté à cette adresse dans ce navigateur. Si vous avez déjà un compte, connectez-vous pour l’ajouter à votre espace chauffeur.</p>
-<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="button" id="driver-myovr-check-continue">Continuer vers le code OVR</button><button class="driver-step-back" type="button" id="driver-myovr-check-login">Me connecter à myOVR</button></div>
-<button class="driver-step-back" type="button" data-driver-back="email">Retour</button>
-</section>
 <form id="driver-myovr-login" class="portal-form account-form" hidden>
-<h2>Connectez-vous à myOVR</h2>
+<h2>Connectez-vous à votre compte OVR</h2>
 <label>Votre adresse e-mail<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
 <label>Votre mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
 <div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Me connecter</button><button class="driver-step-back" type="button" data-driver-back="email">Retour</button></div>
-<p class="driver-step-note">Vous vous connectez autrement à myOVR ? <a href="/espace-personnel" target="_blank" rel="noopener noreferrer">Ouvrir myOVR</a>, puis revenez ici.</p>
-<button class="driver-step-back" type="button" id="driver-myovr-check-session">Vérifier ma connexion myOVR</button>
+<p class="driver-step-note">Vous utilisez Google, Apple ou OVR Club ? Connectez-vous dans votre portail : <a href="/espace-personnel" target="_blank" rel="noopener noreferrer">myOVR</a> ou <a href="/espace-professionnel" target="_blank" rel="noopener noreferrer">OVR Club</a>. Revenez ici une fois connecté.</p>
+<button class="driver-step-back" type="button" id="driver-myovr-check-session">Reprendre avec ma session OVR</button>
 </form>
 <div id="driver-myovr-confirm" hidden>
-<h2>Votre compte myOVR a été repéré. Souhaitez-vous y ajouter un espace chauffeur ?</h2>
-<p>Votre compte myOVR reste inchangé. Le code OVR, la photo et la validation de votre dossier sont toujours nécessaires.</p>
-<p class="driver-step-note">Si vous vous connectez habituellement à myOVR avec Google ou Apple, utilisez <a href="/mot-de-passe-oublie-chauffeur" target="_blank" rel="noopener noreferrer">Mot de passe oublié</a> dans le portail chauffeur pour définir un mot de passe si nécessaire.</p>
+<h2 id="driver-linked-account-title">Souhaitez-vous ajouter un espace chauffeur à votre compte OVR ?</h2>
+<p>Votre compte OVR reste inchangé. Le code OVR, la photo et la validation de votre dossier sont toujours nécessaires.</p>
+<p class="driver-step-note">Si vous vous connectez habituellement avec Google ou Apple, utilisez <a href="/mot-de-passe-oublie-chauffeur" target="_blank" rel="noopener noreferrer">Mot de passe oublié</a> dans le portail chauffeur pour définir un mot de passe si nécessaire.</p>
 <div class="driver-step-actions"><button class="button button-primary driver-step-next" type="button" id="driver-myovr-confirm-link">Ajouter l’espace chauffeur</button><a class="driver-step-back" href="/espace-chauffeur">Pas maintenant</a></div>
 </div>
 <form id="driver-invite-email" class="portal-form account-form" hidden>
@@ -38,7 +32,7 @@
 <form id="driver-invite-code" class="portal-form account-form" hidden>
 <h2>Quel est votre code d’identification OVR ?</h2>
 <label>Code remis par OVR<input name="code" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="48" required></label>
-<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="beforeCode">Retour</button></div><button type="button" class="driver-step-back" id="driver-invite-myovr-connect">Me connecter à myOVR</button></form>
+<div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="beforeCode">Retour</button></div><button type="button" class="driver-step-back" id="driver-invite-myovr-connect">Me connecter à mon compte OVR</button></form>
 <form id="driver-invite-profile" class="portal-form account-form" hidden>
 <h2>Apprenons à nous connaître</h2>
 <label>Prénom<input name="firstName" required autocomplete="given-name" maxlength="80"></label>
