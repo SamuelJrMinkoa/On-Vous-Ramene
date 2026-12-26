@@ -8,7 +8,7 @@
   <meta name="description" content="Accédez à votre espace personnel OVR.">
   <title>Espace personnel — OVR</title>
   <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png">
-  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css?v=20261223-booking-action-buttons">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/account.css"><link rel="stylesheet" href="assets/my-ovr-dashboard.css?v=myovr-road-welcome-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.runtime.js"></script>
   <script src="assets/supabase-client.js" defer></script>
@@ -16,10 +16,10 @@
   <script src="assets/ovr-idle-timeout.js" defer></script>
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="route-simulator.js" defer></script>
-  <script src="assets/my-ovr-booking.js?v=20261223-completed-notice" defer></script>
+  <script src="assets/my-ovr-booking.js?v=myovr-road-welcome-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invite-4steps-20261225">
   <script src="assets/myovr-club-events.js?v=pickup-slots-1" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
-  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/account-portal.js?v=myovr-booking-chauffeur-1" defer></script>
+  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/account-portal.js?v=myovr-bookings-stay-in-bookings-1" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 <link rel="stylesheet" href="assets/myovr-saved-cards.css?v=1">
 <link rel="stylesheet" href="assets/myovr-payment-methods.css?v=1"><script src="assets/myovr-payment-methods.js?v=1" defer></script><link rel="stylesheet" href="assets/myovr-personal-settings.css?v=3"><link rel="stylesheet" href="assets/myovr-club-rides.css?v=1"><script src="assets/myovr-club-rides.js?v=1" defer></script><link rel="stylesheet" href="/assets/myovr-choice-controls.css?v=1"><link rel="stylesheet" href="/assets/myovr-booking-chauffeur.css?v=1">
@@ -140,27 +140,29 @@
         <div class="myovr-content">
           <p class="myovr-notice" id="myovr-notice" role="status" aria-live="polite"></p>
           <section class="myovr-view" data-myovr-panel="overview">
-            <section class="myovr-home-welcome-banner" aria-label="Bienvenue dans myOVR">
-              <p class="myovr-eyebrow">VOTRE ESPACE PERSONNEL</p>
-              <h1>Bienvenue sur myOVR, <span data-myovr-home-first-name>cher client</span> !</h1>
-              <p>Avec myOVR, j’ai le confort de rentrer avec ma voiture sans avoir à la conduire !</p>
+            <section class="myovr-home-road-hero" aria-labelledby="myovr-home-title">
+              <div class="myovr-home-road-copy">
+                <h1 id="myovr-home-title">Bienvenue sur myOVR, <span data-myovr-home-first-name>cher client</span>&nbsp;!</h1>
+                <p>Avec myOVR, j’ai le confort de rentrer avec ma voiture sans avoir à la conduire.</p>
+              </div>
             </section>
-            <p class="myovr-notice" id="myovr-start-simulation" role="status" hidden>Faites d’abord la simulation dans l’accueil&nbsp;: choisissez une adresse de départ et une adresse d’arrivée, puis cliquez sur «&nbsp;Commander la course&nbsp;».</p>
             <div id="myovr-booking-mount">
               <div class="myovr-booking-layout" id="myovr-booking-layout">
                 <form id="myovr-booking-form" class="myovr-form myovr-booking-form" novalidate>
                   <div class="myovr-map-stage">
-                    <div class="myovr-booking-map" id="myovr-booking-map" role="region" aria-label="Carte claire de votre itinéraire"></div>
-                    <img class="myovr-booking-map-logo" src="assets/myovr_logo_grandpublic.png" alt="myOVR" width="2079" height="693">
                     <section class="myovr-map-welcome" aria-label="Bienvenue dans My OVR"><img src="assets/quokka-ovr.png" alt="Mascotte Quokka OVR"><div><p class="myovr-eyebrow">VOTRE ESPACE PERSONNEL</p><h1 id="account-welcome">Bonjour !</h1><p id="account-welcome-copy">Où faut-il venir vous chercher ?</p></div></section>
                     <div class="myovr-map-addresses">
-                      <label>Adresse de d&eacute;part<div class="myovr-address-input-row"><input name="origin" id="myovr-origin" type="search" autocomplete="off" placeholder="Saisissez une adresse puis choisissez une suggestion" required><button type="button" class="myovr-geolocate" data-myovr-geolocate aria-label="Utiliser ma position actuelle" title="Utiliser ma position actuelle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></div><div class="myovr-suggestions" data-suggestions="origin" role="listbox" hidden></div></label>
+                      <label>Adresse de d&eacute;part<div class="myovr-address-input-row"><input name="origin" id="myovr-origin" type="search" autocomplete="off" placeholder="Rue, ville ou lieu" required><button type="button" class="myovr-geolocate" data-myovr-geolocate aria-label="Utiliser ma position actuelle" title="Utiliser ma position actuelle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></div><div class="myovr-suggestions" data-suggestions="origin" role="listbox" hidden></div></label>
                       <div class="myovr-favorite-addresses" data-favorites-for="origin"></div>
                       <label>Adresse d&rsquo;arriv&eacute;e<input name="destination" id="myovr-destination" type="search" autocomplete="off" placeholder="Domicile, favori ou nouvelle adresse" required><div class="myovr-suggestions" data-suggestions="destination" role="listbox" hidden></div></label>
                       <div class="myovr-favorite-addresses" data-favorites-for="destination"></div>
                     </div>
                     <div class="myovr-route-result" id="myovr-route-result" role="status" aria-live="polite"><strong class="myovr-map-estimate-label">MONTANT DU TRAJET</strong><strong class="myovr-route-price" id="myovr-route-price">Estimation</strong><span id="myovr-booking-estimate">Saisissez vos deux adresses</span><button class="myovr-estimate-booking-cta" id="myovr-estimate-booking-cta" type="button" data-myovr-view="booking" hidden>Commander la course <span aria-hidden="true">→</span></button></div>
-                    <p class="myovr-map-attribution">© Geoapify · © OpenStreetMap contributors</p>
+                    <div class="myovr-map-frame">
+                      <div class="myovr-booking-map" id="myovr-booking-map" role="region" aria-label="Carte claire de votre itinéraire"></div>
+                      <img class="myovr-booking-map-logo" src="assets/myovr_logo_grandpublic.png" alt="myOVR" width="2079" height="693">
+                      <p class="myovr-map-attribution">© Geoapify · © OpenStreetMap contributors</p>
+                    </div>
                     <div id="myovr-booking-notice" class="myovr-booking-notice" role="status" aria-live="polite"></div>
                   </div>
                   <section class="myovr-card myovr-booking-details">
@@ -204,10 +206,8 @@
                     <small>Toute demande reste en attente de confirmation par l’équipe OVR.</small>
                   </section>
                 </form>
-                <section class="myovr-card myovr-pending-booking" id="myovr-booking-pending" hidden aria-live="polite"><div class="myovr-pending-heading"><span class="myovr-pending-icon" aria-hidden="true">✓</span><div><h2>Demande envoyée !</h2><p id="myovr-pending-message">Notre équipe étudie actuellement votre demande<span class="myovr-pending-dots" aria-hidden="true"><i></i><i></i><i></i></span></p></div></div><div class="myovr-processing-notice" id="myovr-processing-notice"><span class="myovr-processing-clock" aria-hidden="true">◷</span><div><strong>Votre demande est en cours de traitement.</strong><strong>Notre délai de réponse peut aller jusqu'à 30 minutes.</strong><span>Vous recevrez une notification par email dès que notre équipe aura traité votre demande.</span></div></div><p class="myovr-booking-email-status" id="myovr-booking-email-status" role="status" aria-live="polite"></p><p class="myovr-valet-note">Une fois votre demande validée, nous vous afficherons le profil du voiturier avant le début de la course.</p><div id="myovr-pending-summary" class="myovr-pending-summary"></div><div class="myovr-pending-actions"><button type="button" class="myovr-danger-button" data-cancel-booking>Annuler ma demande</button><button type="button" class="myovr-button myovr-button-secondary" data-myovr-view="bookings">Voir mes r&eacute;servations</button></div></section>
               </div>
             </div>
-            <div class="myovr-overview-grid"><article class="myovr-card myovr-reservation-card"><div class="myovr-card-title"><span class="myovr-icon-disc">◷</span><div><h2>Ma prochaine réservation</h2><p>Vos prochains trajets apparaîtront ici.</p></div></div><div id="myovr-next-booking"><p class="myovr-empty-note">Aucune réservation enregistrée.</p></div><button type="button" class="myovr-inline-link" data-myovr-view="bookings">Voir mes réservations →</button></article><article class="myovr-card myovr-live-card"><div class="myovr-card-title"><span class="myovr-icon-disc">⌖</span><div><h2>Suivre ma course</h2><p>Retrouvez le suivi d’une course en cours.</p></div></div><div id="myovr-active-booking"><p class="myovr-empty-note">Aucune course en cours sur votre compte.</p></div></article></div>
             <div class="myovr-section-heading"><div><p class="myovr-eyebrow">CONSEILS POUR VOS TRAJETS</p><h2>Mes astuces pratiques</h2></div></div>
             <div class="myovr-services-grid myovr-tips-grid">
               <button type="button" class="myovr-service-card" data-myovr-view="tip-drive"><span class="myovr-service-art"><img src="assets/quokka-remise-cles.png" alt="" loading="lazy"></span><span class="myovr-tip-copy"><strong>Rentrez avec votre voiture grâce à un chauffeur</strong><small>Découvrez le déroulement d’une course OVR.</small><span>Découvrir <span aria-hidden="true">→</span></span></span></button>
@@ -231,10 +231,9 @@
   <p role="status" aria-live="polite" data-answer-feedback></p>
  </div>
 </dialog>
-<section class="myovr-card" id="myovr-club-events" hidden aria-labelledby="myovr-club-events-title"><h2 id="myovr-club-events-title">Invitations OVR Club</h2><p data-club-event-status role="status"></p><div data-club-event-list></div></section><div class="myovr-section-heading"><div><p class="myovr-eyebrow">VOTRE ACTIVITÉ</p><h2>Mes dernières courses</h2></div><button type="button" class="myovr-inline-link" data-myovr-view="history">Tout l’historique →</button></div>
-            <div class="myovr-card myovr-booking-list" id="myovr-overview-history"><p class="myovr-empty-note">Chargement de vos dernières courses…</p></div>
+<section class="myovr-card" id="myovr-club-events" hidden aria-labelledby="myovr-club-events-title"><h2 id="myovr-club-events-title">Invitations OVR Club</h2><p data-club-event-status role="status"></p><div data-club-event-list></div></section>
           </section>
-          <section class="myovr-view" data-myovr-panel="bookings" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">ORGANISATION</p><h1>Mes r&eacute;servations</h1><p>Demandes et trajets enregistr&eacute;s dans votre compte.</p></div><div class="myovr-card myovr-booking-list" id="myovr-bookings-list"><p class="myovr-empty-note">Chargement de vos r&eacute;servations&hellip;</p></div><section id="myovr-club-rides" class="myovr-card myovr-club-rides" aria-labelledby="myovr-club-rides-title" hidden>
+          <section class="myovr-view" data-myovr-panel="bookings" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">ORGANISATION</p><h1>Mes r&eacute;servations</h1><p>Demandes et trajets enregistr&eacute;s dans votre compte.</p></div><p class="myovr-notice" id="myovr-booking-confirmation" role="status" aria-live="polite"></p><div class="myovr-card myovr-booking-list" id="myovr-bookings-list"><p class="myovr-empty-note">Chargement de vos r&eacute;servations&hellip;</p></div><section id="myovr-club-rides" class="myovr-card myovr-club-rides" aria-labelledby="myovr-club-rides-title" hidden>
   <h2 id="myovr-club-rides-title">Les courses de vos événements</h2>
   <p>Consultez ici vos demandes de course individuelles liées à une invitation OVR Club.</p>
   <p data-club-rides-status role="status" aria-live="polite"></p>

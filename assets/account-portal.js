@@ -302,7 +302,7 @@
 
   async function loadCustomerBookings() {
     const chauffeurVersion=++bookingChauffeurVersion, ownerId=activeUser?.id, chauffeurCards=new Map();
-    const containers = [get('#myovr-bookings-list'), get('#myovr-history-list'), get('#myovr-overview-history'), get('#myovr-next-booking'), get('#myovr-active-booking')].filter(Boolean);
+    const containers = [get('#myovr-bookings-list'), get('#myovr-history-list')].filter(Boolean);
     try {
       const { data, error } = await client.from('customer_bookings')
         .select('id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,preferred_valet,additional_info,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference')
@@ -423,6 +423,30 @@
         }
         disclosure.append(timeline);
         card.append(disclosure);
+        if (['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(row.status)) {
+          const cancel = document.createElement('button');
+          cancel.type = 'button';
+          cancel.className = 'myovr-danger-button';
+          cancel.textContent = 'Annuler ma demande';
+          const feedback = document.createElement('p');
+          feedback.setAttribute('role', 'status');
+          cancel.addEventListener('click', async () => {
+            if (activeUser?.id !== ownerId || !window.confirm('Confirmez-vous l’annulation de cette demande de réservation ?')) return;
+            cancel.disabled = true;
+            feedback.textContent = 'Annulation en cours…';
+            try {
+              const { error } = await client.rpc('cancel_my_ovr_booking', { p_booking_id: row.id });
+              if (error) throw error;
+              const confirmation = get('#myovr-booking-confirmation');
+              if (confirmation) confirmation.textContent = 'Votre demande a été annulée.';
+              await loadCustomerBookings();
+            } catch (error) {
+              feedback.textContent = error.message || 'L’annulation n’a pas pu être enregistrée.';
+            } finally { cancel.disabled = false; }
+          });
+          card.append(cancel, feedback);
+          feedback.className = 'myovr-notice';
+        }
         return card;
       };
       containers.forEach((container) => container.replaceChildren());
@@ -436,17 +460,9 @@
       if (!rows.length) {
         empty(get('#myovr-bookings-list'), 'Aucune demande de course enregistr\u00e9e.');
         empty(get('#myovr-history-list'), 'Votre historique est vide.');
-        empty(get('#myovr-overview-history'), 'Aucune course r\u00e9cente.');
-        empty(get('#myovr-next-booking'), 'Aucune r\u00e9servation \u00e0 venir.');
-        empty(get('#myovr-active-booking'), 'Aucune course en cours sur votre compte.');
         return;
       }
-      const upcoming = rows.filter((row) => new Date(row.pickup_at) >= new Date() && ['pending_validation', 'under_review', 'accepted'].includes(row.status)).sort((a, b) => new Date(a.pickup_at) - new Date(b.pickup_at));
-      const active = rows.find((row) => ['accepted', 'in_progress'].includes(row.status) && new Date(row.pickup_at) <= new Date() && new Date(row.pickup_at).getTime() + row.duration_seconds * 1000 >= Date.now());
-      if (upcoming[0]) get('#myovr-next-booking')?.append(makeCard(upcoming[0])); else empty(get('#myovr-next-booking'), 'Aucune r\u00e9servation \u00e0 venir.');
-      if (active) get('#myovr-active-booking')?.append(makeCard(active)); else empty(get('#myovr-active-booking'), 'Aucune course en cours sur votre compte.');
-      rows.slice(0, 4).forEach((row) => get('#myovr-overview-history')?.append(makeCard(row)));
-      rows.slice(0, 8).forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
+      rows.forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
       rows.slice(0, 50).forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
       void renderBookingChauffeurs(chauffeurCards,ownerId,chauffeurVersion);
     } catch (error) {

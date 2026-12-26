@@ -16,7 +16,6 @@
   const keysSection = form.querySelector('#myovr-keys-address-section');
   const keysAddress = form.elements.key_pickup_address;
   const keysContact = form.elements.key_pickup_contact;
-  const simulationGuidance = document.getElementById('myovr-start-simulation');
   // These values are enforced by the already deployed consent RPC.
   const TERMS_VERSION = 'cgv-ovr-experimentation-2026-11-v1';
   const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
@@ -26,10 +25,8 @@
   let user, profile, favorites = [], vehicles = [], map, maplibre, points = null;
   let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null, routeCarMarker = null, routeCarFrame = 0;
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
-  let currentBooking = null, isSubmitting = false, confirmedQuoteCents = null;
-  let bookingStep = 1;
-  const completedNoticeDuration = 15000;
-  let completedNoticeTimer = null;
+  let isSubmitting = false, confirmedQuoteCents = null;
+  let bookingStep = 1, resetBookingSteps;
 
   const note = (text, error = false) => {
     const node = document.getElementById('myovr-booking-notice');
@@ -41,7 +38,6 @@
     const node = document.getElementById('myovr-booking-consent-note');
     if (node) node.textContent = text || '';
   };
-  const escapeText = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const endpoint = (coordinate) => `${coordinate[1]},${coordinate[0]}`;
   const serviceType = () => form.querySelector('[name="service_type"]:checked')?.value || 'personal_return';
   const parisParts = (date = new Date()) => {
@@ -153,7 +149,6 @@
     const actions = details?.querySelector('.myovr-booking-actions');
     if (!details || !payment || !recap || !actions || details.querySelector('[data-booking-step]')) return;
     const original = [...details.children];
-    const sharedNotice = document.getElementById('myovr-booking-notice');
     const paymentIndex = original.indexOf(payment);
     const recapIndex = original.indexOf(recap);
     const stepOne = document.createElement('section'); stepOne.className = 'myovr-booking-step'; stepOne.dataset.bookingStep = '1';
@@ -188,8 +183,8 @@
     const finalBack = document.createElement('button'); finalBack.type = 'button'; finalBack.className = 'myovr-button myovr-button-secondary'; finalBack.textContent = '← Modifier le paiement'; finalBack.dataset.bookingBack = 'true'; stepThree.prepend(finalBack);
     const submit = stepThree.querySelector('[data-booking-submit]');
     if (submit) { submit.querySelector('span:first-child').textContent = 'Commander mon chauffeur'; submit.querySelector('span:last-child').textContent = '→'; }
-    if (sharedNotice) details.append(sharedNotice);
     details.append(stepOne, stepTwo, stepThree);
+    resetBookingSteps = () => showStep(1);
     function showStep(step) {
       bookingStep = Math.max(1, Math.min(3, step));
       details.querySelectorAll('[data-booking-step]').forEach((section) => { section.hidden = Number(section.dataset.bookingStep) !== bookingStep; });
@@ -366,7 +361,6 @@
       const estimateCta = document.getElementById('myovr-estimate-booking-cta');
       if (estimateCta) estimateCta.hidden = false;
       result?.classList.remove('is-calculating'); result?.classList.add('is-ready');
-      if (simulationGuidance) simulationGuidance.hidden = true;
       note('Itinéraire calculé. Vous pouvez continuer la réservation.'); updateSubmitState();
     } catch (error) {
       if (error.name === 'AbortError' || sequence !== routeSequence) return;
@@ -471,10 +465,9 @@
       try { chosen.destination = await resolve(profile.home_address); } catch { /* The customer can still select another saved address. */ }
     }
     try { await loadMap(); } catch { /* The map is visual only: address lookup and routing still work. */ }
-    const restoredEstimate = await restorePublicEstimate();
+    await restorePublicEstimate();
     restoringInitialEstimate = false;
-    if (!restoredEstimate) await loadPendingBooking();
-    if (!document.querySelector('[data-myovr-panel="booking"]')?.hidden && !currentBooking && !points?.quoteReady) goToSimulation();
+    if (!document.querySelector('[data-myovr-panel="booking"]')?.hidden && !points?.quoteReady) goToSimulation();
     subscribeBookings();
     updateSubmitState();
   }
@@ -522,71 +515,12 @@
     for (const field of [keysAddress, keysContact]) if (field) { field.required = vehicleOnly; field.disabled = !vehicleOnly; }
     form.querySelectorAll('.myovr-service-option').forEach((card) => card.classList.toggle('is-selected', card.querySelector('input').checked));
   }
-  function clearCompletedNoticeTimer() {
-    if (completedNoticeTimer !== null) clearTimeout(completedNoticeTimer);
-    completedNoticeTimer = null;
-  }
-  function scheduleCompletedNoticeDismissal(record) {
-    if (record.status !== 'completed') { clearCompletedNoticeTimer(); return; }
-    if (completedNoticeTimer !== null) return;
-    completedNoticeTimer = setTimeout(() => {
-      completedNoticeTimer = null;
-      if (currentBooking?.id !== record.id || currentBooking.status !== 'completed') return;
-      const bookingView = document.querySelector('[data-myovr-panel="booking"]');
-      const showingBooking = bookingView && !bookingView.hidden;
-      restoreForm();
-      if (showingBooking) document.querySelector('.myovr-nav [data-myovr-view="bookings"]')?.click();
-    }, completedNoticeDuration);
-  }
-  function showPending(record) {
-    if (currentBooking?.id !== record.id) clearCompletedNoticeTimer();
-    currentBooking = record;
-    form.hidden = true;
-    const pending = document.getElementById('myovr-booking-pending'); pending.hidden = false;
-    const status = record.status;
-    const labels = { pending_validation: 'En attente de validation', under_review: 'En cours d’étude', accepted: 'Acceptée', refused: 'Refusée', in_progress: 'En cours', cancelled: 'Annulée', completed: 'Terminée', requested: 'En attente de validation', needs_manual_quote: 'En cours d’étude', declined: 'Refusée' };
-    const pendingStatus = ['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(status);
-    const pendingMessage = { pending_validation: 'Votre demande est en attente de validation', under_review: 'Notre équipe étudie actuellement votre demande', accepted: 'Bonne nouvelle ! Votre réservation est confirmée.', refused: 'Nous ne pouvons malheureusement pas donner suite à votre demande.', in_progress: 'Votre course est en cours.', cancelled: 'Votre demande a été annulée.', completed: 'Merci d’avoir voyagé avec OVR !', requested: 'Votre demande est en attente de validation', needs_manual_quote: 'Notre équipe étudie actuellement votre demande' };
-    const dots = pendingStatus ? '<span class="myovr-pending-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : '';
-    const pendingMessageNode = document.getElementById('myovr-pending-message');
-    const pendingHeading = document.querySelector('#myovr-booking-pending .myovr-pending-heading h2');
-    pendingHeading?.setAttribute('id', 'myovr-pending-heading');
-    const pendingPanel = document.getElementById('myovr-booking-pending');
-    pendingPanel.dataset.status = status;
-    pendingPanel.classList.toggle('is-awaiting', pendingStatus);
-    const isInitialPending = ['pending_validation', 'requested'].includes(status);
-    const processingNotice = document.getElementById('myovr-processing-notice');
-    if (processingNotice) processingNotice.hidden = !pendingStatus;
-    if (pendingHeading) pendingHeading.textContent = isInitialPending ? 'Votre demande a bien été envoyée !' : (pendingMessage[status] || 'Mise à jour de votre demande');
-    if (pendingMessageNode) pendingMessageNode.innerHTML = isInitialPending ? 'Votre demande est actuellement en attente de validation par notre équipe.' + dots : escapeText(pendingMessage[status] || 'Votre demande a bien été reçue.') + dots;
-    let deliveryInfo = pendingPanel.querySelector('.myovr-delivery-info');
-    if (!deliveryInfo) { deliveryInfo = document.createElement('p'); deliveryInfo.className = 'myovr-delivery-info'; pendingPanel.querySelector('.myovr-pending-heading').after(deliveryInfo); }
-    deliveryInfo.textContent = isInitialPending ? 'Vous recevrez une notification par email dès que votre demande aura été traitée. Une fois votre réservation confirmée, les informations concernant votre voiturier seront disponibles dans votre espace myOVR.' : '';
-    deliveryInfo.hidden = !isInitialPending;
-    const id = record.reservation_number || `OVR-${String(record.id).replaceAll('-', '').slice(0, 8).toUpperCase()}`;
-    const vehicle = vehicles.find((entry) => entry.id === record.vehicle_id);
-    const vehicleName = vehicle ? [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') || vehicle.label : 'Véhicule sélectionné';
-    const price = Number.isFinite(record.estimated_price_cents) ? `${(record.estimated_price_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €` : 'Tarif à confirmer';
-    const pickup = new Date(record.pickup_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' });
-    const summary = document.getElementById('myovr-pending-summary');
-    const paymentLabel = record.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : record.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'À régler sur place';
-    summary.innerHTML = `<span><small>Numéro de réservation</small><strong>${id}</strong></span><span><small>Date et heure</small><strong>${escapeText(pickup)}</strong></span><span><small>Départ</small><strong>${escapeText(record.origin_label)}</strong></span><span><small>Destination</small><strong>${escapeText(record.destination_label)}</strong></span><span><small>Véhicule</small><strong>${escapeText(vehicleName)}</strong></span><span><small>Service</small><strong>${record.service_type === 'personal_return' ? 'Voiturier pour ma voiture et moi-même' : 'Uniquement pour voiturier'}</strong></span><span><small>Montant estimé</small><strong>${escapeText(price)}</strong></span><span><small>Moyen de paiement</small><strong>${escapeText(paymentLabel)}</strong></span><span><small>Statut du paiement</small><strong>${Number(record.amount_paid_cents || 0) > 0 ? 'Règlement enregistré' : 'À régler sur place'}</strong></span><span><small>Statut</small><strong class="myovr-booking-status status-${escapeText(status)}">${escapeText(labels[status] || status)}</strong></span>`;
-    document.querySelector('[data-cancel-booking]').hidden = !['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(status);
-    scheduleCompletedNoticeDismissal(record);
-  }
-  async function loadPendingBooking() {
-    const { data, error } = await client.from('customer_bookings').select('*').eq('user_id', user.id).in('status', ['pending_validation', 'under_review', 'accepted', 'in_progress', 'requested', 'needs_manual_quote']).order('created_at', { ascending: false }).limit(1).maybeSingle();
-    if (error) throw error;
-    if (data) showPending(data);
-  }
   function subscribeBookings() {
     if (!client || !user || realtimeChannel) return;
-    realtimeChannel = client.channel(`myovr-bookings-${user.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'customer_bookings', filter: `user_id=eq.${user.id}` }, async (event) => {
-      if (event.new?.id === currentBooking?.id) showPending({ ...currentBooking, ...event.new });
-      await window.MyOVRRefreshBookings?.();
+    realtimeChannel = client.channel(`myovr-bookings-${user.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'customer_bookings', filter: `user_id=eq.${user.id}` }, () => {
+      void window.MyOVRRefreshBookings?.();
     }).subscribe();
   }
-  function restoreForm() { clearCompletedNoticeTimer(); currentBooking = null; document.getElementById('myovr-booking-pending').hidden = true; form.hidden = false; updateSubmitState(); }
 
   for (const name of Object.keys(inputs)) bindAutocomplete(name);
   setupBookingSteps();
@@ -675,11 +609,16 @@
       const record = Array.isArray(data) ? data[0] : data;
       if (!record?.id) throw new Error('Supabase n\u2019a pas renvoy\u00e9 le num\u00e9ro de r\u00e9servation. Consultez \u00ab Mes r\u00e9servations \u00bb avant de r\u00e9essayer.');
       localStorage.removeItem(pendingTripKey);
-      showPending(record);
-      await window.MyOVRRefreshBookings?.();
+      const confirmation = document.getElementById('myovr-booking-confirmation');
+      if (confirmation) confirmation.textContent = 'Votre demande a bien été envoyée. Vous pourrez suivre son statut ici.';
+      document.querySelector('.myovr-nav [data-myovr-view="bookings"]')?.click();
+      chosen.origin = undefined;
+      inputs.origin.value = '';
+      confirmedQuoteCents = null;
+      scheduleCalculate();
+      note('');
+      resetBookingSteps?.();
       window.dispatchEvent(new CustomEvent('myovr:booking-created', { detail: { booking: record } }));
-      const emailStatus = document.getElementById('myovr-booking-email-status');
-      if (emailStatus) { emailStatus.classList.remove('is-error'); emailStatus.textContent = 'Transmission de la notification ? l??quipe OVR?'; }
       let delivered = false;
       for (let attempt = 0; attempt < 3 && !delivered; attempt += 1) {
         if (attempt) await new Promise((resolve) => setTimeout(resolve, 750 * attempt));
@@ -691,12 +630,6 @@
         } catch (mailError) {
           if (attempt === 2) console.error('OVR booking notification dispatch failed', mailError?.name || 'request_error');
         }
-      }
-      if (emailStatus) {
-        emailStatus.textContent = delivered
-          ? 'La notification de votre demande a ?t? transmise ? l??quipe OVR.'
-          : 'Votre demande est bien enregistr?e, mais la notification ? l??quipe est en cours de nouvelle tentative. Votre num?ro de r?servation reste valide.';
-        emailStatus.classList.toggle('is-error', !delivered);
       }
     } catch (error) {
       const lower = String(error?.message || '').toLowerCase();
@@ -712,31 +645,25 @@
       updateSubmitState();
     }
   });
-  document.querySelector('[data-cancel-booking]')?.addEventListener('click', async () => {
-    if (!currentBooking || !window.confirm('Confirmez-vous l’annulation de cette demande de réservation ?')) return;
-    try {
-      const { data, error } = await client.rpc('cancel_my_ovr_booking', { p_booking_id: currentBooking.id });
-      if (error) throw error;
-      const record = Array.isArray(data) ? data[0] : data;
-      if (record?.id) showPending(record); else await loadPendingBooking();
-      note('Votre demande a été annulée.'); await window.MyOVRRefreshBookings?.();
-    } catch (error) { note(error.message || 'L’annulation n’a pas pu être enregistrée.', true); }
-  });
   const mapPanelObserver = new MutationObserver(() => { if (map) requestAnimationFrame(() => map.resize()); });
   document.querySelectorAll('[data-myovr-panel="overview"],[data-myovr-panel="booking"]').forEach((panel) => mapPanelObserver.observe(panel, { attributes: true, attributeFilter: ['hidden'] }));
   function goToSimulation() {
-    if (simulationGuidance) simulationGuidance.hidden = false;
     document.querySelector('.myovr-nav [data-myovr-view="overview"]')?.click();
   }
   window.addEventListener('myovr:view-changed', (event) => {
     const isBookingView = event.detail?.view === 'booking';
-    if (!isBookingView && event.detail?.view !== 'overview' && currentBooking?.status === 'completed') restoreForm();
-    if (isBookingView && !currentBooking && !points?.quoteReady && !(restoringInitialEstimate && readPublicEstimate())) {
+    if (isBookingView && !points?.quoteReady && !(restoringInitialEstimate && readPublicEstimate())) {
       goToSimulation();
       return;
     }
     const destination = document.getElementById(isBookingView ? 'myovr-booking-panel-mount' : 'myovr-booking-mount');
     if (destination && layout.parentElement !== destination) destination.append(layout);
+    const sharedNotice = document.getElementById('myovr-booking-notice');
+    const noticeMount = form.querySelector(isBookingView ? '.myovr-booking-details' : '.myovr-map-stage');
+    if (sharedNotice && noticeMount && sharedNotice.parentElement !== noticeMount) {
+      if (isBookingView) noticeMount.prepend(sharedNotice);
+      else noticeMount.append(sharedNotice);
+    }
     syncTripSummary();
     if (map) requestAnimationFrame(() => map.resize());
   });

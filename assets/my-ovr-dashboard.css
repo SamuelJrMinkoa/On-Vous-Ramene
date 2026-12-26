@@ -178,6 +178,37 @@
 .myovr-app[data-theme="normal"] .myovr-home-welcome-banner{border-color:#7028e833;background:linear-gradient(112deg,#fff,#f8f2ff 64%,#e9fbff)}
 .myovr-app[data-theme="black"] .myovr-home-welcome-banner{border-color:#ad8aff55;background:linear-gradient(112deg,#1b1c25,#20212c 64%,#282333)}
 @media(max-width:720px){.myovr-home-welcome-banner{margin-bottom:12px;padding:16px;border-radius:15px}.myovr-home-welcome-banner h1{font-size:23px}.myovr-home-welcome-banner>p:last-child{font-size:14px}}
+/* myOVR home only: pick up the blue of the road photo in the backdrop. */
+.myovr-app:has([data-myovr-panel="overview"]:not([hidden])) .myovr-main {
+  --myovr-road-fade:#e5f2fc;
+  background:linear-gradient(180deg,#d9eafa 0%,var(--myovr-road-fade) 325px,#f2f7fb 680px,#f6f9fc 100%);
+}
+.myovr-app[data-theme="black"]:has([data-myovr-panel="overview"]:not([hidden])) .myovr-main {
+  --myovr-road-fade:#162639;
+  background:linear-gradient(180deg,#172b41 0%,var(--myovr-road-fade) 325px,#12131a 760px);
+}
+.myovr-home-road-hero {
+  display:grid; align-items:center; min-height:clamp(190px, 23vw, 255px);
+  margin:0 0 16px; padding:clamp(22px, 4vw, 42px);
+  border:0; border-radius:20px; box-shadow:none;
+  color:#fff; background-color:#19344c;
+  background-image:linear-gradient(180deg,transparent 85%,var(--myovr-road-fade,#e5f2fc) 100%),linear-gradient(90deg,rgba(9,32,61,.87) 0%,rgba(9,32,61,.70) 49%,transparent 100%),url("myovr-road-welcome.webp");
+  background-size:cover; background-position:center,center,center 57%;
+}
+.myovr-home-road-copy { width:min(100%, 490px); min-width:0; }
+.myovr-home-road-copy h1 { margin:0; color:#fff; font-size:clamp(26px, 3.45vw, 43px); font-weight:850; letter-spacing:-.035em; line-height:1.1; overflow-wrap:anywhere; }
+.myovr-home-road-copy h1 span { color:#fff!important; background:none!important; -webkit-text-fill-color:#fff!important; }
+.myovr-home-road-copy p { margin:12px 0 0; max-width:37ch; color:#fff; font-size:clamp(15px, 1.55vw, 18px); font-weight:550; line-height:1.45; }
+@media(max-width:720px) {
+  .myovr-home-road-hero {
+    min-height:166px; padding:20px; margin-bottom:12px; border-radius:16px;
+    background-image:linear-gradient(180deg,transparent 85%,var(--myovr-road-fade,#e5f2fc) 100%),linear-gradient(100deg,rgba(9,32,61,.88) 0%,rgba(9,32,61,.69) 66%,rgba(9,32,61,.12) 100%),url("myovr-road-welcome.webp");
+    background-position:center,center,77% 57%;
+  }
+  .myovr-home-road-copy h1 { font-size:clamp(23px, 6.4vw, 31px); }
+  .myovr-home-road-copy p { max-width:30ch; margin-top:9px; }
+}
+
 
 /* The route prompt is transparent and shows only the pickup question. */
 .myovr-map-stage .myovr-map-welcome{top:16px!important;left:16px!important;right:auto!important;display:block!important;width:min(395px,calc(100% - 32px))!important;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#24113d!important}
@@ -258,4 +289,47 @@
 @media(max-width:720px){
   [data-myovr-panel="booking"] .myovr-booking-step :is([data-booking-next],[data-booking-submit]){width:100%!important}
   [data-myovr-panel="booking"] .myovr-booking-step-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+}
+
+/* Keep the trip controls outside the map. The map provider and routing are unchanged. */
+#myovr-booking-form .myovr-map-stage {
+  display:grid; gap:10px; height:auto; min-height:0; border:0;
+  border-radius:0; background:none; box-shadow:none; overflow:visible;
+}
+#myovr-booking-form .myovr-map-frame {
+  position:relative; height:clamp(285px, 52vh, 510px); overflow:hidden;
+  border:1px solid var(--line); border-radius:18px; background:#e8eef3;
+}
+#myovr-booking-form .myovr-map-frame .myovr-booking-map { min-height:0; }
+#myovr-booking-form .myovr-map-stage :is(.myovr-map-welcome,.myovr-map-addresses,.myovr-route-result) {
+  position:relative; inset:auto!important; width:100%!important; box-shadow:none!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+}
+#myovr-booking-form .myovr-map-stage .myovr-map-welcome { z-index:1; padding:4px 2px 0!important; }
+#myovr-booking-form .myovr-map-stage #account-welcome-copy {
+  margin:0; color:var(--text)!important; font-size:clamp(18px, 2vw, 24px); text-shadow:none;
+}
+#myovr-booking-form .myovr-map-stage :is(.myovr-map-addresses,.myovr-route-result) {
+  background:var(--surface)!important; color:var(--text); border:1px solid var(--line)!important;
+}
+#myovr-booking-form .myovr-map-addresses { z-index:8; gap:10px; padding:14px; }
+#myovr-booking-form .myovr-map-addresses label { color:var(--text)!important; font-size:13px; }
+#myovr-booking-form .myovr-map-addresses input {
+  background:var(--surface-soft)!important; color:var(--text)!important; border-color:var(--line);
+  min-width:0; min-height:44px; font-size:16px; padding-right:12px;
+}
+#myovr-booking-form .myovr-address-input-row input { padding-right:46px; }
+#myovr-booking-form .myovr-map-addresses .myovr-suggestions { left:0; right:0; }
+#myovr-booking-form .myovr-map-stage .myovr-route-result { z-index:3; }
+#myovr-booking-form .myovr-route-result:not(.is-ready):not(.is-calculating) { display:none; }
+#myovr-booking-form .myovr-route-result :is(.myovr-route-price,.myovr-map-estimate-label),
+#myovr-booking-form .myovr-route-result>span:not(.myovr-route-price) { color:var(--text)!important; }
+#myovr-booking-form .myovr-route-result .myovr-estimate-booking-cta:not([hidden]) { width:fit-content; max-width:100%; }
+#myovr-booking-form .myovr-booking-notice { position:static; padding-inline:2px; }
+@media(max-width:720px) {
+  #myovr-booking-form .myovr-map-frame { height:clamp(250px, 43svh, 390px); }
+  #myovr-booking-form .myovr-route-result .myovr-estimate-booking-cta:not([hidden]) { width:100%; }
+}
+/* Put recenter opposite the unchanged zoom and attribution controls. */
+#myovr-booking-form .myovr-map-frame .myovr-map-recenter {
+  inset:auto auto 12px 12px; width:44px; height:44px;
 }
