@@ -1,6 +1,8 @@
 .myovr-quokka-help {
   --qh-ink:#172b44; --qh-muted:#455a74; --qh-panel:#fff;
   --qh-line:#c8d8e8; --qh-accent:#075b86; --qh-pale:#eef6fc;
+  /* Leave room for the hosting badge below the launcher and chat. */
+  --qh-bottom:calc(66px + env(safe-area-inset-bottom, 0px));
   font-family:var(--font-body);
 }
 .myovr-quokka-help[hidden] {display:none!important}
@@ -8,11 +10,11 @@
   --qh-ink:#edf5ff; --qh-muted:#bacbe0; --qh-panel:#172433;
   --qh-line:#496581; --qh-accent:#a3e6ff; --qh-pale:#21374e;
 }
-#account-dashboard:has(.myovr-quokka-help:not([hidden])) > .myovr-main {padding-bottom:calc(95px + env(safe-area-inset-bottom))}
+#account-dashboard:has(.myovr-quokka-help:not([hidden])) > .myovr-main {padding-bottom:calc(144px + env(safe-area-inset-bottom, 0px))}
 #account-dashboard:has(.myovr-onboarding:not([hidden])) .myovr-quokka-launch,
 #account-dashboard.sidebar-open .myovr-quokka-launch {visibility:hidden}
 #account-dashboard .myovr-quokka-launch {
-  position:fixed; z-index:12; right:calc(16px + env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom));
+  position:fixed; z-index:12; right:calc(16px + env(safe-area-inset-right)); bottom:var(--qh-bottom);
   display:flex; align-items:center; gap:9px; padding:0;
   background:transparent!important; border:0; border-radius:24px;
   color:var(--qh-ink)!important; text-align:left; cursor:pointer;
@@ -38,8 +40,8 @@
 #account-dashboard .myovr-quokka-launch:focus-visible,
 #account-dashboard .myovr-quokka-dialog :is(button,a,input):focus-visible {outline:3px solid #28b2e2;outline-offset:3px}
 #account-dashboard .myovr-quokka-dialog {
-  position:fixed;z-index:16;inset:auto calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) auto;
-  width:min(418px,calc(100vw - 26px));height:min(490px,69dvh);
+  position:fixed;z-index:16;inset:auto calc(16px + env(safe-area-inset-right)) var(--qh-bottom) auto;
+  width:min(418px,calc(100vw - 26px));height:min(490px,69dvh,calc(100dvh - var(--qh-bottom) - 16px));
   max-width:none;max-height:none; margin:0;padding:0;overflow:hidden;
   border:1px solid var(--qh-line);border-radius:20px;
   background:var(--qh-panel); color:var(--qh-ink);box-shadow:0 18px 70px #081e4f67;
@@ -77,7 +79,7 @@
 .myovr-quokka-footer a {display:inline-flex;align-items:center;min-height:37px;color:var(--qh-accent);font-weight:750;font-size:.81rem;text-decoration:underline}
 .myovr-quokka-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:540px){
-  #account-dashboard .myovr-quokka-dialog {right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));width:min(380px,calc(100vw - 20px));height:min(460px,66dvh)}
-  #account-dashboard .myovr-quokka-launch {right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}
+  #account-dashboard .myovr-quokka-dialog {right:calc(10px + env(safe-area-inset-right));width:min(380px,calc(100vw - 20px));height:min(460px,66dvh,calc(100dvh - var(--qh-bottom) - 12px))}
+  #account-dashboard .myovr-quokka-launch {right:calc(12px + env(safe-area-inset-right))}
   .myovr-quokka-face {flex-basis:54px;width:54px;height:54px}
 }
