@@ -632,12 +632,20 @@
     await loadCustomerBookings();
     window.OVRMemberFollowup?.start({ client, userId: user.id, scope: 'personal' });
     window.dispatchEvent(new CustomEvent('myovr:ready', { detail: { user, profile, preferences } }));
-    const initialView = new URLSearchParams(location.hash.slice(1)).get('view');
+    const destination = new URLSearchParams(location.hash.slice(1));
+    const initialView = destination.get('view');
     if (bookingIntent) {
       const pendingCard = document.getElementById('pending-route-card');
       if (pendingCard) pendingCard.hidden = true;
     }
     navigateDashboard(bookingIntent ? 'booking' : (get(`[data-myovr-panel="${initialView}"]`) ? initialView : 'overview'));
+    if (!bookingIntent && initialView === 'profile' && destination.get('section') === 'photo') {
+      const photo = get('#myovr-profile-photo');
+      if (photo) requestAnimationFrame(() => {
+        photo.scrollIntoView({block:'center',behavior:'instant'});
+        (photo.querySelector('[data-avatar-choose]')||photo).focus({preventScroll:true});
+      });
+    }
     if (!preferences.onboarding_completed_at && !preferences.onboarding_prompted_at && !sessionStorage.getItem('my-ovr-onboarding-dismissed')) {
       await savePreferences({ onboarding_prompted_at: new Date().toISOString() });
       showOnboarding();
@@ -1084,6 +1092,7 @@
     finally { submit.disabled = false; }
   });
 
+  get('[data-avatar-choose]')?.addEventListener('click', () => get('#customer-avatar-file')?.click());
   get('#customer-avatar-file')?.addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;

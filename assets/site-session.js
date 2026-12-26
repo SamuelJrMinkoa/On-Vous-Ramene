@@ -5,10 +5,25 @@
   if (!cta || !client?.auth) return;
 
   const mySpace = new URL('espace-personnel.html', location.href).href;
+  const profileUrl = new URL(mySpace); profileUrl.hash = 'view=profile';
+  const photoUrl = new URL(mySpace); photoUrl.hash = 'view=profile&section=photo';
   const originalCta = cta.cloneNode(true);
   let currentNode = cta;
   let mountedUserId = null;
   let renderGeneration = 0;
+  let closeAccountMenu = null;
+  document.addEventListener('pointerdown', (event) => {
+    if (closeAccountMenu && !currentNode.contains(event.target)) closeAccountMenu();
+  });
+  document.addEventListener('focusin', (event) => {
+    if (closeAccountMenu && !currentNode.contains(event.target)) closeAccountMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && closeAccountMenu) {
+      event.preventDefault();
+      closeAccountMenu(true);
+    }
+  });
 
   const initials = (first, last) => [first, last]
     .map((part) => String(part || '').trim().charAt(0))
@@ -18,6 +33,7 @@
 
   const restoreCta = () => {
     renderGeneration += 1;
+    closeAccountMenu?.();
     if (currentNode?.isConnected && currentNode !== originalCta) currentNode.replaceWith(originalCta);
     currentNode = originalCta;
     mountedUserId = null;
@@ -41,18 +57,75 @@
       return;
     }
 
-    const link = document.createElement('a');
-    link.className = 'ovr-account-trigger';
-    link.href = mySpace;
-    link.setAttribute('aria-label', 'Ouvrir mon espace myOVR');
-    link.title = 'Mon espace myOVR';
+    closeAccountMenu?.();
+    const account = document.createElement('div');
+    account.className = 'ovr-account-menu';
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'ovr-account-trigger';
+    trigger.setAttribute('aria-label', 'Options de mon compte myOVR');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', 'ovr-public-account-options');
+    trigger.title = 'Mon compte myOVR';
 
     const fallback = document.createElement('span');
     fallback.className = 'ovr-account-initials';
     fallback.textContent = initials(metadata.first_name, metadata.last_name);
-    link.append(fallback);
-    if (currentNode?.isConnected) currentNode.replaceWith(link);
-    currentNode = link;
+    fallback.setAttribute('aria-hidden','true');
+    trigger.append(fallback);
+
+    const menu = document.createElement('div');
+    menu.id = 'ovr-public-account-options';
+    menu.className = 'ovr-account-options';
+    menu.hidden = true;
+    const option = (label, target) => {
+      const item = document.createElement('a');
+      item.textContent = label;
+      item.href = target.href;
+      return item;
+    };
+    const profile = option('Afficher mon profil myOVR', profileUrl);
+    const change = option('Modifier ma photo', photoUrl);
+    const signout = document.createElement('button');
+    signout.type = 'button'; signout.textContent = 'Me déconnecter';
+    const feedback = document.createElement('p');
+    feedback.className = 'ovr-account-feedback';
+    feedback.setAttribute('role','status');
+    menu.append(profile,change,signout,feedback);
+    account.append(trigger,menu);
+    const close = (focus = false) => {
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded','false');
+      if (closeAccountMenu === close) closeAccountMenu = null;
+      if (focus) trigger.focus({preventScroll:true});
+    };
+    const open = () => {
+      closeAccountMenu?.();
+      feedback.textContent = '';
+      menu.hidden = false;
+      trigger.setAttribute('aria-expanded','true');
+      closeAccountMenu = close;
+    };
+    trigger.addEventListener('click', () => { if(menu.hidden)open();else close(); });
+    for (const item of [profile,change]) item.addEventListener('click', () => close());
+    signout.addEventListener('click', async () => {
+      if(signout.disabled)return;
+      signout.disabled = true;
+      close();
+      try {
+        const confirm = window.OVRConfirmLogout?.ask({scope:'myovr',trigger})
+          ?? window.confirm('Confirmer la déconnexion de myOVR sur cet appareil ?');
+        if (!await confirm) { if(trigger.isConnected){signout.disabled=false;open();signout.focus();} return; }
+        const {error} = await client.auth.signOut({scope:'local'});
+        if(error)throw error;
+        restoreCta();
+        if(currentNode.isConnected)currentNode.focus({preventScroll:true});
+      } catch {
+        if(trigger.isConnected){signout.disabled=false;open();feedback.textContent='La déconnexion n’a pas abouti. Réessayez.';signout.focus();}
+      } finally {signout.disabled = false;}
+    });
+    if (currentNode?.isConnected) currentNode.replaceWith(account);
+    currentNode = account;
     mountedUserId = user.id;
 
     // Always show initials first. An avatar is private storage, so resolve a
@@ -71,7 +144,7 @@
       photo.setAttribute('aria-hidden', 'true');
       photo.addEventListener('load', () => { fallback.hidden = true; }, { once: true });
       photo.addEventListener('error', () => { photo.remove(); fallback.hidden = false; }, { once: true });
-      link.append(photo);
+      trigger.append(photo);
     } catch (_) {
       // Initials stay visible if profile or private-avatar access is unavailable.
     }
