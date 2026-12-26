@@ -41,6 +41,7 @@
    if(data.state==="suspended"){
       badge.textContent="Profil suspendu";heading.textContent="Votre accès chauffeur est suspendu";status.textContent="Contactez OVR pour en savoir plus.";return;
    }
+   if(data.state==="pending")window.OVRDriverLicenseUpload?.mount(client);
    if(data.state==="pending"&&data.photo_status==="rejected"){
      badge.textContent="Action requise";heading.textContent="Votre photo doit être remplacée";
      status.textContent=data.photo_reason?"Motif : "+data.photo_reason:"Ajoutez une nouvelle photo pour que nous puissions valider votre profil.";

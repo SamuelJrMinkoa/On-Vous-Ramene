@@ -1,10 +1,11 @@
 (() => {
   'use strict';
-  const fields = 'id,scope,target_user_id,business_id,title,message,require_document,require_confirmation,status,created_at';
+  const fields = 'id,scope,target_user_id,business_id,title,message,require_document,require_confirmation,status,created_at,purpose';
   const bucket = 'ovr-followup-documents';
   const allowed = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   let active;
+  const isLicense = row => row?.purpose === 'driver_license_onboarding';
 
   function start({ client, userId, scope, onLogout }) {
     if (!client || !uuid.test(userId || '') || !['personal', 'professional', 'driver'].includes(scope)) return;
@@ -178,12 +179,14 @@
       if (current?.id !== next.id) {
         form.reset();
         selectionSerial++; preparing = false; selected = null;
-        drafted = savedUpload(next.id);
+        drafted = isLicense(next) ? null : savedUpload(next.id);
         status.textContent = '';
         fileStatus.textContent = drafted ? 'Document déjà téléversé : vous pouvez renvoyer votre réponse.' : '';
       }
       current = next;
       selectedRequestId = next.id;
+      get('.ovr-followup-eyebrow').textContent = isLicense(next) ? 'DERNIÈRE ÉTAPE DE L’INSCRIPTION' : 'DEMANDE D’INFORMATIONS SUPPLÉMENTAIRES';
+      get('.ovr-followup-explanation').textContent = isLicense(next) ? 'Vous pouvez choisir une option ci-dessous ou revenir plus tard.' : 'Vous pouvez répondre maintenant ou retrouver cette demande dans votre espace.';
       title.textContent = next.title || 'Réponse demandée par OVR';
       description.textContent = next.message || 'Consultez les éléments à compléter ci-dessous.';
       count.textContent = rows.length > 1 ? 'Demandes en attente : ' + rows.length : '';
@@ -296,12 +299,12 @@
         if (request.require_document && !drafted) {
           const chosen = selected;
           const path = userId + '/' + request.id + '/' + crypto.randomUUID() + '.' + allowed[chosen.type];
-          const name = chosen.name.replace(/[\\/\u0000-\u001f\u007f]/g, '_').trim().slice(0, 180) || 'document.' + allowed[chosen.type];
+          const name = isLicense(request) ? 'permis-de-conduire.' + allowed[chosen.type] : chosen.name.replace(/[\\/\u0000-\u001f\u007f]/g, '_').trim().slice(0, 180) || 'document.' + allowed[chosen.type];
           const result = await client.storage.from(bucket).upload(path, chosen, { upsert: false, contentType: chosen.type });
           if (result.error) throw new Error('upload');
           if (!working) return;
           drafted = { path, name };
-          try { storage?.setItem(storageKey(request.id), JSON.stringify(drafted)); } catch {}
+          if (!isLicense(request)) { try { storage?.setItem(storageKey(request.id), JSON.stringify(drafted)); } catch {} }
           fileStatus.textContent = 'Document téléversé. Enregistrement de votre réponse…';
         }
         const result = await client.rpc('ovr_followup_submit', {
@@ -314,6 +317,7 @@
         const row = Array.isArray(result.data) ? result.data[0] : result.data;
         if (result.error || row?.id !== request.id || row.status !== 'submitted') throw new Error('submit');
         forget(request.id);
+        if (isLicense(request)) window.dispatchEvent(new Event("ovr:driver-license-submitted"));
         postponed.delete(request.id);
         rememberPostponements();
         ++refreshSerial;
@@ -384,8 +388,16 @@
       launcher.remove();
       if (active?.stop === stop) active = null;
     }
-    active = { client, userId, scope, stop };
+    async function openRequest(requestId) {
+      if (!uuid.test(requestId || "") || !working || pending || signingOut) return false;
+      await refresh();
+      if (!working || pending || signingOut || !rows.some(item => item.id===requestId)) return false;
+      selectedRequestId=requestId;
+      render(true);
+      return dialog.open===true;
+    }
+    active = { client, userId, scope, stop, openRequest };
     void refresh();
   }
-  window.OVRMemberFollowup = Object.freeze({ start });
+  window.OVRMemberFollowup = Object.freeze({ start, openRequest: id => active?.openRequest(id) });
 })();
