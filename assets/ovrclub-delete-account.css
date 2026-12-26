@@ -1,0 +1,25 @@
+.ovrclub-delete-dialog {
+  width:min(520px,calc(100vw - 30px));max-height:calc(100dvh - 32px);
+  padding:0;border:1px solid #705925;border-radius:21px;background:#1b1813;color:#fff5db;
+  box-shadow:0 24px 80px #0009;overflow:auto;margin:auto;
+}
+.ovrclub-delete-dialog::backdrop{background:#0a0806b5;backdrop-filter:blur(4px)}
+.ovrclub-delete-form{display:grid;gap:13px;padding:clamp(17px,5vw,28px)}
+.ovrclub-delete-form h2{margin:0;color:#ffdf91;font-size:1.4rem}
+.ovrclub-delete-form p{margin:0;line-height:1.5}
+.ovrclub-delete-form label{display:grid;gap:5px;color:#ffefc9;font-weight:700}
+.ovrclub-delete-form :is(input,select,textarea){
+  width:100%;min-height:44px;border:1px solid #967d46;border-radius:11px;background:#292218;color:#fff5db;
+  padding:8px 11px;font:inherit;font-size:16px;color-scheme:dark;
+}
+.ovrclub-delete-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.ovrclub-delete-form button,.ovrclub-delete-open{
+  padding:10px 14px;min-height:44px;border-radius:11px;border:1px solid #b29960;
+  font:inherit;font-weight:750;background:#2c2418;color:#fff2cd;cursor:pointer;
+}
+.ovrclub-delete-form button:disabled,.ovrclub-delete-open:disabled {opacity:.55;cursor:default}
+.ovrclub-delete-form button[type=submit],.ovrclub-delete-open{background:#7a251f;color:#fff;border-color:#cf7666}
+.ovrclub-delete-form :focus-visible,.ovrclub-delete-open:focus-visible{outline:3px solid #f7d27b;outline-offset:2px}
+.ovrclub-delete-feedback:empty{display:none}
+.ovrclub-delete-feedback.is-error{color:#ffb2a2}
+.ovrclub-delete-open[data-admin-club-delete]{margin-top:8px}

@@ -416,6 +416,7 @@
       setValues(document.getElementById("profile-form"), profile);
       if (window.OVRClubSettings) window.OVRClubSettings.hydrate({ client, user, profile, business });
       else setValues(document.getElementById("business-form"), business || {});
+      window.OVRClubDelete?.hydrate({client,user,business,onDeleted:()=>showGate("Votre compte OVR Club a été supprimé. Vos réservations existantes ne sont pas annulées.")});
       void window.OVRClubBranding?.hydrate({ client, user, business });
       const firstName = String(profile.first_name || "").trim();
       const lastName = String(profile.last_name || "").trim();
@@ -632,7 +633,7 @@
     try {
       const {data:closed,error:closureError}=await client.rpc("ovrclub_is_current_access_closed");
       if(closureError){showGate("Impossible de vérifier l’accès OVR Club. Réessayez.",true);return;}
-      if(closed===true){showGate("Cet accès OVR Club est fermé. Votre compte personnel myOVR n’a pas été supprimé.");return;}
+      if(closed===true){showGate("Ce compte OVR Club a été supprimé. Vos autres accès OVR ne sont pas modifiés.");return;}
       const access = await window.OVRClubOnboarding?.finishAccess(client, user, () => loadDashboard());
       if (access === "blocked" || access === "onboarding") return;
       await loadDashboard();

@@ -15,3 +15,6 @@ verify_jwt = false
 
 [functions.admin-delete-ovr-customer]
 verify_jwt = true
+
+[functions.ovrclub-close-account]
+verify_jwt = true
