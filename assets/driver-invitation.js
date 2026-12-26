@@ -25,6 +25,13 @@
    storageKey:"ovr-myovr-link-memory-"+new URL(cfg.url).hostname,persistSession:false,autoRefreshToken:true,detectSessionInUrl:false
  }});
  let code,email,firstName,lastName,accountMode="new",linkedCustomer=null,pendingCustomer=null,validatedInviteEmail=null;
+ let separateFrom="", previousInvite=null;
+ function showSeparateMode(from=""){
+   separateFrom=from;
+   byId("driver-separate-note").hidden=!from;
+   byId("driver-separate-back").hidden=!from;
+   byId("driver-invite-email-title").textContent=from?"Adresse du compte chauffeur séparé":"Quelle est votre adresse e-mail ?";
+ }
  let activeStep="welcome", returnToAuth=false, afterLicense="missions";
  const proofKey="ovr-driver-application-proof-v1";
  const proofTtl=30*60*1000;
@@ -79,6 +86,7 @@
    showStep("accountConfirm");
  }
  function showNeutral(errorMessage=""){
+   showSeparateMode("");previousInvite=null;
    pendingCustomer=null;linkedCustomer=null;resetInviteForIdentity();email=null;
    showAccountMode("new");
    showStep("email");
@@ -188,11 +196,11 @@
    if(normalizeEmail(fields.email.email)!==email){
      // An unsubmitted email edit cannot move another candidate’s draft.
      if(step==="email"){
-       try{sessionStorage.setItem(draftKey,JSON.stringify({time:Date.now(),step,fields:{email:fields.email}}));}catch{}
+       try{sessionStorage.setItem(draftKey,JSON.stringify({time:Date.now(),step,fields:{email:fields.email},separateFrom}));}catch{}
      }
      return;
    }
-   try{sessionStorage.setItem(draftKey,JSON.stringify({time:Date.now(),step,fields,mode:accountMode,returnToAuth,afterLicense}));}catch{}
+   try{sessionStorage.setItem(draftKey,JSON.stringify({time:Date.now(),step,fields,mode:accountMode,returnToAuth,afterLicense,separateFrom}));}catch{}
  }
  async function restoreLocalDraft(){
    let saved;
@@ -208,6 +216,7 @@
      }
    }
    email=normalizeEmail(emailForm.elements.email.value);
+   showSeparateMode(normalizeEmail(saved.separateFrom).slice(0,254));
    firstName=profileForm.elements.firstName.value.trim();
    lastName=profileForm.elements.lastName.value.trim();
    showAccountMode(saved.mode==="existing"?"existing":"new");
@@ -280,7 +289,11 @@
    if(!linked){
      const hint=await client.rpc("ovr_driver_invite_account_state",{p_email:email,p_code:code});
      if(hint.error){report("La vérification est indisponible. Réessayez.");return;}
-     if(hint.data==="existing"){showOvrLogin("Pour poursuivre ce dossier, connectez-vous à votre compte OVR.");return;}
+     if(hint.data==="existing"){
+       if(separateFrom){showStep("email");report("Cette adresse est déjà associée à un compte OVR. Choisissez une autre adresse et le code d’invitation correspondant.");}
+       else showOvrLogin("Choisissez de relier votre compte OVR ou de continuer avec un compte chauffeur séparé.");
+       return;
+     }
      if(hint.data!=="new"){report("Cette invitation n’est plus valide. Demandez un nouveau code à OVR.");return;}
    }
    afterInvite();
@@ -301,6 +314,7 @@
    resumeRequired.hidden=!mustResume;
    submitApplication.hidden=mustResume;
    for(const [name,step] of Object.entries(steps))step.hidden=name!==key;
+   byId("driver-invite-myovr-connect").hidden=Boolean(separateFrom);
    if(key!=="password")setPasswordShown(false);
    report("");
    const el=steps[key].querySelector("input:not(:disabled),button:not(:disabled)");
@@ -321,6 +335,28 @@
    showStep("accountLogin");
    if(message)report(message);
  }
+ document.querySelectorAll("[data-driver-separate]").forEach(button=>button.addEventListener("click",()=>{
+   const from=normalizeEmail(pendingCustomer?.email||email||emailForm.elements.email.value);
+   if(!from){showStep("email");return;}
+   const proof=validatedInviteEmail===from?code:readProof(from);
+   previousInvite=proof?{email:from,proof,expires:Date.now()+proofTtl}:null;
+   showSeparateMode(from);
+   pendingCustomer=null;linkedCustomer=null;
+   accountLogin.elements.password.value="";
+   showAccountMode("new");
+   emailForm.elements.email.value="";
+   showStep("email");
+ }));
+ byId("driver-separate-back").addEventListener("click",()=>{
+   const from=separateFrom;
+   if(!from)return;
+   const savedProof=readProof(from) || (previousInvite?.email===from&&previousInvite.expires>Date.now()?previousInvite.proof:null);
+   if(email!==from)resetInviteForIdentity();
+   email=from;emailForm.elements.email.value=from;
+   if(savedProof){code=savedProof;validatedInviteEmail=from;saveProof(from,code);}
+   previousInvite=null;
+   showSeparateMode("");showOvrLogin();
+ });
  byId("driver-invite-myovr-connect").addEventListener("click",()=>showOvrLogin());
  byId("driver-myovr-check-session").addEventListener("click",async()=>{
    lock(accountLogin,true);
@@ -368,11 +404,13 @@
    event.preventDefault();
    if(!emailForm.reportValidity())return;
    const entered=normalizeEmail(emailForm.elements.email.value);
+   if(separateFrom&&entered===separateFrom){report("Utilisez une adresse différente pour créer un compte chauffeur séparé.");return;}
    if(entered!==email)resetInviteForIdentity();
    email=entered;pendingCustomer=null;linkedCustomer=null;showAccountMode("new");
    lock(emailForm,true);
    try{
      // Never disclose an account by looking up an unauthenticated email.
+     if(separateFrom){showStep("code");return;}
      const customer=await storedOvrAccount(email);
      if(customer&&customer.email===entered){presentCustomer(customer);return;}
      showStep("code");
