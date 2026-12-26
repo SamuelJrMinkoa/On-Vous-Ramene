@@ -66,6 +66,22 @@
     popup.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
     popup.addEventListener('close',()=>{popup.remove();if(dialog===popup){dialog=null;generation++;}});
     close.addEventListener('click',()=>{if(!busy)popup.close();});
+    async function notifyDriver(requestId){
+      try{
+        const {data,error}=await client.functions.invoke('driver-followup-email',{body:{request_id:requestId}});
+        if(!error&&data?.sent===true)return 'sent';
+        if(!error&&['manual_review','ineligible','not_queued','in_progress'].includes(data?.status))return data.status;
+      }catch{}
+      return 'retryable';
+    }
+    const mailNotes={
+      sent:'E-mail transmis au fournisseur.',
+      ineligible:'E-mail non envoyé : le destinataire ou la demande n’est plus éligible.',
+      manual_review:'Envoi non confirmé. Vérifiez avant toute relance.',
+      not_queued:'Aucun e-mail n’a été mis en file.',
+      in_progress:'Envoi en cours. Actualisez l’historique pour vérifier.',
+      retryable:'Envoi de l’e-mail non confirmé. Réessayez depuis l’historique.',
+    };
     async function load(){
       const seq=++listSequence;
       historyStatus.textContent='Chargement de l’historique…';list.replaceChildren();
@@ -77,6 +93,14 @@
         if(!valid()||seq!==listSequence)return;
         if(error||!Array.isArray(data))throw new Error();
         const entries=data.filter(row=>row&&rowsInScope(row,target));
+        const mailById=new Map();
+        if(target.scope==='driver'&&entries.length){
+          try{
+            const {data: mailRows}=await client.rpc('ovr_driver_followup_email_status',{p_request_ids:entries.map(row=>row.id)});
+            if(Array.isArray(mailRows))mailRows.forEach(item=>mailById.set(item.request_id,item.status));
+          }catch{}
+          if(!valid()||seq!==listSequence)return;
+        }
         historyStatus.textContent=entries.length?'':'Aucune demande pour ce compte.';
         entries.forEach(row=>{
           const item=E('li');
@@ -85,6 +109,23 @@
           if(row.submitted_at)item.append(E('p','Réponse reçue le '+date(row.submitted_at)));
           if(row.confirmed_at)item.append(E('p','Confirmation reçue le '+date(row.confirmed_at)));
           const feedback=E('p');feedback.setAttribute('role','status');
+          const mailState=mailById.get(row.id);
+          if(mailState){
+            const state=E('p',mailNotes[mailState==='pending'?'retryable':mailState==='sending'?'in_progress':mailState]||'');
+            item.append(state);
+            if(row.status==='requested'&&['pending','sending'].includes(mailState)){
+              const retry=action('Réessayer l’envoi de l’e-mail');
+              retry.addEventListener('click',async()=>{
+                retry.disabled=true;
+                const result=await notifyDriver(row.id);
+                if(!valid())return;
+                state.textContent=mailNotes[result];
+                retry.disabled=false;
+                if(['sent','manual_review','ineligible','not_queued'].includes(result))retry.remove();
+              });
+              item.append(retry);
+            }
+          }
           if(row.status==='submitted'&&row.document_path){
             const file=action('Télécharger le document');
             file.addEventListener('click',async ()=>{
@@ -130,7 +171,15 @@
         if(!valid())return;
         if(error?.message==='Too many open requests.'){general.textContent='Ce compte a déjà huit demandes en attente. Attendez une réponse ou annulez une demande.';return;}
         if(error||!result?.id||!rowsInScope(result,target))throw new Error();
-        general.textContent='Demande enregistrée. Le statut du compte reste inchangé.';form.reset();await load();
+        general.textContent='Demande enregistrée. Le statut du compte reste inchangé.';
+        form.reset();
+        if(target.scope==='driver'){
+          general.textContent='Demande enregistrée. Envoi de l’e-mail en cours…';
+          const mail=await notifyDriver(result.id);
+          if(!valid())return;
+          general.textContent='Demande enregistrée. '+mailNotes[mail];
+        }
+        await load();
       }catch{if(valid())general.textContent='Demande non confirmée. Vérifiez votre accès puis réessayez.';}
       finally{busy=false;close.disabled=go.disabled=false;}
     });
