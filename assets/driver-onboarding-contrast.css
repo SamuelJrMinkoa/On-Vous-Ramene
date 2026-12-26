@@ -182,3 +182,58 @@
 .driver-onboarding-page #driver-invite-periods .driver-time-all small{font-size:.95rem;font-weight:600}
 .driver-onboarding-page #driver-invite-periods .driver-time-all[aria-pressed=true]{background:#174b8a;color:#fff;border-color:#174b8a}
 .driver-onboarding-page #driver-invite-periods .driver-time-all:focus-visible{outline:3px solid #285b98;outline-offset:2px}
+
+/* One segmented control for the two possible answers. */
+#driver-invite-flow .driver-answer-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  padding: 5px;
+  margin: 0 0 1rem;
+  border: 1px solid #c6d8ef;
+  border-radius: 999px;
+  background: #edf4ff;
+}
+#driver-invite-flow .driver-answer-switch .driver-answer {
+  position: relative;
+  display: block;
+  margin: 0;
+  cursor: pointer;
+}
+#driver-invite-flow .driver-answer-switch input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+}
+#driver-invite-flow .driver-answer-switch .driver-answer span {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border-radius: 999px;
+  background: #fff;
+  color: #173a62;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+#driver-invite-flow .driver-answer-switch input:checked + span {
+  background: #195ba3;
+  color: white;
+}
+#driver-invite-flow .driver-answer-switch input:focus-visible + span {
+  outline: 2px solid #0c2d55;
+  outline-offset: 2px;
+}
+/* The entire availability option is the target, not a separate dot. */
+#driver-invite-flow #driver-invite-days .driver-day-mode-card .driver-day-selector {
+  border-radius: 5px;
+}
+#driver-invite-flow #driver-invite-days .driver-day-mode-card:not(:has(input:checked)) .driver-day-selector {
+  visibility: hidden;
+}

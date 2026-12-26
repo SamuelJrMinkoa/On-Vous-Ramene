@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/driver-onboarding.css?v=18"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=20261226-visual-availability" defer></script><link rel="stylesheet" href="/assets/driver-onboarding-contrast.css?v=8"></head><body class="driver-onboarding-page"><main class="account-page driver-onboarding" id="driver-invite-flow">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nouveau chauffeur | OVR</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assets/account.css"><link rel="stylesheet" href="/assets/driver-onboarding.css?v=18"><style>#driver-invite-flow [hidden]{display:none!important}.driver-step-note{margin-top:1rem} .driver-photo-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem;align-items:start}.driver-photo-layout img{max-width:180px;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.driver-photo-layout ul{padding-left:1.2em}@media(max-width:680px){.driver-photo-layout{grid-template-columns:1fr;gap:1rem}}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script src="/assets/driver-invitation.js?v=20261226-visual-availability" defer></script><link rel="stylesheet" href="/assets/driver-onboarding-contrast.css?v=10"></head><body class="driver-onboarding-page"><main class="account-page driver-onboarding" id="driver-invite-flow">
 
 <div class="driver-onboarding-grid">
 <aside class="driver-onboarding-guide" aria-hidden="true">
@@ -86,9 +86,9 @@
 <div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="days">Retour</button></div></form>
 <form id="driver-invite-oncall" class="portal-form account-form" hidden>
 <h2>Souhaitez-vous être chauffeur d’astreinte ?</h2>
-<fieldset class="driver-choice-list" aria-label="Souhaitez-vous être chauffeur d’astreinte ?">
-<label class="driver-choice"><input type="radio" name="onCall" value="yes" required><span>Oui</span></label>
-<label class="driver-choice"><input type="radio" name="onCall" value="no" required><span>Non</span></label>
+<fieldset class="driver-answer-switch" aria-label="Souhaitez-vous être chauffeur d’astreinte ?">
+<label class="driver-answer"><input type="radio" name="onCall" value="yes" required><span>Oui</span></label>
+<label class="driver-answer"><input type="radio" name="onCall" value="no" required><span>Non</span></label>
 </fieldset><p>Un chauffeur d’astreinte peut être contacté à tout moment pour une proposition de mission de dernière minute. Cette réponse indique votre intérêt ; les modalités seront convenues avec OVR.</p><div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="periods">Retour</button></div></form>
 <form id="driver-invite-area" class="portal-form account-form" hidden>
 <h2>Dans quel secteur souhaitez-vous prendre des missions ?</h2>
@@ -97,9 +97,9 @@
 <div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="oncall">Retour</button></div></form>
 <form id="driver-invite-mobility" class="portal-form account-form" hidden>
 <h2>Seriez-vous intéressé par la location d’un vélo ou d’une trottinette ?</h2>
-<fieldset class="driver-choice-list" aria-label="Intérêt pour la location d’un vélo ou d’une trottinette électrique">
-<label class="driver-choice"><input type="radio" name="mobility" value="yes" required><span>Oui</span></label>
-<label class="driver-choice"><input type="radio" name="mobility" value="no" required><span>Non</span></label>
+<fieldset class="driver-answer-switch" aria-label="Intérêt pour la location d’un vélo ou d’une trottinette électrique">
+<label class="driver-answer"><input type="radio" name="mobility" value="yes" required><span>Oui</span></label>
+<label class="driver-answer"><input type="radio" name="mobility" value="no" required><span>Non</span></label>
 </fieldset><p>OVR travaille sur un partenariat avec Decathlon pour faciliter la location de vélos et de trottinettes électriques à ses chauffeurs. Cette réponse ne vous engage pas.</p><div class="driver-step-actions"><button class="button button-primary driver-step-next" type="submit">Suivant</button><button class="driver-step-back" type="button" data-driver-back="area">Retour</button></div></form>
 <form id="driver-invite-photo" class="portal-form account-form" hidden>
 <h2>Ajoutez votre photo de profil</h2><div class="driver-photo-layout"><div><p><strong>Choisissez un portrait professionnel</strong></p><ul><li>Une seule personne, face à l’objectif.</li><li>Visage bien dégagé, bien éclairé et net.</li><li>Tenue soignée et fond simple.</li><li>Pas de photo de vacances, de tenue de plage, de lunettes de soleil ni de filtre.</li></ul><p><strong>Contrôle automatique :</strong> JPG, PNG ou WebP, au moins 400 × 400 pixels et 12 Mo maximum. Le fichier doit pouvoir s’ouvrir.</p><p><strong>Validation par OVR :</strong> nous vérifions le cadrage, le visage et la tenue avant d’activer votre profil. En cas de refus, vous pourrez remplacer votre photo.</p></div><div>

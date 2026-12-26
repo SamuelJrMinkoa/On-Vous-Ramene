@@ -1,0 +1,37 @@
+/* Native radios retain form and keyboard semantics; the label is the visible target. */
+.myovr-payment-options .myovr-payment-option {
+  position: relative;
+  min-height: 48px;
+  cursor: pointer;
+}
+.myovr-payment-options .myovr-payment-option > input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+.myovr-payment-options .myovr-payment-option:has(input:checked) {
+  background: #f3ecff;
+  border-color: #6324c4;
+  box-shadow: inset 0 0 0 1px #6324c4;
+}
+.myovr-payment-options .myovr-payment-option:has(input:checked)::after {
+  content: "";
+  flex: 0 0 7px;
+  height: 12px;
+  margin: 2px 3px 0 auto;
+  border: solid #6324c4;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.myovr-payment-options .myovr-payment-option:has(input:disabled) {
+  cursor: default;
+}
+.myovr-payment-options .myovr-payment-option:has(input:focus-visible),
+.myovr-service-options .myovr-service-option:has(input:focus-visible) {
+  outline: 2px solid #6324c4;
+  outline-offset: 3px;
+}
