@@ -2,6 +2,20 @@
 <html lang="fr" class="no-js">
 <head>
   <meta charset="utf-8">
+  <script>
+  // Bring only this tab's pending chauffeur OAuth callback back to its isolated client.
+  try {
+    const pending = Number(sessionStorage.getItem("ovr-driver-google-pending"));
+    const params = new URLSearchParams(location.search);
+    const failed = params.has("error") || new URLSearchParams(location.hash.slice(1)).has("error");
+    if (pending > Date.now() && (params.has("code") || failed)) {
+      const next = new URL("/nouveau-chauffeur", location.origin);
+      next.searchParams.set("myovr-google", "1");
+      if (!failed) next.searchParams.set("code", params.get("code"));
+      location.replace(next);
+    }
+  } catch {}
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#210B4D">

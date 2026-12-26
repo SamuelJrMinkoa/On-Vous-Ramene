@@ -24,6 +24,15 @@
  const getMemoryClient=()=>memoryClient??=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{
    storageKey:"ovr-myovr-link-memory-"+new URL(cfg.url).hostname,persistSession:false,autoRefreshToken:true,detectSessionInUrl:false
  }});
+ const googlePendingKey="ovr-driver-google-pending";
+ let googleClient=null;
+ function getGoogleClient(){
+   return googleClient??=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{
+     storageKey:"ovr-driver-myovr-google-"+new URL(cfg.url).hostname,
+     storage:window.sessionStorage,flowType:"pkce",
+     persistSession:true,autoRefreshToken:true,detectSessionInUrl:false
+   }});
+ }
  let code,email,firstName,lastName,accountMode="new",linkedCustomer=null,pendingCustomer=null,validatedInviteEmail=null;
  let separateFrom="", previousInvite=null;
  function showSeparateMode(from=""){
@@ -52,7 +61,7 @@
    passwordField.hidden=mode==="existing";passwordInput.disabled=mode==="existing";passwordInput.required=mode!=="existing";
    passwordInput.value="";
  };
- const accountLogin=byId("driver-myovr-login"),accountConfirm=byId("driver-myovr-confirm");
+ const accountLogin=byId("driver-myovr-login"),accountConfirm=byId("driver-myovr-confirm"),recoveryForm=byId("driver-myovr-recovery");
  const normalizeEmail=value=>typeof value==="string"?value.trim().toLowerCase():"";
  async function verifiedOvrAccount(authClient, expectedEmail) {
    const result=await authClient.auth.getUser();
@@ -71,7 +80,9 @@
    return ["personal","professional"].includes(kind)?{authClient,user,email:ownEmail,kind}:null;
  }
  async function storedOvrAccount(expectedEmail){
-   const results=await Promise.allSettled([[customerClient,"personal"],[clubClient,"professional"]].map(async ([authClient,expectedKind])=>{
+   const sources=[[customerClient,"personal"],[clubClient,"professional"]];
+   if(googleClient||sessionStorage.getItem("ovr-driver-myovr-google-"+new URL(cfg.url).hostname))sources.unshift([getGoogleClient(),"personal"]);
+   const results=await Promise.allSettled(sources.map(async ([authClient,expectedKind])=>{
      const {data}=await authClient.auth.getSession();
      if(normalizeEmail(data?.session?.user?.email)!==expectedEmail)return null;
      const account=await verifiedOvrAccount(authClient,expectedEmail);
@@ -136,7 +147,7 @@
  const addressForm=byId("driver-invite-address"),licenseForm=byId("driver-invite-license");
  const missionForm=byId("driver-invite-missions"),dayForm=byId("driver-invite-days"),periodForm=byId("driver-invite-periods");
  const onCallForm=byId("driver-invite-oncall"),areaForm=byId("driver-invite-area"),mobilityForm=byId("driver-invite-mobility");
- const steps={welcome,accountLogin,accountConfirm,email:emailForm,code:codeForm,profile:profileForm,address:addressForm,license:licenseForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,password:passwordForm,auth:authForm,photo:photoForm};
+ const steps={welcome,accountLogin,accountConfirm,recovery:recoveryForm,email:emailForm,code:codeForm,profile:profileForm,address:addressForm,license:licenseForm,missions:missionForm,days:dayForm,periods:periodForm,oncall:onCallForm,area:areaForm,mobility:mobilityForm,password:passwordForm,auth:authForm,photo:photoForm};
  onCallForm.addEventListener("submit",event=>{event.preventDefault();if(!onCallForm.reportValidity())return;showStep("area");});
  areaForm.addEventListener("submit",event=>{event.preventDefault();if(!areaForm.reportValidity()||areaForm.elements.area.value.trim().length<2){report("Indiquez au moins une commune ou un secteur.");return;}showStep("mobility");});
  mobilityForm.addEventListener("submit",event=>{event.preventDefault();if(!mobilityForm.reportValidity())return;showStep("photo");});
@@ -171,7 +182,7 @@
 
  const draftKey="ovr-driver-local-draft-v1";
  const draftTimeout=30*60*1000;
- const draftSteps=["email","code","profile","address","license","missions","days","periods","oncall","area","mobility","photo","password","auth"];
+ const draftSteps=["email","accountLogin","code","profile","address","license","missions","days","periods","oncall","area","mobility","photo","password","auth"];
  const fieldNames={
    email:["email"],profile:["firstName","lastName"],address:["street","city","postalCode"],license:["licenseYears"],
    missions:["mission"],days:["dayMode","day"],periods:["period"],oncall:["onCall"],
@@ -180,7 +191,7 @@
  function clearLocalDraft(){try{sessionStorage.removeItem(draftKey);}catch{} clearProof();}
  function saveLocalDraft(){
    if(isPhotoRetake||activeStep==="welcome")return;
-   const step=draftSteps.includes(activeStep)?activeStep:"code";
+   const step=activeStep==="recovery"?"accountLogin":draftSteps.includes(activeStep)?activeStep:"code";
    if(code&&validatedInviteEmail===email)saveProof(email,code);
    const fields={};
    for(const [name,keys] of Object.entries(fieldNames)){
@@ -226,7 +237,7 @@
    dayForm.dispatchEvent(new Event("change"));
    const restoredStep=email&&(saved.step!=="password"||accountMode!=="existing")?saved.step:"email";
    if(restoredStep==="auth")returnToAuth=true;
-   showStep(restoredStep);
+   if(restoredStep==="accountLogin")showOvrLogin();else showStep(restoredStep);
    if(restoredStep==="email")return;
    const restoredEmail=email, restoredProof=readProof(email);
    if(restoredProof){
@@ -245,6 +256,7 @@
      }catch{report("Le brouillon est rétabli. La vérification de l’invitation est indisponible pour le moment.");return;}
    }
    if(activeStep===restoredStep)showStep(restoredStep);
+   if(restoredStep==="accountLogin")return;
    report(restoredStep==="auth"
      ?validatedInviteEmail===email?"Brouillon repris. Joignez à nouveau votre photo pour terminer.":"Brouillon repris. Pour terminer, une invitation valide et votre photo sont nécessaires."
      :"Brouillon repris dans cet onglet.");
@@ -326,6 +338,7 @@
    if(button.dataset.driverBack==="beforeCode"||button.dataset.driverBack==="afterCode"){showStep(button.dataset.driverBack==="afterCode"?"code":linkedCustomer?"accountConfirm":"email");return;}
    if(button.dataset.driverBack==="beforeLicense"){showStep(afterLicense==="auth"?"auth":"address");return;}
    if(button.dataset.driverBack==="beforeSecret"){showStep(accountMode==="existing"?"photo":"password");return;}
+   if(button.dataset.driverBack==="accountLogin"){showOvrLogin();return;}
    showStep(button.dataset.driverBack);
  }));
  byId("driver-invite-next").addEventListener("click",()=>showStep("email"));
@@ -358,6 +371,83 @@
    showSeparateMode("");showOvrLogin();
  });
  byId("driver-invite-myovr-connect").addEventListener("click",()=>showOvrLogin());
+ function getLinkEmail(){
+   const input=accountLogin.elements.email;
+   if(!input.reportValidity())return "";
+   const entered=normalizeEmail(input.value);
+   if(entered===email)return entered;
+   emailForm.elements.email.value=entered;
+   showStep("email");report("Validez de nouveau cette adresse pour continuer.");
+   return "";
+ }
+ byId("driver-myovr-google").addEventListener("click",async()=>{
+   const expected=getLinkEmail();
+   if(!expected)return;
+   accountLogin.elements.password.value="";
+   lock(accountLogin,true);report("Redirection vers Google…");
+   try {
+     saveLocalDraft();
+     sessionStorage.setItem(googlePendingKey,String(Date.now()+10*60*1000));
+     const {error}=await getGoogleClient().auth.signInWithOAuth({provider:"google",options:{
+       redirectTo:new URL("/espace-personnel.html",location.origin).href,
+       queryParams:{prompt:"select_account",login_hint:expected}
+     }});
+     if(error)throw error;
+   } catch {
+     try{sessionStorage.removeItem(googlePendingKey);}catch{}
+     report("La connexion Google n’est pas disponible pour le moment. Réessayez.");
+     lock(accountLogin,false);
+   }
+ });
+ window.addEventListener("pageshow",event=>{
+   if(!event.persisted)return;
+   try{sessionStorage.removeItem(googlePendingKey);}catch{}
+   lock(accountLogin,false);report("");
+ });
+ byId("driver-myovr-forgot").addEventListener("click",()=>{
+   const expected=getLinkEmail();
+   if(!expected)return;
+   accountLogin.elements.password.value="";
+   recoveryForm.elements.email.value=expected;
+   showStep("recovery");
+ });
+ recoveryForm.addEventListener("submit",async event=>{
+   event.preventDefault();
+   if(!email||normalizeEmail(recoveryForm.elements.email.value)!==email)return;
+   lock(recoveryForm,true);report("Envoi du lien…");
+   try{
+     const redirectTo=new URL("/reinitialiser-mot-de-passe.html?space=customer&from=chauffeur",location.origin).href;
+     const {error}=await customerClient.auth.resetPasswordForEmail(email,{redirectTo});
+     if(error&&Number(error.status)!==404)throw error;
+     report("Si cette adresse correspond à un compte myOVR, vous recevrez un lien de réinitialisation. Pensez à vérifier vos indésirables.");
+   }catch{
+     report("Le lien n’a pas pu être envoyé pour le moment. Réessayez dans quelques instants.");
+   }finally{lock(recoveryForm,false);}
+ });
+ async function resumeMyOvrGoogle(params){
+   const returnedCode=params.get("code");
+   history.replaceState(null,"",location.pathname);
+   let pending=0;
+   try{pending=Number(sessionStorage.getItem(googlePendingKey));sessionStorage.removeItem(googlePendingKey);}catch{}
+   if(!email||activeStep!=="accountLogin"||!(pending>Date.now())){
+     report("La demande Google a expiré. Reprenez l’inscription pour réessayer.");return;
+   }
+   if(!returnedCode){report("La connexion Google a été annulée ou n’a pas abouti. Vous pouvez réessayer.");return;}
+   lock(accountLogin,true);report("Vérification de votre compte Google…");
+   try {
+     const authClient=getGoogleClient();
+     const result=await authClient.auth.exchangeCodeForSession(returnedCode);
+     if(result.error||!result.data?.session){report("La connexion Google n’a pas pu être vérifiée. Réessayez.");return;}
+     const fresh=await verifiedOvrAccount(authClient,email);
+     if(!fresh||fresh.kind!=="personal"){
+       await authClient.auth.signOut({scope:"local"});
+       report("Choisissez le compte Google déjà associé à votre compte myOVR, avec la même adresse e-mail.");
+       return;
+     }
+     presentCustomer(fresh);
+   }catch{report("La connexion Google n’a pas pu être vérifiée. Réessayez.");}
+   finally{lock(accountLogin,false);}
+ }
  byId("driver-myovr-check-session").addEventListener("click",async()=>{
    lock(accountLogin,true);
    try{
@@ -585,5 +675,16 @@
     retake=true;photoForm.hidden=false;
     report(data.photo_reason ? "Motif du refus : "+data.photo_reason : "Ajoutez une nouvelle photo.");
    }).catch(()=>report("Le service est momentanément indisponible."));
- }else restoreLocalDraft();
+ }else{
+   const params=new URLSearchParams(location.search);
+   restoreLocalDraft().then(async()=>{
+     if(params.get("myovr-google")==="1")await resumeMyOvrGoogle(params);
+     else if(params.get("password-updated")==="1"){
+       history.replaceState(null,"",location.pathname);
+       report(activeStep==="welcome"
+         ? "Votre mot de passe myOVR a été modifié. Revenez à l’onglet d’inscription d’origine si vous l’avez gardé ouvert."
+         : "Votre mot de passe myOVR a été modifié. Vous pouvez reprendre votre inscription chauffeur.");
+     }
+   });
+ }
 })();

@@ -18,6 +18,15 @@
     notice.classList.toggle("is-success", !error);
   };
 
+  const returnToDriverSignup = space === "customer" && params.get("from") === "chauffeur";
+  if (returnToDriverSignup) {
+    const backLink = document.querySelector(".account-back a");
+    if (backLink) {
+      backLink.href = "/nouveau-chauffeur";
+      backLink.textContent = "Reprendre mon inscription chauffeur";
+    }
+  }
+
   if (space === "professional") {
     document.body.classList.add("professional-theme");
     const logo = document.querySelector("#reset-brand img");
@@ -108,8 +117,10 @@
       form.hidden = true;
       try { await client.auth.signOut({ scope: "local" }); } catch (_) {}
       sessionStorage.removeItem("ovr-password-recovery-space");
-      say("Votre mot de passe a bien été modifié. Redirection vers la connexion…");
-      setTimeout(() => location.replace(loginPages[space] + "?password-updated=1"), 1200);
+      say(returnToDriverSignup
+        ? "Votre mot de passe a bien été modifié. Vous pouvez reprendre votre inscription chauffeur."
+        : "Votre mot de passe a bien été modifié. Redirection vers la connexion…");
+      setTimeout(() => location.replace((returnToDriverSignup ? "/nouveau-chauffeur" : loginPages[space]) + "?password-updated=1"), 1200);
     } catch (error) {
       console.error("[OVR] Password update failed", error);
       authFeedback?.show(form, authFeedback?.normalize(error));
