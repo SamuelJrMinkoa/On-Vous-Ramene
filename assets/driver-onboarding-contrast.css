@@ -113,3 +113,72 @@
  .driver-onboarding-page #driver-myovr-confirm .driver-step-actions{display:grid;grid-template-columns:minmax(0,1fr)}
  .driver-onboarding-page #driver-myovr-confirm .driver-step-actions button{width:100%;margin:0;min-height:48px}
 }
+
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-eyebrow{
+  margin:0 0 .25rem;color:#1c5793;font-size:.92rem;font-weight:850;letter-spacing:.105em
+}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-modes,
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid{
+  display:grid;box-sizing:border-box;width:100%;min-width:0;margin:.85rem 0;padding:0;border:0;gap:.6rem
+}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-modes{grid-template-columns:1fr}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));background:#f2f7fd;border-radius:.85rem;padding:.7rem
+}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid[hidden]{display:none!important}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid legend{color:#1d3c60;font-size:1rem;font-weight:750;padding:0 .1rem}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) :is(.driver-day-mode-card,.driver-day-chip,.driver-time-card){
+  cursor:pointer;position:relative;display:grid;margin:0;align-items:center;min-height:52px;
+  box-sizing:border-box;border:1.5px solid #88a3bf;border-radius:.75rem;background:#fff;
+  color:#142e50;padding:.55rem .65rem;gap:.65rem;line-height:1.18;
+}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-card{grid-template-columns:minmax(0,1fr) 1.12rem}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-chip{
+ grid-template-columns:minmax(0,1fr) 1.12rem;font-size:1rem;font-weight:750;gap:.24rem
+}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-copy{display:grid;gap:.24rem;min-width:0}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-copy strong{color:#122e50;font-size:1.12rem;font-weight:800}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-copy small{color:#385474;font-size:.98rem;font-weight:600}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) :is(input[type=radio],input[type=checkbox]){
+  position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;
+  opacity:0;z-index:1;cursor:pointer
+}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-selector{
+  display:grid;place-items:center;box-sizing:border-box;width:1.12rem;height:1.12rem;
+  border:1.5px solid #55799f;border-radius:.28rem;background:#fff;
+}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-card .driver-day-selector{border-radius:50%}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:has(input:checked){border-color:#1956a0;background:#e8f2ff}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:has(input:checked) .driver-day-selector{background:#1956a0;border-color:#1956a0}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:has(input:checked) .driver-day-selector::after{
+  content:"";width:.48rem;height:.27rem;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)
+}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:focus-within{outline:3px solid #285b98;outline-offset:2px}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-count{
+  grid-column:1/-1;margin:.15rem 0 0;color:#244e7e;font-size:1rem;font-weight:750
+}
+
+.driver-onboarding-page #driver-invite-periods .driver-time-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;min-width:0;
+  width:100%;box-sizing:border-box;margin:.9rem 0 1rem;padding:0;border:0;
+}
+.driver-onboarding-page #driver-invite-periods .driver-time-card{
+  grid-template-columns:minmax(0,1fr) 1.12rem;padding:.7rem .65rem .7rem .8rem;
+  min-height:58px;border-left:4px solid var(--driver-slot-color,#407eb8);gap:.25rem;
+}
+.driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=morning]{--driver-slot-color:#c78732}
+.driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=afternoon]{--driver-slot-color:#668f32}
+.driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=evening]{--driver-slot-color:#5276a5}
+.driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=night]{--driver-slot-color:#62568a}
+.driver-onboarding-page #driver-invite-periods .driver-time-name{
+  font-weight:800;font-size:clamp(1rem,4.5vw,1.13rem);line-height:1.2;overflow-wrap:anywhere
+}
+
+.driver-onboarding-page #driver-invite-periods .driver-time-all{
+  grid-column:1/-1;display:grid;gap:.22rem;padding:.75rem .85rem;min-height:58px;box-sizing:border-box;
+  text-align:left;color:#112f60;background:#eaf2ff;border:2px solid #6389ba;border-radius:.82rem;cursor:pointer;
+}
+.driver-onboarding-page #driver-invite-periods .driver-time-all strong{font-size:1.17rem;font-weight:850}
+.driver-onboarding-page #driver-invite-periods .driver-time-all small{font-size:.95rem;font-weight:600}
+.driver-onboarding-page #driver-invite-periods .driver-time-all[aria-pressed=true]{background:#174b8a;color:#fff;border-color:#174b8a}
+.driver-onboarding-page #driver-invite-periods .driver-time-all:focus-visible{outline:3px solid #285b98;outline-offset:2px}

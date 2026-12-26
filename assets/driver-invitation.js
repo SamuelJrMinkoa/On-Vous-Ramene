@@ -78,9 +78,28 @@
    [missionForm,"mission","days","Choisissez au moins un type de mission."],
    [periodForm,"period","oncall","Choisissez au moins un moment de la journée."]
  ])form.addEventListener("submit",event=>{event.preventDefault();if(!getChoices(form,name).length){report(message);return;}showStep(next);});
+ const periodAll=byId("driver-period-all"),periodCount=byId("driver-period-count");
+ const periodInputs=Array.from(periodForm.querySelectorAll('input[name="period"]'));
+ function syncPeriods(){
+   const count=periodInputs.filter(input=>input.checked).length;
+   const all=count===periodInputs.length&&count>0;
+   periodAll.setAttribute("aria-pressed",String(all));
+   periodAll.querySelector("small").textContent=all?"Tous les moments sont sélectionnés":"Sélectionner tous les moments";
+   periodCount.textContent=count ? count+(count===1?" moment sélectionné":" moments sélectionnés") : "Aucun moment sélectionné";
+ }
+ periodAll.addEventListener("click",()=>{
+   const selectAll=periodInputs.some(input=>!input.checked);
+   periodInputs.forEach(input=>{input.checked=selectAll;});syncPeriods();report("");
+ });
+ periodForm.addEventListener("change",()=>{syncPeriods();report("");});
  const customDays=byId("driver-custom-days");
  const getDriverDays=()=>({week:["mon","tue","wed","thu","fri"],weekend:["sat","sun"]})[dayForm.elements.dayMode.value] || getChoices(dayForm,"day");
- dayForm.addEventListener("change",()=>{customDays.hidden=dayForm.elements.dayMode.value!=="custom";report("");});
+ dayForm.addEventListener("change",()=>{
+   customDays.hidden=dayForm.elements.dayMode.value!=="custom";
+   const count=getChoices(dayForm,"day").length;
+   byId("driver-days-count").textContent=count ? count+(count===1?" jour sélectionné":" jours sélectionnés") : "Aucun jour sélectionné";
+   report("");
+ });
  dayForm.addEventListener("submit",event=>{event.preventDefault();if(!dayForm.reportValidity())return;if(!getDriverDays().length){report("Choisissez au moins un jour.");return;}showStep("periods");});
  function showStep(key) {
    for(const [name,step] of Object.entries(steps))step.hidden=name!==key;
