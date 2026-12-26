@@ -416,7 +416,7 @@
       setValues(document.getElementById("profile-form"), profile);
       if (window.OVRClubSettings) window.OVRClubSettings.hydrate({ client, user, profile, business });
       else setValues(document.getElementById("business-form"), business || {});
-      window.OVRClubDelete?.hydrate({client,user,business,onDeleted:()=>showGate("Votre compte OVR Club a été supprimé. Vos réservations existantes ne sont pas annulées.")});
+      window.OVRClubDelete?.hydrate({client,user,business,onDeleted:(status)=>showGate(status==="released"?"Votre compte OVR Club a été supprimé. Vous pouvez réutiliser la même adresse pour vous inscrire.":"Votre compte OVR Club a été supprimé. Vos réservations existantes ne sont pas annulées.")});
       void window.OVRClubBranding?.hydrate({ client, user, business });
       const firstName = String(profile.first_name || "").trim();
       const lastName = String(profile.last_name || "").trim();

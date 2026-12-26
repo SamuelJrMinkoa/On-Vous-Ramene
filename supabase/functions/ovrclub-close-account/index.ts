@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const origins = new Set(["https://onvousramene.com", "https://www.onvousramene.com"]);
+const origins = new Set(["https://onvousramene.com", "https://www.onvousramene.com", "https://admin.onvousramene.com"]);
 const reasons = new Set(["not_using","price","technical","unsatisfied","privacy","other","no_answer"]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const bytes = new TextEncoder();
@@ -37,12 +37,12 @@ Deno.serve(async request=>{
   let body;
   try {body=await request.json();if(!body||typeof body!=="object"||Array.isArray(body))throw Error();}
   catch {return out({error:"Requête invalide."},400);}
-  if(body.action!=="request_code"&&body.action!=="delete")return out({error:"Action invalide."},400);
+  if(!["request_code","delete","release_closed","admin_delete"].includes(body.action))return out({error:"Action invalide."},400);
   if(body.action==="delete"&&(body.confirmation!=="SUPPRIMER"||typeof body.challenge!=="string"||!uuid.test(body.challenge)||typeof body.code!=="string"||!/^\d{8}$/.test(body.code)||!reasons.has(body.reason)))return out({error:"Vérifiez le motif, le code à 8 chiffres et la confirmation."},400);
 
   const url=Deno.env.get("SUPABASE_URL"), anon=Deno.env.get("SUPABASE_ANON_KEY"), secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const apiKey=Deno.env.get("RESEND_API_KEY"), sender=Deno.env.get("RESEND_FROM_EMAIL");
-  if(!url||!anon||!secret||!apiKey||!sender)return out({error:"La suppression sécurisée est temporairement indisponible."},503);
+  if(!url||!anon||!secret)return out({error:"La suppression sécurisée est temporairement indisponible."},503);
   try {
     const options={auth:{persistSession:false,autoRefreshToken:false}};
     const session=createClient(url,anon,{...options,global:{headers:{Authorization:"Bearer "+token}}});
@@ -50,6 +50,28 @@ Deno.serve(async request=>{
     const {data:{user},error:authError}=await session.auth.getUser(token);
     if(authError||!user?.email||!user.email_confirmed_at)return out({error:"Reconnectez-vous avec votre adresse e-mail vérifiée."},401);
     const email=user.email;
+    async function release(userId:string|null,businessId:string|null) {
+      const lookup=await service.rpc("ovrclub_closed_identity_for_release",{p_user:userId,p_business:businessId});
+      if(lookup.error||!lookup.data)return "pending";
+      if(lookup.data.status!=="eligible")return lookup.data.status;
+      if(!uuid.test(lookup.data.user_id))return "pending";
+      try {
+        const {error}=await service.auth.admin.deleteUser(lookup.data.user_id,true);
+        return error?"pending":"released";
+      } catch {return "pending";}
+    }
+    if(body.action==="release_closed"){
+      const allowed=await session.rpc("ovrclub_closed_identity_self_can_release");
+      if(allowed.data!==true||allowed.error)return out({error:"Compte Club fermé et session vérifiée requis."},403);
+      return out({releaseStatus:await release(user.id,null)});
+    }
+    if(body.action==="admin_delete"){
+      if(typeof body.businessId!=="string"||!uuid.test(body.businessId)||body.confirmation!=="SUPPRIMER"||typeof body.reason!=="string")return out({error:"Confirmez la suppression de ce compte Club."},400);
+      const decision=await session.rpc("ovrclub_admin_delete_account",{p_business:body.businessId,p_confirmation:body.confirmation,p_reason:body.reason});
+      if(decision.error||!["deleted","closed"].includes(decision.data))return out({error:"La suppression n’a pas été confirmée. Vérifiez vos droits et le compte sélectionné."},403);
+      return out({deleted:true,releaseStatus:await release(null,body.businessId)});
+    }
+    if(!apiKey||!sender)return out({error:"L’envoi de votre code est temporairement indisponible."},503);
     const access=await session.rpc("ovrclub_can_start_closure");
     if(access.error||access.data!==true)return out({error:"Ce compte ne peut pas effectuer cette action. Reconnectez-vous à OVR Club."},403);
 
@@ -71,12 +93,14 @@ Deno.serve(async request=>{
 
     const deletion=await service.rpc("ovrclub_confirm_deletion",{p_user:user.id,p_email:email,p_challenge:body.challenge,p_digest:await digest(secret,user.id,body.challenge,email,body.code),p_confirmation:body.confirmation,p_reason:body.reason});
     if(deletion.error)return out({error:"La suppression n’a pas pu être confirmée. Réessayez."},503);
-    if(deletion.data==="closed")return out({deleted:true});
+    if(deletion.data==="closed")return out({deleted:true,releaseStatus:await release(user.id,null)});
     if(deletion.data!=="deleted") {
       const errors:Record<string,string>={expired:"Le code a expiré. Demandez-en un autre.",wrong_code:"Le code est incorrect.",too_many_attempts:"Trop de tentatives. Demandez un nouveau code."};
       return out({error:errors[deletion.data]||"La suppression n’a pas été effectuée."},deletion.data==="too_many_attempts"?429:400);
     }
-    await send(email,apiKey,sender,"club-account-deleted/"+user.id,"Suppression de votre compte OVR Club",["L’accès à votre compte OVR Club est supprimé.","Cette action n’annule pas les réservations existantes. Pour les suivre, contactez l’équipe OVR."]);
-    return out({deleted:true});
+    const releaseStatus=await release(user.id,null);
+    const next=releaseStatus==="released"?"Vous pouvez utiliser à nouveau cette adresse pour vous inscrire.":releaseStatus==="retained"?"Vos autres accès OVR sont conservés.":"L’adresse n’a pas encore pu être libérée. Contactez OVR si elle reste bloquée.";
+    await send(email,apiKey,sender,"club-account-deleted/"+user.id,"Suppression de votre compte OVR Club",["L’accès à votre compte OVR Club est supprimé.","Cette action n’annule pas les réservations existantes.",next]);
+    return out({deleted:true,releaseStatus});
   } catch {return out({error:"La suppression n’a pas pu être confirmée. Réessayez."},503);}
 });

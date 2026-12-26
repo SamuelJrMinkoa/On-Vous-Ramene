@@ -57,7 +57,7 @@
           const result=await invoke(client,{...data,action:'delete',challenge});
           if(result?.deleted!==true)throw new Error('La suppression n’a pas été confirmée.');
           dialog.close();
-          if(context?.onDeleted)context.onDeleted();
+          if(context?.onDeleted)context.onDeleted(result.releaseStatus);
           else location.reload();
         } catch(error){busy(false);feedback(error.message,true);}
       });
@@ -71,9 +71,10 @@
   let adminGeneration=0;
   window.OVRClubDeleteAdmin=Object.freeze({async render({client,businesses,reload}){
     const generation=++adminGeneration;
-    const {data,error}=await client.rpc('ovrclub_admin_deleted_businesses');
+    const [{data,error}, pending]=await Promise.all([client.rpc('ovrclub_admin_deleted_businesses'),client.rpc('ovrclub_admin_unreleased_businesses')]);
     if(error || !Array.isArray(data) || generation!==adminGeneration)return;
     const deleted=new Set(data);
+    const unreleased=new Set(!pending.error && Array.isArray(pending.data)?pending.data:[]);
     for(const row of document.querySelectorAll('#business-list tr[data-admin-business]')){
       const business=businesses.find(b=>b.id===row.dataset.adminBusiness);
       if(!business)continue;
@@ -81,27 +82,31 @@
         const badge=row.cells[3]?.querySelector('.status-badge');
         if(badge){badge.textContent='Supprimé';badge.className='status-badge status-suspended';}
         row.querySelectorAll('[data-business-id],[data-business-reason-wrap],[data-confirm-business],[data-admin-club-delete]').forEach(el=>el.remove());
-        continue;
+        if(!unreleased.has(business.id))continue;
       }
+      const wasDeleted=deleted.has(business.id);
       if(row.querySelector("[data-admin-club-delete]"))continue;
       const button=document.createElement('button');
-      button.type='button';button.className='ovrclub-delete-open';button.dataset.adminClubDelete='';button.textContent='Supprimer le compte OVR Club';
+      button.type='button';button.className='ovrclub-delete-open';button.dataset.adminClubDelete='';button.textContent=wasDeleted?'Libérer l’adresse e-mail':'Supprimer le compte OVR Club';
       row.cells[4]?.append(button);
       button.addEventListener('click',()=>{
-        const {dialog,form,feedback,busy}=createDialog('Supprimer le compte OVR Club ?',
-          business.name+' : cette action retire l’accès de l’entreprise sans annuler ses réservations existantes.',true);
+        const {dialog,form,feedback,busy}=createDialog(wasDeleted?'Libérer l’adresse de connexion ?':'Supprimer le compte OVR Club ?',
+          business.name+(wasDeleted?' : l’ancienne connexion restera supprimée et l’adresse pourra servir à une nouvelle inscription.':' : cette action retire l’accès de l’entreprise sans annuler ses réservations existantes.'),true);
         form.addEventListener('submit',async event=>{
           event.preventDefault();
           if(form.getAttribute('aria-busy')==='true')return;
           const fields=Object.fromEntries(new FormData(form));
           busy(true);feedback('Suppression du compte…');
-          const {data: result,error:failure}=await client.rpc('ovrclub_admin_delete_account',{p_business:business.id,p_confirmation:fields.confirmation,p_reason:fields.reason}).catch(()=>({error:true,data:null}));
-          if(failure||!['deleted','closed'].includes(result)){
-            busy(false);feedback('La suppression n’a pas été confirmée. Vérifiez le motif et vos droits.',true);return;
-          }
-          feedback('Compte OVR Club supprimé.');
+          let result;
+          try {result=await invoke(client,{action:'admin_delete',businessId:business.id,confirmation:fields.confirmation,reason:fields.reason});}
+          catch(error){busy(false);feedback(error.message,true);return;}
+          if(result?.deleted!==true){busy(false);feedback('La suppression n’a pas été confirmée. Réessayez.',true);return;}
           await reload().catch(()=>{});
+          if(result.releaseStatus==='pending'){
+            busy(false);feedback('Accès fermé, mais l’adresse n’a pas encore pu être libérée. Vous pouvez réessayer.',true);return;
+          }
           dialog.close();
+
         });
       });
     }

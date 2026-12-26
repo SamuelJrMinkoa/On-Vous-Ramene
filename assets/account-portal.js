@@ -776,12 +776,12 @@
 
   const wrongClubAccountMessage = 'Votre adresse e-mail existe déjà sur un compte OVR Club. Pour accéder à myOVR, utilisez une autre adresse e-mail.';
   let rejectingClubSession = false;
-  async function rejectMyOvrSession(email, message) {
+  async function rejectMyOvrSession(email, message, showSignup = false) {
     rejectingClubSession = true;
     root.classList.remove('is-dashboard-active');
     setView('login');
     hideUnconfirmedAccount();
-    if (signupInvite) signupInvite.hidden = true;
+    if (signupInvite) signupInvite.hidden = !showSignup;
     if (loginForm?.elements.email && email) loginForm.elements.email.value = email;
     say('');
     authFeedback?.show(loginForm, message);
@@ -821,6 +821,20 @@
         const { data: accountKind, error: accountKindError } = await client.rpc('ovr_myovr_sign_in_account_kind_self');
         if (accountKindError) throw accountKindError;
         if (accountKind === 'club' || (accountKind !== 'driver' && metadata.account_type === 'professional')) {
+          if (accountKind === 'club') {
+            const closed = await client.rpc('ovrclub_is_current_access_closed');
+            if (closed.data === true && !closed.error) {
+              let released = false;
+              try {
+                const result = await client.functions.invoke('ovrclub-close-account', { body:{action:'release_closed'} });
+                released = !result.error && result.data?.releaseStatus === 'released';
+              } catch {}
+              await rejectMyOvrSession(user.email, released
+                ? 'Votre ancien compte OVR Club est supprimé. Vous pouvez créer un compte myOVR avec la même adresse e-mail.'
+                : 'Votre ancien compte OVR Club est supprimé. Si votre adresse reste indisponible, contactez l’équipe OVR pour récupérer l’accès à l’inscription.', released);
+              return;
+            }
+          }
           await rejectMyOvrSession(user.email, wrongClubAccountMessage);
           return;
         }
