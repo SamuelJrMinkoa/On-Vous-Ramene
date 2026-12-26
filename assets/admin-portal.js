@@ -82,6 +82,9 @@
       const line=(label,value)=>details.append(node("dt",label),node("dd",value||"Non renseigné"));
       const p=row.onboarding_preferences||{};
       line("Adresse e-mail",row.email);
+      if (Number.isInteger(p.license_years) && p.license_years >= 0 && p.license_years <= 99) {
+        line("Permis de conduire",p.license_years === 0 ? "Moins d’un an" : p.license_years + (p.license_years === 1 ? " an" : " ans"));
+      }
       if(p.address&&typeof p.address==="object"){
         line("Adresse",p.address.street);line("Ville",p.address.city);line("Code postal",p.address.postal_code);
       }
