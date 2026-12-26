@@ -1,0 +1,11 @@
+.myovr-booked-chauffeur{
+ display:flex;align-items:center;gap:.8rem;margin:.6rem 0;padding:.75rem .9rem;
+ background:#f4edff;color:#2e1159;border:1px solid #cdb2ee;border-radius:.9rem;text-align:left;
+}
+.myovr-booked-chauffeur[hidden]{display:none!important}
+.myovr-booked-chauffeur img{
+ flex:none;width:56px;height:56px;object-fit:cover;object-position:center;
+ border-radius:50%;border:2px solid #a482d1;background:#e8d7fc;
+}
+.myovr-booked-chauffeur span span{display:block;font-size:.9rem}
+.myovr-booked-chauffeur strong{display:block;font-size:1.25rem;line-height:1.2;color:inherit;overflow-wrap:anywhere}

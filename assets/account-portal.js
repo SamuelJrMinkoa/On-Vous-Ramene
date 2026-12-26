@@ -262,7 +262,46 @@
     renderRecords(container, data || [], type);
   }
 
+  let bookingChauffeurVersion = 0;
+  window.addEventListener('myovr:signed-out', () => {
+    bookingChauffeurVersion++;
+    document.querySelectorAll('.myovr-booked-chauffeur').forEach(node => node.remove());
+  });
+  async function renderBookingChauffeurs(cards, ownerId, version) {
+    try {
+      if (!cards.size || !ownerId) return;
+      const {data,error}=await client.functions.invoke('myovr-booking-chauffeurs',{body:{booking_ids:[...cards.keys()]}});
+      if(error || version!==bookingChauffeurVersion || activeUser?.id!==ownerId || !Array.isArray(data?.chauffeurs)) return;
+      const expectedOrigin=new URL(window.OVR_SUPABASE_CONFIG?.url || client.supabaseUrl).origin;
+      for (const row of data.chauffeurs) {
+        if(!cards.has(row.booking_id) || typeof row.first_name!=='string' ||
+          !row.first_name.trim() || row.first_name.length>80 || typeof row.portrait_url!=='string') continue;
+        let url;
+        try { url=new URL(row.portrait_url); } catch { continue; }
+        if(url.protocol!=='https:' || url.origin!==expectedOrigin ||
+          !url.pathname.startsWith('/storage/v1/object/sign/ovr-driver-portraits/') ||
+          !url.searchParams.has('token')) continue;
+        for (const slot of cards.get(row.booking_id)) {
+          if(!slot.isConnected)continue;
+          const name=document.createElement('strong');
+          name.textContent=row.first_name.trim();
+          const label=document.createElement('span');
+          label.textContent='Votre chauffeur';
+          const words=document.createElement('span');
+          words.append(label,name);
+          const image=document.createElement('img');
+          image.alt='';image.referrerPolicy='no-referrer';image.decoding='async';image.width=image.height=56;
+          image.addEventListener('error',()=>image.remove(),{once:true});
+          image.src=url.href;
+          slot.replaceChildren(image,words);
+          slot.hidden=false;
+        }
+      }
+    } catch { /* The travel details stay usable if the portrait service is unavailable. */ }
+  }
+
   async function loadCustomerBookings() {
+    const chauffeurVersion=++bookingChauffeurVersion, ownerId=activeUser?.id, chauffeurCards=new Map();
     const containers = [get('#myovr-bookings-list'), get('#myovr-history-list'), get('#myovr-overview-history'), get('#myovr-next-booking'), get('#myovr-active-booking')].filter(Boolean);
     try {
       const { data, error } = await client.from('customer_bookings')
@@ -327,7 +366,16 @@
         const updated = document.createElement('small');
         updated.className = 'myovr-booking-updated';
         updated.textContent = 'Derni\u00e8re mise \u00e0 jour : ' + new Date(row.updated_at || row.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
-        card.append(id, route, details, status, payment, message, updated);
+        card.append(id, route, details, status, payment, message);
+        if(['accepted','in_progress'].includes(row.status)){
+          const chauffeur=document.createElement('div');
+          chauffeur.className='myovr-booked-chauffeur';
+          chauffeur.hidden=true;
+          if(!chauffeurCards.has(row.id))chauffeurCards.set(row.id,[]);
+          chauffeurCards.get(row.id).push(chauffeur);
+          card.append(chauffeur);
+        }
+        card.append(updated);
         if (row.status === 'refused' && row.decline_reason) addLine(card, 'Motif du refus', row.decline_reason);
         const disclosure = document.createElement('details');
         disclosure.className = 'myovr-booking-details';
@@ -400,6 +448,7 @@
       rows.slice(0, 4).forEach((row) => get('#myovr-overview-history')?.append(makeCard(row)));
       rows.slice(0, 8).forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
       rows.slice(0, 50).forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
+      void renderBookingChauffeurs(chauffeurCards,ownerId,chauffeurVersion);
     } catch (error) {
       containers.forEach((container) => {
         const node = document.createElement('p');

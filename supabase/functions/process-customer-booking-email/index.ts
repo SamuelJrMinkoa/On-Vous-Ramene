@@ -47,6 +47,27 @@ function detailRows(booking: Record<string, any>) {
   return details.map(([label, value]) => `<tr><td style="padding:9px 10px;border-bottom:1px solid #eee8f5;color:#685d78;font-size:13px;width:42%">${esc(label)}</td><td style="padding:9px 10px;border-bottom:1px solid #eee8f5;font-size:13px;font-weight:600">${esc(value)}</td></tr>`).join('');
 }
 
+const portraitPath = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/portrait\.jpg$/i;
+const maximumPortraitBytes = 2 * 1024 * 1024;
+const driverPortraitContentId = 'ovr-driver-portrait';
+function imageBase64(bytes: Uint8Array) {
+  let binary = '';
+  for (let index=0; index<bytes.length; index+=8192) binary += String.fromCharCode(...bytes.subarray(index,index+8192));
+  return btoa(binary);
+}
+function confirmationMail(reference: string, firstName: string) {
+  const subject = 'Votre réservation OVR est confirmée !';
+  const link = `${baseUrl}/espace-personnel.html#view=bookings`;
+  const body = `<p>Bonjour,</p><p>Votre course a été acceptée.</p><p><strong>Réservation ${esc(reference)}</strong></p>
+    <div style="padding:24px 16px;text-align:center;background:#f7f2ff;border-radius:18px">
+      <img src="cid:${driverPortraitContentId}" width="144" height="144" alt="Portrait de ${esc(firstName)}" style="display:block;width:144px;height:144px;margin:0 auto;object-fit:cover;border-radius:50%;border:3px solid #7028e8">
+      <p style="margin:14px 0 0;font-size:20px;color:#351078"><strong>${esc(firstName)}</strong> s’occupera de votre course.</p>
+    </div>
+    <p style="margin:24px 0;text-align:center"><a href="${link}" style="display:inline-block;padding:14px 20px;border-radius:10px;background:#542094;color:#fff;text-decoration:none;font-weight:bold">Voir ma réservation</a></p>`;
+  const text = `Bonjour,\n\nVotre course a été acceptée.\nRéservation ${reference}\n${firstName} s’occupera de votre course.\n\nVoir ma réservation : ${link}\n\nL’équipe OVR`;
+  return { subject, html: shell(subject,body), text };
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request) });
   if (request.method !== 'POST') return json(request, { error: 'Méthode non autorisée.' }, 405);
@@ -117,6 +138,7 @@ Deno.serve(async (request) => {
   const { data: historyEvent } = await adminClient.from('customer_booking_status_history').select('status,reason,created_at').eq('id', outbox.event_id).maybeSingle();
   const bodyRows = detailRows({ ...booking, status: historyEvent?.status || booking.status });
   let to: string[]; let subject: string; let html: string; let text: string;
+  let attachments: { filename: string; content: string; content_type: string; content_id: string }[] | undefined;
   if (outbox.event_type === 'booking_created') {
     to = ['contact@onvousramene.fr'];
     subject = `Nouvelle demande de réservation OVR – ${booking.reservation_number}`;
@@ -130,18 +152,40 @@ Deno.serve(async (request) => {
     if (!booking.customer_email) return json(request, { error: 'Adresse e-mail du client absente.' }, 422);
     to = [booking.customer_email];
     const status = historyEvent?.status || booking.status;
+    if (status === 'accepted') {
+      const {data: driver, error: driverError} = await adminClient.rpc('ovr_booking_confirmation_portrait', {
+        p_booking_id: booking.id, p_event_id: outbox.event_id,
+      });
+      const firstName = typeof driver?.first_name === 'string' ? driver.first_name.trim() : '';
+      let jpeg: Uint8Array | null = null;
+      if (!driverError && firstName && typeof driver?.portrait_path === 'string' && portraitPath.test(driver.portrait_path)) {
+        const { data: photo, error: photoError } = await adminClient.storage.from('ovr-driver-portraits').download(driver.portrait_path);
+        if (!photoError && photo && photo.size>=4 && photo.size<=maximumPortraitBytes) {
+          const bytes = new Uint8Array(await photo.arrayBuffer());
+          if (bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff && bytes[bytes.length-2]===0xff && bytes[bytes.length-1]===0xd9) jpeg = bytes;
+        }
+      }
+      if (!jpeg) {
+        await adminClient.from('customer_booking_email_outbox').update({
+          delivery_status:'failed', attempt_count:(Number(outbox.attempt_count)||0)+1,
+          last_error:'Confirmation non envoyée : chauffeur ou portrait indisponible, ou statut remplacé.',
+        }).eq('id',outbox.id).neq('delivery_status','sent');
+        return json(request,{error:'Le portrait validé du chauffeur n’a pas pu être joint, ou cette confirmation n’est plus valable.'},409);
+      }
+      attachments = [{ filename:'chauffeur-ovr.jpg',content:imageBase64(jpeg),content_type:'image/jpeg',content_id:driverPortraitContentId }];
+      ({subject, html, text} = confirmationMail(booking.reservation_number,firstName));
+    } else {
     const greeting = booking.customer_first_name ? `Bonjour ${esc(booking.customer_first_name)},` : 'Bonjour,';
-    const message = status === 'accepted'
-      ? 'Bonne nouvelle ! Votre demande de réservation OVR a été acceptée. Votre voiturier vous retrouvera à l’adresse et à l’heure convenues.'
-      : status === 'under_review'
+    const message = status === 'under_review'
         ? 'Notre équipe étudie actuellement votre demande. Nous vous tiendrons informé de la suite.'
         : status === 'refused'
           ? `Nous ne pouvons malheureusement pas donner suite à votre demande.${historyEvent?.reason ? `<br><strong>Motif :</strong> ${esc(historyEvent.reason)}` : ''}`
           : `Le statut de votre demande est désormais : ${esc(status)}.`;
-    subject = status === 'accepted' ? 'Votre réservation OVR est confirmée !' : status === 'refused' ? 'Mise à jour de votre demande OVR' : 'Votre demande OVR est en cours d’étude';
+    subject = status === 'refused' ? 'Mise à jour de votre demande OVR' : 'Votre demande OVR est en cours d’étude';
     const customerBody = `<p>${greeting}</p><p>${message}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${bodyRows}</table><p style="margin:24px 0;text-align:center"><a href="${baseUrl}/espace-personnel.html#view=bookings" style="display:inline-block;padding:14px 20px;border-radius:10px;background:linear-gradient(100deg,#7028e8,#35cfe1);color:#fff;text-decoration:none;font-weight:bold">Consulter ma réservation</a></p>`;
     html = shell(subject, customerBody);
-    text = `${booking.customer_first_name ? `Bonjour ${booking.customer_first_name},\n\n` : 'Bonjour,\n\n'}${status === 'accepted' ? 'Bonne nouvelle ! Votre demande de réservation OVR a été acceptée. Votre voiturier vous retrouvera à l’adresse et à l’heure convenues.' : status === 'refused' ? `Nous ne pouvons malheureusement pas donner suite à votre demande. Motif : ${historyEvent?.reason || booking.decline_reason}` : 'Notre équipe étudie actuellement votre demande.'}\n\nRéservation ${booking.reservation_number}\n${booking.origin_label} → ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\nMoyen de paiement : ${booking.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : booking.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'Non renseigné'}\nRèglement à l’arrivée du voiturier.\n\nConsulter ma réservation : ${baseUrl}/espace-personnel.html#view=bookings\n\nL’équipe OVR`;
+    text = `${booking.customer_first_name ? `Bonjour ${booking.customer_first_name},\n\n` : 'Bonjour,\n\n'}${status === 'refused' ? `Nous ne pouvons malheureusement pas donner suite à votre demande. Motif : ${historyEvent?.reason || booking.decline_reason}` : 'Notre équipe étudie actuellement votre demande.'}\n\nRéservation ${booking.reservation_number}\n${booking.origin_label} → ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\nMoyen de paiement : ${booking.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : booking.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'Non renseigné'}\nRèglement à l’arrivée du voiturier.\n\nConsulter ma réservation : ${baseUrl}/espace-personnel.html#view=bookings\n\nL’équipe OVR`;
+    }
   }
 
   let delivery: Response | null = null;
@@ -152,7 +196,7 @@ Deno.serve(async (request) => {
     try {
       delivery = await fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `ovr-booking-${outbox.id}` },
-        body: JSON.stringify({ from, to, subject, html, text }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ from, to, subject, html, text, ...(attachments ? { attachments } : {}) }), signal: AbortSignal.timeout(15000),
       });
       networkFailure = false;
       if (delivery.ok || ![408, 429, 500, 502, 503, 504].includes(delivery.status) || attempt === 3) break;
