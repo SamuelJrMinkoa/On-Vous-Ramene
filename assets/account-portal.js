@@ -168,29 +168,34 @@
   });
 
   let quokkaPreferencePending=false;
-  function showQuokkaPreference(preferences) {
-    const field=get('[data-myovr-quokka-switch]');
-    const enabled=preferences?.profile_settings?.quokka_help !== false;
-    if (field) { field.checked=enabled; field.disabled=quokkaPreferencePending; }
+  const quokkaSwitches = getAll('[data-myovr-quokka-switch]');
+  function renderQuokkaPreference(enabled) {
+    quokkaSwitches.forEach(field => { field.checked=enabled; field.disabled=quokkaPreferencePending; });
     window.dispatchEvent(new CustomEvent('myovr:quokka-preference',{detail:{enabled}}));
   }
-  get('[data-myovr-quokka-switch]')?.addEventListener('change',async (event)=>{
-    const field=event.currentTarget, status=get('[data-quokka-setting-status]');
+  function showQuokkaPreference(preferences) {
+    renderQuokkaPreference(preferences?.profile_settings?.quokka_help !== false);
+  }
+  quokkaSwitches.forEach(field=>field.addEventListener('change',async (event)=>{
+    const source=event.currentTarget;
+    const status=source.closest('[data-quokka-setting-card]')?.querySelector('[data-quokka-setting-status]');
     if (!activeUser || quokkaPreferencePending) return;
-    const owner=activeUser.id, enabled=field.checked;
-    quokkaPreferencePending=true;field.disabled=true;
-    status.textContent='Enregistrement…';
-    window.dispatchEvent(new CustomEvent('myovr:quokka-preference',{detail:{enabled}}));
+    const owner=activeUser.id, enabled=source.checked;
+    quokkaPreferencePending=true;
+    getAll('[data-quokka-setting-status]').forEach(node=>{node.textContent='';});
+    if (status) status.textContent='Enregistrement…';
+    renderQuokkaPreference(enabled);
     try {
       await savePreferences({profile_settings:{...(customerPreferences?.profile_settings||{}),quokka_help:enabled}});
-      if (activeUser?.id===owner) status.textContent=enabled?'Aide du quokka activée.':'Aide du quokka désactivée.';
+      if (activeUser?.id===owner && status) status.textContent=enabled?'Aide des quokkas activée.':'Aide des quokkas désactivée.';
     } catch (_) {
-      if (activeUser?.id===owner) status.textContent='Impossible d’enregistrer le choix. Le réglage précédent a été rétabli.';
+      if (activeUser?.id===owner && status) status.textContent='Impossible d’enregistrer le choix. Le réglage précédent a été rétabli.';
     } finally {
       quokkaPreferencePending=false;
-      if (activeUser?.id===owner) { showQuokkaPreference(customerPreferences); field.focus({preventScroll:true}); }
+      if (activeUser) showQuokkaPreference(customerPreferences);
+      if (activeUser?.id===owner && source.getClientRects().length) source.focus({preventScroll:true});
     }
-  });
+  }));
 
   function applyTheme(theme) {
     const selected = themeNames.has(theme) ? theme : 'normal';
