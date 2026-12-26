@@ -18,3 +18,7 @@ verify_jwt = true
 
 [functions.ovrclub-close-account]
 verify_jwt = true
+
+[functions.driver-assignment-email]
+# Database webhook authenticates inside the function with the private booking webhook secret.
+verify_jwt = false
