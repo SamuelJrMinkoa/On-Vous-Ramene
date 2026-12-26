@@ -40,10 +40,10 @@
     ['tarif','Combien coûte une course ?', ['tarif','prix','cout','coute','combien','estimation','devis','montant'],
       'Le montant estimé s’affiche après avoir saisi vos deux adresses sur l’accueil. Vous pouvez voir le tarif avant d’envoyer votre demande.', 'Estimer mon trajet','overview'],
     ['suivi','Où en est ma réservation ?', ['statut','suivi','ou en est','en cours','confirmee','confirme','refusee','chauffeur arrive','ou est mon','retard','acceptee','attente'],
-      'Le dernier statut de votre demande est dans « Mes réservations ». Lorsqu’une course est acceptée, vous y retrouvez le profil du chauffeur attribué. Si le départ approche et que vous avez un doute, contactez un opérateur OVR sur WhatsApp.', 'Voir mes réservations','bookings'],
+      'Le dernier statut de votre demande est dans « Mes réservations ». Une fois la course confirmée et un chauffeur attribué, le bloc « Votre chauffeur » peut afficher son prénom et sa photo. Si le départ approche et que vous avez un doute, contactez un opérateur OVR sur WhatsApp.', 'Voir mes réservations','bookings'],
     ['paiement','Comment régler ma course ?', ['paiement','payer','regler','especes','liquide','stripe','carte bancaire','cb','carte bleue','carte de credit','en ligne'],
       'Les moyens disponibles s’affichent au moment de votre réservation. Le parcours propose actuellement la carte bancaire ou les espèces sur place. Vérifiez le moyen indiqué dans votre récapitulatif.', 'Voir mes réservations','bookings'],
-    ['annulation','Comment annuler ?', ['annuler','annulation','annulee','modifier ma reservation','modifier ma course','changer mon horaire','decaler','reporter','remboursement','rembourser'],
+    ['annulation','Comment annuler ?', ['annuler ma reservation','annuler une reservation','annuler ma course','annuler','annulation','annulee','modifier ma reservation','modifier ma course','changer mon horaire','decaler','reporter','remboursement','rembourser'],
       'Ouvrez la course dans « Mes réservations ». Si l’annulation est disponible, son bouton apparaît dans le détail. Pour un changement d’horaire ou si vous n’y trouvez pas l’action recherchée, contactez OVR sur WhatsApp avec votre numéro de réservation.', 'Voir mes réservations','bookings'],
     ['délai','Combien de temps à l’avance ?', ['combien de temps','avance','derniere minute','maintenant','ce soir','delai','minimum','disponibilite','heures avant'],
       'La réservation myOVR doit être faite au moins deux heures avant l’heure de prise en charge souhaitée. La course reste soumise à confirmation.', 'Préparer un trajet','overview'],
@@ -66,6 +66,17 @@
   ];
   const clean = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const normalizedFaq=faq.map(item=>({item, keys:item[2].map(clean)}));
+  const chauffeurProfile = [
+    'chauffeur-profile', '', [],
+    'Ouvrez « Mes réservations » et retrouvez votre course. Le bloc « Votre chauffeur » montre son prénom et sa photo lorsque la course est confirmée et qu’un chauffeur avec un portrait validé vous a été attribué. Si le bloc n’apparaît pas et que votre départ approche, contactez OVR sur WhatsApp.',
+    'Voir mes réservations', 'bookings',
+  ];
+  function asksAboutChauffeurProfile(plain) {
+    return /\b(?:profil|photo|prenom|nom|identite) (?:du |de |d |l |la |le |mon |ma |mes |notre |votre |ce |cette |son |sa ){0,4}(?:chauffeurs?|voituriers?|voiturieres?|chauffeuses?)\b/.test(plain)
+      || /\b(?:chauffeur|voiturier|voituriere|chauffeuse) (?:qui est |quel est |quelle est |ou est |voir |afficher )?(?:son |sa |le |la )(?:profil|photo|prenom|nom|identite)\b/.test(plain)
+      || /\b(?:qui va me conduire|qui va me ramener|qui va me raccompagner|qui est (?:mon|le) (?:chauffeur|voiturier))\b/.test(plain);
+  }
+
   const suggested = ['réserver','tarif','suivi'];
   let started = false, allowed = true;
   function message(text, mine = false, action = null, offerOperator = false) {
@@ -118,7 +129,7 @@
     return true;
   }
   function reply(plain, chosen) {
-    let entry=chosen;
+    let entry=chosen || (asksAboutChauffeurProfile(plain) ? chauffeurProfile : null);
     if (!entry) {
       let best=0;
       const searchable=' '+plain+' ';
