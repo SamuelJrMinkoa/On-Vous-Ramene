@@ -166,6 +166,9 @@
   }
 
   function navigateDashboard(name) {
+    const preferenceSection = name === 'addresses' ? '#myovr-preferences-addresses'
+      : name === 'valets' ? '#myovr-preferences-valet' : null;
+    if (preferenceSection) name = 'preferences';
     getAll('[data-myovr-panel]').forEach((panel) => { panel.hidden = panel.dataset.myovrPanel !== name; });
     getAll('[data-myovr-view]').forEach((button) => {
       const active = button.dataset.myovrView === name;
@@ -181,6 +184,11 @@
     if(["settings","profile","security","notifications","appearance","preferences","privacy","about"].includes(name)){
       get('[data-myovr-panel="'+name+'"] h1')?.focus({preventScroll:true});
     }
+    if (preferenceSection) requestAnimationFrame(() => {
+      const section = get(preferenceSection);
+      section?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      section?.focus({ preventScroll: true });
+    });
     window.dispatchEvent(new CustomEvent('myovr:view-changed', { detail: { view: name } }));
   }
 
@@ -638,7 +646,8 @@
       const pendingCard = document.getElementById('pending-route-card');
       if (pendingCard) pendingCard.hidden = true;
     }
-    navigateDashboard(bookingIntent ? 'booking' : (get(`[data-myovr-panel="${initialView}"]`) ? initialView : 'overview'));
+    const requestedViewExists = getAll('[data-myovr-panel]').some((panel) => panel.dataset.myovrPanel === initialView);
+    navigateDashboard(bookingIntent ? 'booking' : (requestedViewExists || ['addresses', 'valets'].includes(initialView) ? initialView : 'overview'));
     if (!bookingIntent && initialView === 'profile' && destination.get('section') === 'photo') {
       const photo = get('#myovr-profile-photo');
       if (photo) requestAnimationFrame(() => {
