@@ -1,0 +1,29 @@
+.driver-onboarding-page #driver-invite-flow .driver-step-back{
+  -webkit-appearance:none;appearance:none;box-sizing:border-box;
+  min-height:48px;padding:.65rem .9rem;border:1.5px solid #315d8a;border-radius:.7rem;
+  background:#f0f6ff;color:#122e50;-webkit-text-fill-color:#122e50;
+  font-size:1rem;font-weight:750;line-height:1.2;white-space:normal;text-align:center;justify-content:center;
+}
+.driver-onboarding-page #driver-invite-flow .driver-step-back:focus-visible{
+  outline:3px solid #245eb2;outline-offset:3px;
+}
+.driver-onboarding-page #driver-myovr-choice .driver-step-actions{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;width:100%;max-width:none;
+}
+.driver-onboarding-page #driver-myovr-choice .driver-step-actions button{
+  width:100%;margin:0;min-height:48px;justify-content:center;text-align:center;
+}
+.driver-onboarding-page #driver-myovr-choice>.driver-step-back{margin-top:.8rem}
+.driver-onboarding-page>.driver-road-safety .driver-road-copy{
+  box-sizing:border-box;width:min(100%,57rem);max-width:none;padding:clamp(1.1rem,5vw,2.2rem);
+  margin:auto 0 0;background:#132b46;color:#fff;
+}
+.driver-onboarding-page>.driver-road-safety .driver-road-copy h2,
+.driver-onboarding-page>.driver-road-safety .driver-road-copy p{color:#fff;-webkit-text-fill-color:#fff;text-shadow:none}
+.driver-onboarding-page>.driver-road-safety .driver-road-copy h2{font-size:clamp(1.5rem,5vw,2.3rem);line-height:1.15}
+.driver-onboarding-page>.driver-road-safety .driver-road-copy p{font-size:clamp(1.03rem,3.7vw,1.18rem);line-height:1.5}
+@media(max-width:680px){
+ .driver-onboarding-page>.driver-road-safety{display:block;min-height:0}
+ .driver-onboarding-page>.driver-road-safety img{position:static;display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:2.7}
+ .driver-onboarding-page>.driver-road-safety::before,.driver-onboarding-page>.driver-road-safety::after{display:none}
+}

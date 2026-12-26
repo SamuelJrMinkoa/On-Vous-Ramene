@@ -49,8 +49,11 @@
       pickup: timeFor(r.pickup_at),
       origin: str(r.origin_label, 500),
       destination: str(r.destination_label, 500),
+      distanceMeters: Number.isSafeInteger(r.distance_meters) && r.distance_meters > 0 ? r.distance_meters : null,
+      durationSeconds: Number.isSafeInteger(r.duration_seconds) && r.duration_seconds > 0 ? r.duration_seconds : null,
       service: r.service_type === "vehicle_only" ? "Acheminement de véhicule" : r.service_type === "personal_return" ? "Accompagnement d’une personne" : "",
       state: r.state,
+      assignedByAdmin: r.assigned_by_admin === true,
       confirmationPending: ["pending_validation", "under_review"].includes(r.booking_status)
     })).sort((a, b) => (a.pickup?.iso || "z").localeCompare(b.pickup?.iso || "z"));
   }
@@ -61,14 +64,93 @@
     const countHome = byId("driver-dash-requests-home-count"), open = byId("driver-dash-requests-open");
     const inbox = byId("driver-dash-requests-list"), courses = byId("driver-dash-accepted-list");
     const status = byId("driver-dash-requests-status"), retry = byId("driver-dash-requests-refresh");
+    const modal = byId("driver-myovr-new-request");
+    const modalFields = byId("driver-myovr-new-request-detail"), modalStatus = byId("driver-myovr-new-request-status");
+    const modalAccept = byId("driver-myovr-new-request-accept"), modalReject = byId("driver-myovr-new-request-reject"), modalLater = byId("driver-myovr-new-request-later");
+    const heading = byId("driver-myovr-new-request-title");
     let active = false, rows = [], pending = null, loading = false, ready = false, message = "", rejectedRefresh = false, interval = null;
+    let life = 0, decisions = 0, queued = false, channel = null, modalId = null, modalSignature = "", modalFeedback = null, followupObserver = null;
+    const dismissed = new Set(), decided = new Set();
+    const distanceFormat = new Intl.NumberFormat("fr-FR", {maximumFractionDigits:1});
+    const ownFullscreen = Boolean(modal && typeof modal.showModal === "function");
+    function travelFacts(row) {
+      const duration = row.durationSeconds ? Math.max(1, Math.round(row.durationSeconds / 60)) : null;
+      const facts=el("dl","","driver-request-route driver-request-trip-facts");
+      const distance=row.distanceMeters
+        ? (row.distanceMeters < 1000 ? distanceFormat.format(row.distanceMeters) + " m" : distanceFormat.format(row.distanceMeters/1000) + " km")
+        : "Non renseignée";
+      const length=duration
+        ? (duration < 60 ? duration + " min" : Math.floor(duration/60) + " h" + (duration%60 ? " " + String(duration%60).padStart(2,"0") : ""))
+        : "Non renseignée";
+      for(const [key,value] of [["Distance",distance],["Durée estimée",length]]){
+        const fact=el("div");fact.append(el("dt",key),el("dd",value));facts.append(fact);
+      }
+      return facts;
+    }
+    function routeFor(row) {
+      const route = el("dl", "", "driver-request-route");
+      for (const [title, address] of [["Départ", row.origin], ["Arrivée", row.destination]]) {
+        const place = el("div");
+        place.append(el("dt", title), el("dd", address || "Adresse non renseignée"));
+        route.append(place);
+      }
+      return route;
+    }
+    function followupOpen() {
+      return Boolean(document.querySelector("dialog.ovr-member-followup[open]"));
+    }
+    function closePopup() {
+      if (!ownFullscreen) return;
+      if (modal.open) modal.close();
+      modalId = null; modalSignature = "";
+      modalStatus.textContent = "";
+      modalFields.replaceChildren();
+    }
+    function syncPopup() {
+      if (!ownFullscreen || !active) return;
+      if (followupOpen() || document.visibilityState === "hidden") { closePopup(); return; }
+      let current = rows.find(row => row.id === modalId && row.state === "available" && !decided.has(row.id));
+      if (!current) {
+        closePopup();
+        current = rows.find(row => row.state === "available" && !dismissed.has(row.id) && !decided.has(row.id));
+      }
+      if (!current) return;
+      const sig = JSON.stringify(current);
+      if (modalSignature !== sig) {
+        const when = current.pickup ? "Prise en charge : " + current.pickup.label : "Horaire de prise en charge non renseigné";
+        modalFields.replaceChildren(el("p",when,"driver-request-popup-time"),routeFor(current),travelFacts(current));
+        if (current.assignedByAdmin) modalFields.prepend(el("p","Attribuée par OVR","driver-request-popup-assign"));
+        if (current.confirmationPending) modalFields.append(el("p","Confirmation client en attente","driver-request-confirmation"));
+        modalSignature = sig;
+      }
+      modalId = current.id;
+      modalStatus.textContent = modalFeedback?.id === current.id ? modalFeedback.text : "";
+      modalAccept.disabled = modalReject.disabled = Boolean(pending);
+      modalLater.disabled = Boolean(pending);
+      if (!modal.open) {
+        try { modal.showModal(); heading.focus({preventScroll:true}); }
+        catch { closePopup(); }
+      }
+    }
+    function viewRequests() {
+      if (pending || !active) return;
+      for (const row of rows) if (row.state === "available") dismissed.add(row.id);
+      closePopup();
+      nav.click();
+    }
+    if (ownFullscreen) {
+      modalAccept.addEventListener("click", () => respond(modalId, "accept", modalAccept));
+      modalReject.addEventListener("click", () => respond(modalId, "reject", modalReject));
+      modalLater.addEventListener("click", viewRequests);
+      modal.addEventListener("cancel", event => {event.preventDefault();viewRequests();});
+    }
     const openedMaps = new Set();
     const setStatus = s => { if (status.textContent !== s) status.textContent = s; };
     function card(row) {
       const result = el("article", "", "myovr-card driver-request-card");
       const header = el("div", "", "driver-request-card-header");
       header.append(el("h3", row.reference || "Course myOVR"));
-      header.append(el("span", row.state === "accepted" ? "Acceptée" : "À traiter", "driver-request-chip"));
+      header.append(el("span", row.assignedByAdmin ? "Attribuée par OVR" : row.state === "accepted" ? "Acceptée" : "À traiter", "driver-request-chip"));
       if (row.state === "accepted") header.lastElementChild.dataset.state = "accepted";
       result.append(header);
       const schedule = el("p", "", "driver-request-schedule");
@@ -78,13 +160,7 @@
       if (row.service) schedule.append(" · " + row.service);
       result.append(schedule);
       if (row.confirmationPending) result.append(el("p", "Confirmation client en attente", "driver-request-confirmation"));
-      const route = el("dl", "", "driver-request-route");
-      for (const [title, address] of [["Départ", row.origin], ["Arrivée", row.destination]]) {
-        const place = el("div");
-        place.append(el("dt", title), el("dd", address || "Adresse non renseignée"));
-        route.append(place);
-      }
-      result.append(route);
+      result.append(routeFor(row),travelFacts(row));
       const links = routeUrls(row.origin, row.destination);
       if (links.length) {
         const maps = el("details", "", "driver-request-maps");
@@ -121,7 +197,7 @@
     }
     function render() {
       if (!active) return;
-      const available = rows.filter(r => r.state === "available");
+      const available = rows.filter(r => r.state === "available" && !decided.has(r.id));
       const accepted = rows.filter(r => r.state === "accepted");
       const count = ready ? String(available.length) : "—";
       countNav.textContent = countPanel.textContent = count;
@@ -136,66 +212,87 @@
       if (loading) setStatus(message || "Chargement des demandes…");
       else if (rejectedRefresh) setStatus(message ? message + " L’actualisation n’a pas abouti. Réessayez." : "Chargement impossible. Actualisez pour réessayer.");
       else setStatus(message);
+      syncPopup();
     }
     async function refresh() {
-      if (!active || loading || pending) return;
+      if (!active) return;
+      if (loading || pending) {queued = true;return;}
+      const current = life, snapshot = decisions;
       loading = true;
       rejectedRefresh = false;
       render();
       try {
         const { data, error } = await client.rpc("ovr_driver_myovr_requests");
-        if (!active) return;
+        if (!active || current !== life) return;
         if (error?.code === "42501") { lostAccess(); return; }
         if (error) throw error;
+        if (pending || decisions!==snapshot){queued=true;return;}
         rows = parse(data);
         const visibleIds = new Set(rows.map(r => r.id));
         for (const id of openedMaps) if (!visibleIds.has(id)) openedMaps.delete(id);
         ready = true;
       } catch {
-        if (!active) return;
-        rows = [];
-        ready = false;
+        if (!active || current !== life) return;
+        // A network error is not a decision or proof that an open request vanished.
         rejectedRefresh = true;
       } finally {
-        loading = false;
-        render();
+        if (active && current === life) {
+          loading = false;
+          render();
+          if (queued && !pending) {queued=false;void refresh();}
+        }
       }
     }
     async function respond(id, decision, button) {
-      if (!active || pending || loading || !rows.some(r => r.id === id && r.state === "available")) return;
+      if (!active || pending || !id || decided.has(id) || !rows.some(r => r.id === id && r.state === "available")) return;
+      const current = life;
       pending = id;
+      decisions++;
       message = decision === "accept" ? "Acceptation en cours…" : "Refus en cours…";
-      // Keep focus on the live status while the card may be removed.
-      if (document.activeElement === button) status.focus({ preventScroll: true });
+      modalFeedback = {id, text: message};
+      if (document.activeElement === button && button !== modalAccept && button !== modalReject) status.focus({ preventScroll: true });
       render();
+      let resolved = false;
       try {
         const { data, error } = await client.rpc("ovr_driver_respond_myovr_request", { p_booking_id: id, p_decision: decision });
-        if (!active) return;
+        if (!active || current !== life) return;
         if (error?.code === "42501") { lostAccess(); return; }
         if (error || !["accepted", "rejected", "unavailable"].includes(data?.state)) throw error || Error("Unexpected decision response");
-        switch (data.state) {
-          case "accepted":
-            message = "Cette course vous est attribuée.";
-            break;
-          case "rejected":
-            message = "Vous avez refusé cette demande.";
-            break;
-          default:
-            message = "Cette course est déjà prise ou n’est plus disponible.";
+        decided.add(id);
+        modalFeedback = null;
+        resolved = true;
+        if (data.state === "accepted") {
+          rows = rows.map(row => row.id === id ? {...row,state:"accepted"} : row);
+          message = "Cette course vous est attribuée.";
+        } else {
+          rows = rows.filter(row => row.id !== id);
+          message = data.state === "rejected" ? "Vous avez refusé cette demande." : "Cette course est déjà prise ou n’est plus disponible.";
         }
       } catch {
-        message = "Impossible de confirmer votre choix. Vérifiez la liste avant de réessayer.";
+        if (active && current === life) {
+          message = "Impossible de confirmer votre choix. Réessayez.";
+          modalFeedback = {id, text: message};
+        }
       } finally {
-        pending = null;
-        if (active) await refresh();
+        if (active && current === life) {
+          pending = null;
+          if (resolved && modalId === id) closePopup();
+          render();
+          if (resolved || queued) { queued = false;void refresh(); }
+        }
       }
     }
-    const foreground = () => { if (document.visibilityState === "visible") refresh(); };
+    const foreground = () => { if (document.visibilityState === "visible") refresh(); else closePopup(); };
     function stop() {
       active = false;
+      life++;
       if (interval !== null) clearInterval(interval);
       interval = null;
-      openedMaps.clear();
+      if(channel){try{void client.removeChannel(channel);}catch{}channel=null;}
+      followupObserver?.disconnect();followupObserver=null;
+      closePopup();
+      openedMaps.clear();dismissed.clear();decided.clear();
+      pending=null;loading=false;queued=false;message="";modalFeedback=null;rejectedRefresh=false;
       rows = [];
       ready = false;
       nav.hidden = home.hidden = true;
@@ -204,6 +301,7 @@
       courses.replaceChildren();
       setStatus("");
       document.removeEventListener("visibilitychange", foreground);
+      window.removeEventListener("focus", foreground);
     }
     function lostAccess() {
       stop();
@@ -217,7 +315,24 @@
         active = true;
         nav.hidden = home.hidden = false;
         document.addEventListener("visibilitychange", foreground);
-        interval = setInterval(foreground, 60000);
+        window.addEventListener("focus", foreground);
+        interval = setInterval(foreground, 12000);
+        if(ownFullscreen&&typeof MutationObserver==="function"){
+          followupObserver=new MutationObserver(mutations=>{
+            if(mutations.some(mutation=>mutation.target instanceof HTMLDialogElement&&mutation.target.classList.contains("ovr-member-followup") ||
+              [...mutation.addedNodes,...mutation.removedNodes].some(node=>node instanceof HTMLDialogElement&&node.classList.contains("ovr-member-followup"))))syncPopup();
+          });
+          followupObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["open"]});
+        }
+        if(typeof client.channel==="function"){
+          try{
+            const current=life;
+            channel=client.channel("ovr-driver-inbox-signal")
+              .on("postgres_changes",{event:"UPDATE",schema:"public",table:"ovr_driver_inbox_signal"},()=>{
+                if(active&&current===life&&document.visibilityState==="visible")void refresh();
+              }).subscribe();
+          }catch{channel=null;}
+        }
         refresh();
       },
       refresh,
