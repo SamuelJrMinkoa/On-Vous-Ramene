@@ -14,16 +14,39 @@
   width:100%;margin:0;min-height:48px;justify-content:center;text-align:center;
 }
 .driver-onboarding-page #driver-myovr-choice>.driver-step-back{margin-top:.8rem}
+.driver-onboarding-page #driver-invite-flow button[data-driver-back].driver-step-back{
+  border:0;background:transparent;box-shadow:none;border-radius:0;padding:.45rem .15rem;
+  color:#173e66;-webkit-text-fill-color:#173e66;min-height:44px;justify-content:flex-start;
+}
+.driver-onboarding-page #driver-invite-flow button[data-driver-back].driver-step-back:hover{
+  text-decoration:underline;text-underline-offset:.2em
+}
+.driver-onboarding-page>.driver-road-safety{
+  position:relative;display:flex;align-items:flex-end;isolation:isolate;overflow:hidden;
+  width:100%;margin:0;min-height:clamp(17rem,38vw,31rem);border-radius:0;
+  background:#132b46;
+}
+.driver-onboarding-page>.driver-road-safety img{
+  position:absolute;inset:0;z-index:-2;display:block;width:100%;height:100%;object-fit:cover;
+  object-position:64% 54%;aspect-ratio:auto;
+}
+.driver-onboarding-page>.driver-road-safety::before{
+  content:"";display:block;position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(180deg,rgba(8,22,41,.06) 0%,rgba(8,22,41,.28) 34%,rgba(8,22,41,.88) 66%,#081629 100%);
+  pointer-events:none;
+}
+.driver-onboarding-page>.driver-road-safety::after{display:none}
 .driver-onboarding-page>.driver-road-safety .driver-road-copy{
-  box-sizing:border-box;width:min(100%,57rem);max-width:none;padding:clamp(1.1rem,5vw,2.2rem);
-  margin:auto 0 0;background:#132b46;color:#fff;
+  box-sizing:border-box;width:min(100%,64rem);max-width:none;padding:clamp(1.25rem,5vw,3rem);
+  margin:0 auto;background:transparent;color:#fff;
 }
 .driver-onboarding-page>.driver-road-safety .driver-road-copy h2,
-.driver-onboarding-page>.driver-road-safety .driver-road-copy p{color:#fff;-webkit-text-fill-color:#fff;text-shadow:none}
-.driver-onboarding-page>.driver-road-safety .driver-road-copy h2{font-size:clamp(1.5rem,5vw,2.3rem);line-height:1.15}
-.driver-onboarding-page>.driver-road-safety .driver-road-copy p{font-size:clamp(1.03rem,3.7vw,1.18rem);line-height:1.5}
-@media(max-width:680px){
- .driver-onboarding-page>.driver-road-safety{display:block;min-height:0}
- .driver-onboarding-page>.driver-road-safety img{position:static;display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:2.7}
- .driver-onboarding-page>.driver-road-safety::before,.driver-onboarding-page>.driver-road-safety::after{display:none}
+.driver-onboarding-page>.driver-road-safety .driver-road-copy p{
+  color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 8px #081629;
+}
+.driver-onboarding-page>.driver-road-safety .driver-road-copy h2{
+  font-size:clamp(1.58rem,5vw,2.5rem);line-height:1.12;max-width:27ch;
+}
+.driver-onboarding-page>.driver-road-safety .driver-road-copy p{
+  font-size:clamp(1.03rem,3.7vw,1.18rem);line-height:1.5;
 }
