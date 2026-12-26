@@ -21,7 +21,6 @@
   const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
   const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
   const pendingTripKey = 'ovr-pending-trip';
-  let restoringInitialEstimate = bookingIntent;
   let user, profile, favorites = [], vehicles = [], map, maplibre, points = null;
   let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null, routeCarMarker = null, routeCarFrame = 0;
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
@@ -104,10 +103,10 @@
     const hasAddresses = Boolean(chosen.origin && chosen.destination);
     if (!tripSummary || !tripPrompt || !tripLink || !tripOrigin || !tripDestination) return;
     tripSummary.hidden = !hasAddresses;
-    tripPrompt.hidden = hasAddresses;
+    tripPrompt.hidden = Boolean(points?.quoteReady);
     tripOrigin.textContent = hasAddresses ? chosen.origin.label : '';
     tripDestination.textContent = hasAddresses ? chosen.destination.label : '';
-    tripLink.textContent = hasAddresses ? 'Modifier le trajet dans l’accueil' : 'Faire la simulation dans l’accueil';
+    tripLink.textContent = points?.quoteReady ? 'Modifier le trajet dans l’accueil' : 'Estimer mon trajet sur la carte';
   }
   function updateSubmitState() {
     syncTripSummary();
@@ -117,7 +116,7 @@
   }
   function bookingIssue(includePayment = true) {
     const items = [
-      [!chosen.origin || !chosen.destination, tripLink, 'Faites la simulation dans l’accueil myOVR avant de continuer.'],
+      [!chosen.origin || !chosen.destination, tripLink, 'Estimez votre trajet sur la carte de l’accueil avant de continuer.'],
       [!points, tripLink, 'L’itinéraire est en cours de calcul ou indisponible. Vérifiez le trajet dans l’accueil.'],
       [!vehicles.length, form.querySelector('[data-myovr-view="vehicles"]'), 'Ajoutez d’abord un véhicule dans « Mes véhicules ».'],
       [!form.elements.vehicle_id.value, form.elements.vehicle_id, 'Sélectionnez le véhicule qui sera pris en charge.'],
@@ -184,12 +183,12 @@
     const submit = stepThree.querySelector('[data-booking-submit]');
     if (submit) { submit.querySelector('span:first-child').textContent = 'Commander mon chauffeur'; submit.querySelector('span:last-child').textContent = '→'; }
     details.append(stepOne, stepTwo, stepThree);
-    resetBookingSteps = () => showStep(1);
-    function showStep(step) {
+    resetBookingSteps = () => showStep(1, false);
+    function showStep(step, scroll = true) {
       bookingStep = Math.max(1, Math.min(3, step));
       details.querySelectorAll('[data-booking-step]').forEach((section) => { section.hidden = Number(section.dataset.bookingStep) !== bookingStep; });
       updateBookingRecap(); updateSubmitPrice();
-      details.querySelector(`[data-booking-step="${bookingStep}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (scroll) details.querySelector(`[data-booking-step="${bookingStep}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     details.addEventListener('click', (event) => {
       const back = event.target.closest('[data-booking-back]');
@@ -206,7 +205,7 @@
       }
       showStep(target);
     });
-    showStep(1);
+    showStep(1, false);
   }
   function marker(coordinates, title, kind = 'favorite') {
     if (!map || !maplibre) return null;
@@ -505,8 +504,6 @@
     }
     try { await loadMap(); } catch { /* The map is visual only: address lookup and routing still work. */ }
     await restorePublicEstimate();
-    restoringInitialEstimate = false;
-    if (!document.querySelector('[data-myovr-panel="booking"]')?.hidden && !points?.quoteReady) goToSimulation();
     subscribeBookings();
     updateSubmitState();
   }
@@ -686,17 +683,11 @@
   });
   const mapPanelObserver = new MutationObserver(() => { if (map) requestAnimationFrame(() => map.resize()); });
   document.querySelectorAll('[data-myovr-panel="overview"],[data-myovr-panel="booking"]').forEach((panel) => mapPanelObserver.observe(panel, { attributes: true, attributeFilter: ['hidden'] }));
-  function goToSimulation() {
-    document.querySelector('.myovr-nav [data-myovr-view="overview"]')?.click();
-  }
   window.addEventListener('myovr:view-changed', (event) => {
     const isBookingView = event.detail?.view === 'booking';
-    if (isBookingView && !points?.quoteReady && !(restoringInitialEstimate && readPublicEstimate())) {
-      goToSimulation();
-      return;
-    }
     const destination = document.getElementById(isBookingView ? 'myovr-booking-panel-mount' : 'myovr-booking-mount');
     if (destination && layout.parentElement !== destination) destination.append(layout);
+    if (isBookingView && !points?.quoteReady && bookingStep !== 1) resetBookingSteps?.();
     const sharedNotice = document.getElementById('myovr-booking-notice');
     const noticeMount = form.querySelector(isBookingView ? '.myovr-booking-details' : '.myovr-map-stage');
     if (sharedNotice && noticeMount && sharedNotice.parentElement !== noticeMount) {
