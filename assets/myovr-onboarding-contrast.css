@@ -1,0 +1,91 @@
+/* Dedicated palette for all seven myOVR getting-to-know-you steps. */
+#customer-onboarding {
+  color-scheme: light;
+  --survey-surface:#fff;
+  --survey-ink:#24113d;
+  --survey-muted:#5a4a6d;
+  --survey-field:#f8f4ff;
+  --survey-border:#8b77a8;
+  --survey-active:#eadfff;
+  --survey-accent:#6129ae;
+  --survey-accent-ink:#fff;
+  --survey-error:#a1203d;
+}
+.myovr-app[data-theme="white"] #customer-onboarding {
+  --survey-ink:#17223a;
+  --survey-muted:#46526b;
+  --survey-field:#f3f6ff;
+  --survey-border:#6e7da2;
+  --survey-active:#e2e9ff;
+  --survey-accent:#3446a0;
+  --survey-error:#a1203d;
+}
+.myovr-app[data-theme="black"] #customer-onboarding {
+  color-scheme:dark;
+  --survey-surface:#202637;
+  --survey-ink:#f5f2ff;
+  --survey-muted:#c7c3d8;
+  --survey-field:#2e3750;
+  --survey-border:#8f9abd;
+  --survey-active:#3c3257;
+  --survey-accent:#c4adff;
+  --survey-accent-ink:#23143f;
+  --survey-error:#ffabbc;
+}
+#customer-onboarding .myovr-onboarding-card {
+  background:var(--survey-surface); color:var(--survey-ink); border-color:var(--survey-border);
+}
+#customer-onboarding #onboarding-title {color:var(--survey-ink)}
+#customer-onboarding :is(.myovr-eyebrow,.myovr-inline-link) {color:var(--survey-accent)}
+#customer-onboarding #onboarding-count {color:var(--survey-muted);font-size:13px}
+#customer-onboarding #onboarding-error {color:var(--survey-error); font-size:13px}
+#customer-onboarding .myovr-progress {background:var(--survey-field)}
+#customer-onboarding .myovr-progress span {background:var(--survey-accent)}
+#customer-onboarding .myovr-answer {
+  display:grid; grid-template-columns:1.25rem minmax(0,1fr); gap:.65rem;
+  min-height:52px; padding:.65rem .75rem;
+  background:var(--survey-field); color:var(--survey-ink); border:1px solid var(--survey-border);
+  font-size:.94rem;line-height:1.35;
+}
+#customer-onboarding .myovr-answer span {color:inherit}
+#customer-onboarding .myovr-answer:has(input:checked) {
+  background:var(--survey-active); color:var(--survey-ink); border-color:var(--survey-accent);
+  box-shadow:inset 0 0 0 1px var(--survey-accent);
+}
+#customer-onboarding .myovr-answer :is(input[type="checkbox"],input[type="radio"]) {
+  appearance:none; display:grid; place-content:center;
+  width:1.2rem;height:1.2rem; min-height:0; margin:0; padding:0;
+  border:2px solid var(--survey-border); border-radius:.25rem;
+  background:var(--survey-surface); color:var(--survey-accent-ink);
+}
+#customer-onboarding .myovr-answer input[type="radio"] {border-radius:50%}
+#customer-onboarding .myovr-answer input:checked {background:var(--survey-accent);border-color:var(--survey-accent)}
+#customer-onboarding .myovr-answer input[type="radio"]:checked::after {content:"";width:.45rem;height:.45rem;border-radius:50%;background:currentColor}
+#customer-onboarding .myovr-answer input[type="checkbox"]:checked::after {content:"";width:.35rem;height:.59rem;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+#customer-onboarding .myovr-answer-field {
+  display:grid; gap:.35rem; color:var(--survey-ink); font-size:.92rem; font-weight:650; min-width:0;
+}
+#customer-onboarding .myovr-answer-list > .myovr-answer-field:only-child {grid-column:1/-1}
+#customer-onboarding .myovr-answer-field input {
+  width:100%;min-height:46px;padding:.6rem .7rem; border:1px solid var(--survey-border);border-radius:.65rem;
+  background:var(--survey-field);color:var(--survey-ink);caret-color:var(--survey-ink);font-size:1rem;
+}
+#customer-onboarding .myovr-answer-field input::placeholder {color:var(--survey-muted);opacity:1}
+#customer-onboarding .myovr-answer-field input:autofill {
+  box-shadow:0 0 0 99px var(--survey-field) inset; -webkit-text-fill-color:var(--survey-ink);
+}
+#customer-onboarding button.myovr-modal-close {
+  background:var(--survey-field);color:var(--survey-ink);border-color:var(--survey-border);
+}
+#customer-onboarding button[data-onboarding-next] {
+  background:var(--survey-accent);color:var(--survey-accent-ink)!important;border-color:var(--survey-accent);
+}
+#customer-onboarding button[data-onboarding-next]:disabled {background:var(--survey-field);color:var(--survey-muted)!important;border-color:var(--survey-border)}
+#customer-onboarding :is(button,input):focus-visible,
+#customer-onboarding .myovr-answer:has(input:focus-visible) {
+  outline:2px solid var(--survey-accent);outline-offset:2px;
+}
+@media(forced-colors:active) {
+  #customer-onboarding .myovr-answer :is(input[type="checkbox"],input[type="radio"]) {appearance:auto}
+  #customer-onboarding .myovr-answer input:checked::after {display:none}
+}
