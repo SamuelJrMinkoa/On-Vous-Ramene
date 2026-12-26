@@ -24,7 +24,8 @@
     submit.type="submit"; submit.disabled=true;
     form.hidden=true; form.append(label,submit);
     const close=button("Fermer"); const refresh=button("Actualiser la liste"); refresh.hidden=true;
-    dialog.append(title,subtitle,note,message,form,refresh,close); document.body.append(dialog);
+    const reminder=el("p","Après confirmation, la course s’affichera dans les demandes myOVR de l’espace chauffeur.","admin-assign-driver-reminder");
+    dialog.append(title,subtitle,note,message,form,refresh,reminder,close); document.body.append(dialog);
     let busy=false; let generation=0;
     const live=()=>active===dialog&&dialog.open;
     const setBusy=v=>{busy=v;select.disabled=v;submit.disabled=v||!select.value;close.disabled=v;refresh.disabled=v;};

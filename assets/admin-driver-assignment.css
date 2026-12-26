@@ -8,3 +8,20 @@
 .admin-assign-dialog [hidden]{display:none!important}
 .admin-assign-entry{display:block;margin-top:.5rem;white-space:normal;text-align:left}
 .admin-assign-row-result{display:block;max-width:17rem;white-space:normal;color:#fff3c8;font-weight:700}
+
+.admin-booking-driver-attribution{display:grid;justify-items:start;gap:.55rem;margin:1rem 0 1.25rem;padding:clamp(.9rem,3vw,1.3rem);border:1px solid #9877c4;border-radius:.85rem;background:#231538;color:#f6efff}
+.admin-booking-driver-attribution h3,.admin-booking-driver-attribution p{margin:0;color:inherit}
+.admin-booking-driver-attribution .button{min-height:46px}
+.admin-booking-driver-attribution .button[hidden]{display:none!important}
+.admin-assign-dialog .admin-assign-driver-reminder{margin:.9rem 0 .55rem;font-size:.95rem;color:#ddd0ae}
+@media(max-width:860px){
+ .admin-bookings-table{display:block;min-width:0;width:100%}
+ .admin-bookings-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .admin-bookings-table tbody{display:grid;gap:.8rem;width:100%}
+ .admin-bookings-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .8rem;padding:.8rem;border:1px solid #ffffff30;border-radius:.8rem}
+ .admin-bookings-table tbody td{display:block;padding:.25rem 0;min-width:0;max-width:none;line-height:1.4;overflow-wrap:anywhere;border:0;white-space:normal}
+ .admin-bookings-table tbody td[data-booking-label]::before{content:attr(data-booking-label);display:block;margin:0 0 .2rem;color:#e3c681;font-size:.8rem;font-weight:750;letter-spacing:.035em}
+ .admin-bookings-table tbody td:is(.admin-booking-route-cell,.admin-quick-booking-cell,.admin-open-booking-cell,[colspan]){grid-column:1/-1}
+ .admin-bookings-table .admin-quick-booking-cell{grid-row:2}
+ .admin-bookings-table .admin-assign-entry{width:100%;max-width:none;min-height:44px;text-align:center}
+}

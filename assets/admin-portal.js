@@ -138,6 +138,36 @@
       opened.addEventListener("close",()=>{opened.remove();if(modal===opened)modal=null;});
       opened.showModal();
     }
+    let changingDriver=false;
+    async function changeDriverState(row,action){
+      const prompts={
+        suspend:"Suspendre ce profil chauffeur ? Il ne recevra plus de demandes de course. Ses autres espaces restent inchangés.",
+        reactivate:"Réactiver ce profil chauffeur ? Il pourra de nouveau recevoir des demandes de course.",
+        archive:"Retirer définitivement le profil chauffeur de la liste ? L’historique et les autres espaces du compte sont conservés. Ce profil ne pourra plus être réactivé depuis le menu."
+      };
+      if(changingDriver||!Object.hasOwn(prompts,action)||!window.confirm(name(row)+" — "+prompts[action]))return;
+      changingDriver=true;say("Enregistrement de l’action…");
+      try{
+        const {data,error}=await client.rpc("ovr_driver_admin_change_state",{p_user_id:row.user_id,p_action:action});
+        if(error||data?.user_id!==row.user_id)throw new Error();
+        if(data.state==="has_assignment"){say("Action bloquée : une course est en cours ou reste attribuée à ce chauffeur.");return;}
+        if(data.state==="unavailable"){say("Ce profil a changé. Actualisez la liste avant de réessayer.");return;}
+        if(action==="archive"){
+          if(data.state!=="archived")throw new Error();
+          rows=rows.filter(item=>item.user_id!==row.user_id);
+        }else{
+          const expected=action==="suspend"?"suspended":"active";
+          if(data.state!==expected)throw new Error();
+          row.state=expected;
+        }
+        render();say({suspend:"Profil chauffeur suspendu.",reactivate:"Profil chauffeur réactivé.",archive:"Profil retiré. Historique et autres espaces conservés."}[action]);
+      }catch{say("Action non confirmée. Actualisez la liste et réessayez.");}
+      finally{changingDriver=false;}
+    }
+    document.addEventListener("click",event=>{
+      if(!event.target.closest?.(".ovr-driver-action-menu"))
+        list.querySelectorAll("details.ovr-driver-action-menu[open]").forEach(menu=>{menu.open=false;});
+    });
     function render(){
       const id=++renderId;if(!rows)return;
       const filtered=rows.filter(row=>{
@@ -164,11 +194,34 @@
         const identity=node("div",null,"ovr-driver-identity");
         identity.append(node("strong",name(row)),node("small",row.email||""));
         const status=node("span",stateName(row),"ovr-driver-badge ovr-driver-badge-"+state(row));
-        const actions=node("div",null,"ovr-driver-actions");
-        if(canReview(row)){const validate=button("Valider","button button-primary");validate.addEventListener("click",()=>open(row,{review:true}));actions.append(validate);}
-        const detail=button("Ouvrir");detail.setAttribute("aria-label","Ouvrir la fiche de "+name(row));detail.addEventListener("click",()=>open(row));actions.append(detail);
-        const followup=window.OVRAdminFollowup?.button({scope:"driver",userId:row.user_id,label:name(row),readOnly:!["pending","active"].includes(row.state)});
-        if(followup)actions.append(followup);
+        const actions=node("details",null,"ovr-driver-actions ovr-driver-action-menu");
+        const summary=node("summary","Actions","ovr-driver-actions-toggle");
+        summary.setAttribute("aria-label","Actions pour "+name(row));
+        const options=node("div",null,"ovr-driver-action-options");
+        const option=(text,handler,tone="")=>{
+          const control=button(text,"ovr-driver-action"+(tone?" "+tone:""));
+          control.addEventListener("click",()=>{actions.open=false;summary.focus();void handler();});
+          options.append(control);
+        };
+        option("Ouvrir le profil",()=>open(row));
+        if(canReview(row)) option("Valider",()=>open(row,{review:true}));
+        if(row.state==="active"&&row.photo_status==="approved")
+          option("Suspendre",()=>changeDriverState(row,"suspend"));
+        if(row.state==="suspended"&&row.photo_status==="approved")
+          option("Réactiver",()=>changeDriverState(row,"reactivate"));
+        const followup=window.OVRAdminFollowup;
+        if(followup){
+          const target={scope:"driver",userId:row.user_id,label:name(row),readOnly:!["pending","active"].includes(row.state)};
+          if(target.readOnly) option("Historique des demandes",()=>followup.open(target));
+          else {
+            option("Demander des informations",()=>followup.open(target));
+            option("Demander un document",()=>followup.open({...target,requireDocument:true}));
+          }
+        }
+        option("Supprimer le profil chauffeur",()=>changeDriverState(row,"archive"),"is-danger");
+        actions.append(summary,options);
+        actions.addEventListener("toggle",()=>{if(actions.open)list.querySelectorAll("details.ovr-driver-action-menu[open]").forEach(menu=>{if(menu!==actions)menu.open=false;});});
+        actions.addEventListener("keydown",event=>{if(event.key==="Escape"&&actions.open){event.preventDefault();actions.open=false;summary.focus();}});
         item.append(avatar,identity,status,actions);list.append(item);
       }
       if(avatars.size)client.storage.from("ovr-driver-portraits").createSignedUrls([...avatars.keys()],120).then(({data,error})=>{
@@ -347,10 +400,50 @@
       if (error) throw error;
       if (!row) throw new Error("Réservation introuvable ou accès refusé.");
       panel.hidden = false;
-      const showDecisionActions = quickBookingChoices(row.status).length > 0;
+      const decisionChoices = new Map(quickBookingChoices(row.status));
+      const showDecisionActions = decisionChoices.size > 0;
       const decisionPanel = panel.querySelector(".admin-booking-actions");
-      if (decisionPanel) { decisionPanel.hidden = !showDecisionActions; if (!showDecisionActions) decisionPanel.replaceChildren(); }
+      if (decisionPanel) {
+        decisionPanel.hidden = !showDecisionActions;
+        decisionPanel.querySelectorAll("[data-booking-admin-action]").forEach(button => {
+          const label=decisionChoices.get(button.dataset.bookingAdminAction);
+          button.hidden=!label;
+          button.disabled=!label;
+          if(label)button.textContent=label;
+        });
+      }
       noticeNode.textContent = `${row.reservation_number} · statut actuel : ${bookingLabels[row.status] || row.status}.${showDecisionActions ? " Choisissez une action, puis confirmez-la." : ""}`;
+      const attribution = document.createElement("section");
+      attribution.className = "admin-booking-driver-attribution";
+      const attributionHeading = document.createElement("h3");
+      attributionHeading.textContent="Attribution du chauffeur";
+      const attributionStatus = document.createElement("p");
+      attributionStatus.setAttribute("role","status");
+      const attributionButton = document.createElement("button");
+      attributionButton.type="button";
+      attributionButton.className="button button-primary";
+      attributionButton.textContent="Attribuer à un chauffeur";
+      attribution.append(attributionHeading,attributionButton,attributionStatus);
+      noticeNode.after(attribution);
+      function syncAttribution(){
+        const assignment=window.OVRAdminDriverAssignment;
+        const available=Boolean(assignment?.isAvailable(row));
+        attributionButton.hidden=!available;
+        if(available) attributionStatus.textContent="Choisissez un profil chauffeur validé. Le statut de la réservation ne change pas.";
+        else if(!assignment) attributionStatus.textContent="La commande d’attribution n’est pas disponible. Actualisez la page.";
+        else if(!Number.isFinite(Date.parse(row.pickup_at))) attributionStatus.textContent="Attribution indisponible : l’horaire de prise en charge n’est pas renseigné.";
+        else if(Date.parse(row.pickup_at)<=Date.now()) attributionStatus.textContent="Attribution indisponible : l’horaire de prise en charge est passé.";
+        else attributionStatus.textContent="Attribution indisponible pour le statut actuel de cette réservation.";
+      }
+      attributionButton.addEventListener("click",()=>{
+        if(!window.OVRAdminDriverAssignment?.isAvailable(row)){syncAttribution();return;}
+        window.OVRAdminDriverAssignment.open(row,driverName=>{
+          attributionStatus.textContent="Course attribuée à "+driverName+".";
+          renderDriverResponses(panel,row.id);
+          void loadData();
+        });
+      });
+      syncAttribution();
       const vehicle = row.vehicle_snapshot || {};
       const values = [
         ["Client", [row.customer_first_name, row.customer_last_name].filter(Boolean).join(" ") || "Non renseigné"], ["Téléphone", row.customer_phone], ["E-mail", row.customer_email],
@@ -370,10 +463,11 @@
       const reasonWrap = panel.querySelector("[data-booking-reason-wrap]");
       panel.querySelectorAll("[data-booking-admin-action]").forEach((button) => button.addEventListener("click", async () => {
         const status = button.dataset.bookingAdminAction;
+        if(!decisionChoices.has(status))return;
         reasonWrap.hidden = status !== "refused";
         const reason = panel.querySelector("[data-booking-reason]").value.trim();
         if (status === "refused" && reason.length < 3) { noticeNode.textContent = "Saisissez le motif du refus avant de continuer."; panel.querySelector("[data-booking-reason]").focus(); return; }
-        const confirmation = status === "accepted" ? "Confirmer l’acceptation et envoyer l’e-mail au client ?" : status === "refused" ? "Confirmer le refus et envoyer son motif au client ?" : "Passer la demande en cours d’étude et prévenir le client ?";
+        const confirmation = status === "accepted" ? "Confirmer l’acceptation et envoyer l’e-mail au client ?" : status === "refused" ? "Confirmer le refus et envoyer son motif au client ?" : (row.status === "accepted" ? "Repasser la demande en cours d’étude et en informer le client ?" : "Passer la demande en cours d’étude et prévenir le client ?");
         if (!window.confirm(confirmation)) return;
         panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.disabled = true; });
         try {
@@ -381,12 +475,16 @@
           if (actionError) throw actionError;
           noticeNode.textContent = result.emailSent ? `${row.reservation_number} : ${bookingLabels[result.status]}. E-mail transmis au fournisseur.` : `${row.reservation_number} : statut enregistré. L’e-mail n’a pas été envoyé : ${result.emailError || "relance nécessaire"}`;
           panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.hidden = true; });
-          const clean = new URL(location.href); clean.searchParams.delete("booking_action"); clean.searchParams.delete("booking_id"); history.replaceState({}, "", clean);
-          await loadData();
+          row.status=result.status;syncAttribution();
+          const clean = new URL(location.href); clean.searchParams.delete("booking_action"); history.replaceState({}, "", clean);
+          const outcome=noticeNode.textContent;
+          try { await loadData(); panel.remove(); await openBookingFromLink(); }
+          catch { /* The decision was already saved; leave the result readable. */ }
+          message(outcome,!result.emailSent);
         } catch (actionError) { noticeNode.textContent = actionError.message || "La demande n’a pas pu être traitée."; panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.disabled = false; }); }
       }));
       const intent = params.get("booking_action");
-      if (showDecisionActions && intent && ["accepted", "under_review", "refused"].includes(intent)) {
+      if (intent && decisionChoices.has(intent)) {
         panel.querySelector(`[data-booking-admin-action="${intent}"]`)?.classList.add("is-email-action");
         if (intent === "refused") reasonWrap.hidden = false;
       }
@@ -397,8 +495,10 @@
   }
 
   function quickBookingChoices(status) {
-    if (status !== "pending_validation") return [];
-    return [["accepted", "Accepter"], ["under_review", "Étudier la demande"], ["refused", "Refuser"]];
+    if (status === "pending_validation") return [["accepted", "Accepter"], ["under_review", "En cours d’étude"], ["refused", "Refuser"]];
+    if (status === "under_review") return [["accepted", "Accepter"], ["refused", "Refuser"]];
+    if (status === "accepted") return [["under_review", "Repasser en cours d’étude"]];
+    return [];
   }
   function quickBookingActions(booking) {
     const choices = quickBookingChoices(booking.status);
@@ -469,7 +569,7 @@
       const filterMethod = document.getElementById("admin-booking-method-filter")?.value || "all";
       const matchingBookings = bookings.filter((b) => (filterStatus === "all" || b.status === filterStatus) && (filterPay === "all" || b.payment_status === filterPay) && (filterMethod === "all" || b.payment_method === filterMethod));
       const paymentLabels = { due_on_site: "À régler sur place", paid_card_on_site: "Réglé par carte", paid_cash_on_site: "Réglé en espèces", partially_paid: "Paiement partiel", failed: "Échec", authorized: "Autorisation seule", cancelled: "Annulé", refunded: "Remboursé" };
-      bookingList.innerHTML = matchingBookings.length ? matchingBookings.map((b) => `<tr><td><strong>${txt(b.reservation_number)}</strong><small>${new Date(b.created_at).toLocaleString("fr-FR")}</small></td><td><strong>${txt([b.customer_first_name,b.customer_last_name].filter(Boolean).join(" "))}</strong><small>${txt(b.customer_phone)} · ${txt(b.customer_email)}</small></td><td class="admin-booking-route-cell"><strong>Départ</strong> ${txt(b.origin_label)}<br><strong>Destination</strong> ${txt(b.destination_label)}<small>${new Date(b.pickup_at).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})}</small></td><td>${Math.ceil(Number(b.duration_seconds||0)/60)} min · ${(Number(b.distance_meters||0)/1000).toLocaleString("fr-FR",{maximumFractionDigits:1})} km</td><td>${txt(b.vehicle_snapshot?.make)} ${txt(b.vehicle_snapshot?.model)}<small>${txt(b.vehicle_snapshot?.transmission)}</small></td><td><strong>${money(b.estimated_price_cents)}</strong><small>Reçu ${money(b.amount_paid_cents)} · Solde ${money(Math.max(0,Number(b.estimated_price_cents||0)-Number(b.amount_paid_cents||0)))}</small><span class="status-badge payment-${txt(b.payment_status)}">${txt(paymentLabels[b.payment_status]||b.payment_status||"À régler sur place")}</span><small>${txt(b.payment_method === "card_on_site" ? "Carte sur place" : b.payment_method === "cash_on_site" ? "Espèces sur place" : "Moyen non renseigné")}${b.payment_received_at ? " · " + new Date(b.payment_received_at).toLocaleString("fr-FR") : ""}${b.payment_reference ? " · Réf. " + txt(b.payment_reference) : ""}</small></td><td>${txt(bookingLabels[b.status]||b.status)}</td><td class="admin-quick-booking-cell">${quickBookingActions(b)}${window.OVRAdminDriverAssignment?.isAvailable(b) ? `<button type="button" class="button button-secondary admin-assign-entry" data-assign-driver-booking="${txt(b.id)}">Attribuer à un chauffeur</button><small class="admin-assign-row-result" role="status"></small>` : ""}</td><td class="admin-open-booking-cell"><a class="button button-secondary" href="?booking_id=${encodeURIComponent(b.id)}">Ouvrir</a></td></tr>`).join("") : '<tr><td colspan="9">Aucune réservation correspondant aux filtres.</td></tr>';
+      bookingList.innerHTML = matchingBookings.length ? matchingBookings.map((b) => `<tr role="row"><td role="cell" data-booking-label="Réservation"><strong>${txt(b.reservation_number)}</strong><small>${new Date(b.created_at).toLocaleString("fr-FR")}</small></td><td role="cell" data-booking-label="Client"><strong>${txt([b.customer_first_name,b.customer_last_name].filter(Boolean).join(" "))}</strong><small>${txt(b.customer_phone)} · ${txt(b.customer_email)}</small></td><td role="cell" data-booking-label="Trajet" class="admin-booking-route-cell"><strong>Départ</strong> ${txt(b.origin_label)}<br><strong>Destination</strong> ${txt(b.destination_label)}<small>${new Date(b.pickup_at).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})}</small></td><td role="cell" data-booking-label="Distance / durée">${Math.ceil(Number(b.duration_seconds||0)/60)} min · ${(Number(b.distance_meters||0)/1000).toLocaleString("fr-FR",{maximumFractionDigits:1})} km</td><td role="cell" data-booking-label="Véhicule">${txt(b.vehicle_snapshot?.make)} ${txt(b.vehicle_snapshot?.model)}<small>${txt(b.vehicle_snapshot?.transmission)}</small></td><td role="cell" data-booking-label="Montants et paiement"><strong>${money(b.estimated_price_cents)}</strong><small>Reçu ${money(b.amount_paid_cents)} · Solde ${money(Math.max(0,Number(b.estimated_price_cents||0)-Number(b.amount_paid_cents||0)))}</small><span class="status-badge payment-${txt(b.payment_status)}">${txt(paymentLabels[b.payment_status]||b.payment_status||"À régler sur place")}</span><small>${txt(b.payment_method === "card_on_site" ? "Carte sur place" : b.payment_method === "cash_on_site" ? "Espèces sur place" : "Moyen non renseigné")}${b.payment_received_at ? " · " + new Date(b.payment_received_at).toLocaleString("fr-FR") : ""}${b.payment_reference ? " · Réf. " + txt(b.payment_reference) : ""}</small></td><td role="cell" data-booking-label="Statut course">${txt(bookingLabels[b.status]||b.status)}</td><td role="cell" data-booking-label="Actions" class="admin-quick-booking-cell">${quickBookingActions(b)}${window.OVRAdminDriverAssignment?.isAvailable(b) ? `<button type="button" class="button button-secondary admin-assign-entry" data-assign-driver-booking="${txt(b.id)}">Attribuer à un chauffeur</button><small class="admin-assign-row-result" role="status"></small>` : ""}</td><td role="cell" class="admin-open-booking-cell"><a class="button button-secondary" href="?booking_id=${encodeURIComponent(b.id)}">Ouvrir</a></td></tr>`).join("") : '<tr><td colspan="9">Aucune réservation correspondant aux filtres.</td></tr>';
       bookingList.querySelectorAll("[data-assign-driver-booking]").forEach(button => button.addEventListener("click", () => {
         const booking=matchingBookings.find(item=>item.id===button.dataset.assignDriverBooking);
         if(!booking)return;
@@ -732,7 +832,7 @@
       const customerSection = document.createElement("section"); customerSection.className = "portal-card"; customerSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> ESPACE PERSONNEL</p><h2>Comptes particuliers</h2></div></div><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Nom</th><th>Coordonnées</th><th>Inscription</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="admin-customer-list"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>';
       const customerSearch = document.createElement("input"); customerSearch.id = "admin-customer-search"; customerSearch.type = "search"; customerSearch.placeholder = "Rechercher un nom, e-mail ou téléphone"; customerSearch.setAttribute("aria-label", "Rechercher un compte particulier"); customerSearch.className = "admin-search"; customerSearch.addEventListener("input", () => document.querySelectorAll("#admin-customer-list tr").forEach((row) => { row.hidden = !row.textContent.toLowerCase().includes(customerSearch.value.toLowerCase()); })); customerSection.querySelector(".portal-card-heading").after(customerSearch);
       workspace.prepend(customerSection);
-      const bookingSection = document.createElement("section"); bookingSection.className = "portal-card"; bookingSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATIONS MYOVR</p><h2>Suivi des demandes et règlements</h2></div></div><div class="admin-booking-filters"><label>Course<select id="admin-booking-status-filter"><option value="all">Tous les statuts</option><option value="pending_validation">En attente</option><option value="under_review">À l’étude</option><option value="accepted">Acceptée</option><option value="refused">Refusée</option><option value="in_progress">En cours</option><option value="completed">Terminée</option><option value="cancelled">Annulée</option></select></label><label>Paiement<select id="admin-booking-payment-filter"><option value="all">Tous</option><option value="due_on_site">À régler</option><option value="partially_paid">Partiel</option><option value="paid_card_on_site">Réglé par carte</option><option value="paid_cash_on_site">Réglé en espèces</option><option value="failed">Échec</option><option value="cancelled">Annulé</option><option value="refunded">Remboursé</option></select></label><label>Moyen<select id="admin-booking-method-filter"><option value="all">Tous</option><option value="card_on_site">Carte bancaire sur place</option><option value="cash_on_site">Espèces sur place</option></select></label></div><div class="portal-table-wrap"><table class="portal-table admin-bookings-table"><thead><tr><th>Réservation</th><th>Client et coordonnées</th><th>Adresses et horaire</th><th>Distance / durée</th><th>Véhicule</th><th>Montants et paiement</th><th>Statut course</th><th>Actions</th><th>Détail</th></tr></thead><tbody id="admin-booking-list"><tr><td colspan="9">Chargement…</td></tr></tbody></table></div>';
+      const bookingSection = document.createElement("section"); bookingSection.className = "portal-card"; bookingSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATIONS MYOVR</p><h2>Suivi des demandes et règlements</h2></div></div><div class="admin-booking-filters"><label>Course<select id="admin-booking-status-filter"><option value="all">Tous les statuts</option><option value="pending_validation">En attente</option><option value="under_review">À l’étude</option><option value="accepted">Acceptée</option><option value="refused">Refusée</option><option value="in_progress">En cours</option><option value="completed">Terminée</option><option value="cancelled">Annulée</option></select></label><label>Paiement<select id="admin-booking-payment-filter"><option value="all">Tous</option><option value="due_on_site">À régler</option><option value="partially_paid">Partiel</option><option value="paid_card_on_site">Réglé par carte</option><option value="paid_cash_on_site">Réglé en espèces</option><option value="failed">Échec</option><option value="cancelled">Annulé</option><option value="refunded">Remboursé</option></select></label><label>Moyen<select id="admin-booking-method-filter"><option value="all">Tous</option><option value="card_on_site">Carte bancaire sur place</option><option value="cash_on_site">Espèces sur place</option></select></label></div><div class="portal-table-wrap"><table role="table" class="portal-table admin-bookings-table"><thead role="rowgroup"><tr role="row"><th>Réservation</th><th>Client et coordonnées</th><th>Adresses et horaire</th><th>Distance / durée</th><th>Véhicule</th><th>Montants et paiement</th><th>Statut course</th><th>Actions</th><th>Détail</th></tr></thead><tbody role="rowgroup" id="admin-booking-list"><tr><td colspan="9">Chargement…</td></tr></tbody></table></div>';
       workspace.append(bookingSection);
       const financeSection = document.createElement("section"); financeSection.className = "portal-card"; financeSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> FINANCES MYOVR</p><h2>Encaissements sur place</h2></div></div><p class="portal-copy">Les paiements en ligne restent indisponibles. Une course acceptée n’est pas considérée comme payée.</p><div class="admin-stats-grid" id="admin-financial-stats"><article class="admin-stat">Chargement…</article></div>';
       workspace.append(financeSection);

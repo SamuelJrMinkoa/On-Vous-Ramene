@@ -57,7 +57,7 @@
       confirmationPending: ["pending_validation", "under_review"].includes(r.booking_status)
     })).sort((a, b) => (a.pickup?.iso || "z").localeCompare(b.pickup?.iso || "z"));
   }
-  window.createOvrMyovrRequests = function (client, onAccessLost) {
+  window.createOvrMyovrRequests = function (client, onAccessLost, driverId) {
     const byId = id => document.getElementById(id);
     const nav = byId("driver-dash-requests-nav"), home = byId("driver-dash-requests-home");
     const countNav = byId("driver-dash-requests-nav-count"), countPanel = byId("driver-dash-requests-panel-count");
@@ -68,11 +68,28 @@
     const modalFields = byId("driver-myovr-new-request-detail"), modalStatus = byId("driver-myovr-new-request-status");
     const modalAccept = byId("driver-myovr-new-request-accept"), modalReject = byId("driver-myovr-new-request-reject"), modalLater = byId("driver-myovr-new-request-later");
     const heading = byId("driver-myovr-new-request-title");
+    const modalViewAssigned = byId("driver-myovr-assigned-open");
+    const manual = row => row?.state === "accepted" && row.assignedByAdmin;
+    const assignmentStorageKey = UUID.test(driverId || "") ? "ovr-driver-manual-alert-v1:" + driverId.toLowerCase() : null;
+    const acknowledged = new Set();
+    if (assignmentStorageKey) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(assignmentStorageKey) || "[]");
+        if (Array.isArray(saved)) for (const id of saved.slice(-200)) if (UUID.test(id)) acknowledged.add(id);
+      } catch {}
+    }
+    function acknowledgeAssignment(id) {
+      acknowledged.add(id);
+      if (assignmentStorageKey) {
+        try { sessionStorage.setItem(assignmentStorageKey, JSON.stringify([...acknowledged].slice(-200))); } catch {}
+      }
+    }
     let active = false, rows = [], pending = null, loading = false, ready = false, message = "", rejectedRefresh = false, interval = null;
     let life = 0, decisions = 0, queued = false, channel = null, modalId = null, modalSignature = "", modalFeedback = null, followupObserver = null;
     const dismissed = new Set(), decided = new Set();
+    let assignmentReading = null;
     const distanceFormat = new Intl.NumberFormat("fr-FR", {maximumFractionDigits:1});
-    const ownFullscreen = Boolean(modal && typeof modal.showModal === "function");
+    const ownFullscreen = Boolean(modal && modalViewAssigned && typeof modal.showModal === "function");
     function travelFacts(row) {
       const duration = row.durationSeconds ? Math.max(1, Math.round(row.durationSeconds / 60)) : null;
       const facts=el("dl","","driver-request-route driver-request-trip-facts");
@@ -108,8 +125,12 @@
     }
     function syncPopup() {
       if (!ownFullscreen || !active) return;
-      if (followupOpen() || document.visibilityState === "hidden") { closePopup(); return; }
-      let current = rows.find(row => row.id === modalId && row.state === "available" && !decided.has(row.id));
+      if (followupOpen() || assignmentReading !== null || document.visibilityState === "hidden") { closePopup(); return; }
+      let current = rows.find(row => row.id === modalId && (
+        (row.state === "available" && !decided.has(row.id)) || (manual(row) && !acknowledged.has(row.id) && !decided.has(row.id))
+      ));
+      const newAssignment = !pending && rows.find(row => manual(row) && !acknowledged.has(row.id) && !decided.has(row.id));
+      if (newAssignment && !manual(current)) current = newAssignment;
       if (!current) {
         closePopup();
         current = rows.find(row => row.state === "available" && !dismissed.has(row.id) && !decided.has(row.id));
@@ -123,14 +144,21 @@
         if (current.confirmationPending) modalFields.append(el("p","Confirmation client en attente","driver-request-confirmation"));
         modalSignature = sig;
       }
+      const changed = modalId !== current.id;
       modalId = current.id;
-      modalStatus.textContent = modalFeedback?.id === current.id ? modalFeedback.text : "";
+      const assigned = manual(current);
+      modal.dataset.assignment = assigned ? "manual" : "offer";
+      heading.textContent = assigned ? "Course attribuée par OVR" : "Nouvelle demande de course myOVR";
+      modalAccept.hidden = modalReject.hidden = assigned;
+      modalViewAssigned.hidden = !assigned;
+      modalLater.textContent = assigned ? "Fermer" : "Voir les demandes";
+      modalStatus.textContent = !assigned && modalFeedback?.id === current.id ? modalFeedback.text : "";
       modalAccept.disabled = modalReject.disabled = Boolean(pending);
-      modalLater.disabled = Boolean(pending);
+      modalLater.disabled = modalViewAssigned.disabled = Boolean(pending);
       if (!modal.open) {
         try { modal.showModal(); heading.focus({preventScroll:true}); }
         catch { closePopup(); }
-      }
+      } else if (changed) heading.focus({preventScroll:true});
     }
     function viewRequests() {
       if (pending || !active) return;
@@ -138,16 +166,34 @@
       closePopup();
       nav.click();
     }
+    function completeAssignmentAlert(openCourse) {
+      if (!active || pending) return;
+      const row = rows.find(item => item.id === modalId && manual(item));
+      if (!row) return;
+      acknowledgeAssignment(row.id);
+      closePopup();
+      if (openCourse) {
+        // Let the driver read the selected card before presenting a queued alert.
+        assignmentReading = setTimeout(() => { assignmentReading = null; syncPopup(); }, 8000);
+        nav.click();
+        const card = courses.querySelector('[data-driver-booking-id="' + row.id + '"]');
+        card?.focus({preventScroll:true});
+        card?.scrollIntoView({block:"nearest"});
+      } else syncPopup();
+    }
+    const dismissPopup = () => modal.dataset.assignment === "manual" ? completeAssignmentAlert(false) : viewRequests();
     if (ownFullscreen) {
       modalAccept.addEventListener("click", () => respond(modalId, "accept", modalAccept));
       modalReject.addEventListener("click", () => respond(modalId, "reject", modalReject));
-      modalLater.addEventListener("click", viewRequests);
-      modal.addEventListener("cancel", event => {event.preventDefault();viewRequests();});
+      modalViewAssigned.addEventListener("click", () => completeAssignmentAlert(true));
+      modalLater.addEventListener("click", dismissPopup);
+      modal.addEventListener("cancel", event => {event.preventDefault();dismissPopup();});
     }
     const openedMaps = new Set();
     const setStatus = s => { if (status.textContent !== s) status.textContent = s; };
     function card(row) {
       const result = el("article", "", "myovr-card driver-request-card");
+      if (manual(row)) { result.dataset.driverBookingId = row.id; result.tabIndex = -1; }
       const header = el("div", "", "driver-request-card-header");
       header.append(el("h3", row.reference || "Course myOVR"));
       header.append(el("span", row.assignedByAdmin ? "Attribuée par OVR" : row.state === "accepted" ? "Acceptée" : "À traiter", "driver-request-chip"));
@@ -205,7 +251,9 @@
       nav.setAttribute("aria-label", ready ? "Demandes myOVR, " + display : "Demandes myOVR");
       countHome.textContent = ready ? display : loading ? "Chargement des demandes…" : "Compteur indisponible.";
       inbox.replaceChildren(...available.map(card));
+      const focusedAssignment = courses.contains(document.activeElement) ? document.activeElement?.dataset.driverBookingId : null;
       courses.replaceChildren(...accepted.map(card));
+      if (UUID.test(focusedAssignment || "")) courses.querySelector('[data-driver-booking-id="' + focusedAssignment + '"]')?.focus({preventScroll:true});
       if (ready && !available.length) inbox.append(el("p", "Aucune demande à traiter pour le moment.", "driver-request-empty"));
       if (ready && !accepted.length) courses.append(el("p", "Aucune course acceptée pour le moment.", "driver-request-empty"));
       retry.disabled = loading || Boolean(pending);
@@ -288,6 +336,8 @@
       life++;
       if (interval !== null) clearInterval(interval);
       interval = null;
+      if(assignmentReading !== null) clearTimeout(assignmentReading);
+      assignmentReading = null;
       if(channel){try{void client.removeChannel(channel);}catch{}channel=null;}
       followupObserver?.disconnect();followupObserver=null;
       closePopup();

@@ -55,7 +55,7 @@
    }
    badge.textContent="Profil actif";heading.textContent="Votre compte chauffeur est validé";status.textContent="Bienvenue dans votre espace chauffeur OVR.";
    if(typeof window.createOvrMyovrRequests==="function"){
-     myovrRequests=window.createOvrMyovrRequests(client,go);
+     myovrRequests=window.createOvrMyovrRequests(client,go,sessionInfo.session.user?.id);
      myovrRequests.start();
    }
   }catch{unavailable();}

@@ -32,7 +32,7 @@
     const active=++generation;
     const popup=E('dialog',null,'admin-followup-dialog');
     dialog=popup;popup.setAttribute('aria-labelledby','admin-followup-title');
-    const title=E('h2','Demander des informations');title.id='admin-followup-title';
+    const title=E('h2',target.requireDocument?'Demander un document':'Demander des informations');title.id='admin-followup-title';
     const close=action('Fermer');
     popup.append(title,E('p',scopes[target.scope]+' · '+(target.label||'Compte sélectionné')),E('p','La demande est envoyée dans l’espace du destinataire. Elle ne change pas le statut du compte.'));
     const form=E('form',null,'portal-form admin-followup-form');
@@ -47,7 +47,11 @@
     }
     const inputs=E('fieldset');
     const legend=E('legend','Réponse attendue (au moins une option)');
-    inputs.append(legend,check('Demander un document','document'),check('Demander une confirmation','confirmation'));
+    const documentCheck=check(target.requireDocument?'Document requis':'Demander un document','document');
+    if(target.requireDocument){
+      Object.assign(documentCheck.querySelector('input'),{defaultChecked:true,checked:true,disabled:true});
+    }
+    inputs.append(legend,documentCheck,check('Demander une confirmation','confirmation'));
     const go=action('Envoyer la demande','button button-primary');go.type='submit';
     const general=E('p');general.setAttribute('role','status');general.setAttribute('aria-live','polite');
     form.append(field('Titre de la demande','input','title',120),field('Instructions pour le destinataire','textarea','message',2000),inputs,go,general);
@@ -114,7 +118,7 @@
     form.addEventListener('submit',async event=>{
       event.preventDefault(); if(target.readOnly||busy||!valid()||!form.reportValidity())return;
       const record=new FormData(form), titleValue=String(record.get('title')||'').trim(), text=String(record.get('message')||'').trim();
-      const wantsDocument=record.has('document'),wantsConfirmation=record.has('confirmation');
+      const wantsDocument=target.requireDocument===true||record.has('document'),wantsConfirmation=record.has('confirmation');
       if(titleValue.length<3||text.length<3||(!wantsDocument&&!wantsConfirmation)){general.textContent='Ajoutez un titre, des instructions et au moins une réponse attendue.';return;}
       busy=true;close.disabled=go.disabled=true;general.textContent='Enregistrement de la demande…';
       try{
