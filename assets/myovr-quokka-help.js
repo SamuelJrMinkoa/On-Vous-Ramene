@@ -61,7 +61,7 @@
       'Ouvrez « Notifications » pour régler les e-mails facultatifs. Le suivi « En cours d’étude » peut être coupé ; les confirmations et messages de sécurité restent envoyés. Les SMS et le push ne sont pas disponibles.', 'Mes notifications','notifications'],
     ['entreprise','J’ai reçu une invitation de mon entreprise', ['entreprise','invitation','evenement','code entreprise','service entreprise'],
       'Retrouvez les invitations et les courses associées dans « Mes réservations », sous « Mes événements d’entreprise ». Suivez les étapes de l’invitation avant de demander votre trajet.', 'Mes réservations','bookings'],
-    ['assistance','Comment contacter OVR ?', ['humain','assistance','aide','contact','equipe','urgent','probleme','reclamation','perdu','objet','assurance','accident'],
+    ['assistance','Comment contacter OVR ?', ['humain','assistance','aide','contact','equipe','urgent','probleme','reclamation','perdu','objet','accident'],
       'Je peux vous mettre en contact avec l’équipe OVR sur WhatsApp. Si votre question porte sur une course, précisez sa référence, sans envoyer de mot de passe ni de données bancaires.', 'Aide et assistance','support'],
   ];
   const clean = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -99,8 +99,37 @@
     [/\b(?:ou en est|vous avez confirme|est ce confirme|est elle confirmee|toujours pas de confirmation|j ai pas recu de confirmation)\b/, 'suivi'],
     [/\b(?:comment (?:je )?(?:reserver|reserve|commander|commande)|comment (?:est ce que je )?fais pour (?:reserver|commander)|je veux (?:reserver|commander)|prendre une course)\b/, 'réserver'],
   ];
+  const customerSituations = [
+    [/\b(?:pas (?:le meme |la meme )?(?:chauffeur|voiturier)|ne correspond pas)\b.{0,35}\b(?:photo|portrait)\b|\b(?:photo|portrait)\b.{0,25}\b(?:ne correspond pas|different|differente)\b|\b(?:pas celui|pas celle|pas la personne) (?:de |sur )?(?:la )?(?:photo|portrait)\b/, 'identity-check',
+      'Si la personne qui se présente ne correspond pas à la photo de votre chauffeur, ne lui remettez pas vos clés. Écrivez-nous sur WhatsApp avec votre référence de réservation pour que l’équipe OVR puisse vérifier son identité.', 'Voir mes réservations','bookings',true],
+    [/\b(?:aucun|pas de) (?:chauffeur|voiturier)\b.{0,25}\b(?:disponible|libre|accepte|trouve)\b|\b(?:personne|aucun chauffeur) (?:ne )?(?:prend|accepte)\b.{0,20}\b(?:course|reservation)\b/, 'no-driver',
+      'Une demande n’est pas une course confirmée. Vérifiez son statut dans « Mes réservations ». Si l’heure de départ approche et qu’aucun chauffeur n’est confirmé, contactez l’équipe OVR sur WhatsApp pour faire le point.', 'Voir mes réservations','bookings',true],
+    [/\b(?:cles?|voiture|vehicule|carrosserie)\b.{0,30}\b(?:abime|endommage|raye|casse|perdu|choc|dommage)\w*\b|\b(?:abime|endommage|raye|casse|perdu|dommage)\w*\b.{0,30}\b(?:cles?|voiture|vehicule|carrosserie)\b/, 'vehicle-incident',
+      'Signalez-le tout de suite à OVR. Si le chauffeur est encore sur place, prévenez-le aussi. Donnez votre référence de réservation et, si vous pouvez le faire en sécurité, prenez quelques photos du problème. Un opérateur pourra prendre votre signalement.', null,null,true],
+    [/\b(?:reserver|reservation|commander|commande)\b.{0,28}\b(?:pour quelqu un d autre|pour un proche|pour une autre personne|pour mon ami|pour ma mere|pour mon pere)\b/, 'another-person',
+      'Avant de réserver pour quelqu’un d’autre, contactez-nous sur WhatsApp. Indiquez qui voyagera et qui remettra les clés : l’équipe vous indiquera comment organiser la prise en charge.', null,null,true],
+    [/\b(?:personne ne repond|personne n est la|personne (?:a|est a) l arrivee|je ne serai pas la|injoignable a l arrivee)\b/, 'nobody-at-arrival',
+      'Si personne ne peut réceptionner la voiture ou les clés à l’arrivée, prévenez OVR dès que possible. Donnez votre référence et dites-nous si une personne de confiance peut les récupérer. L’équipe vous indiquera quoi faire.', null,null,true],
+    [/\b(?:voiture|vehicule)\b.{0,25}\b(?:location|loue|louee|prete|pretee|emprunte|empruntee)\b|\b(?:location|prete|pretee|emprunte|empruntee)\b.{0,20}\b(?:voiture|vehicule)\b/, 'borrowed-vehicle',
+      'Si la voiture n’est pas à vous, vous devez être autorisé à en disposer. Pour une voiture de location ou prêtée, dites-nous de quel véhicule il s’agit sur WhatsApp avant de réserver : l’équipe vérifiera si la prise en charge est possible.', null,null,true],
+    [/\b(?:un|plusieurs|deux) arrets?\b.{0,25}\b(?:route|chemin|trajet)\b|\b(?:faire un arret|faire un detour|plusieurs destinations|plusieurs arrets|m arreter en route)\b/, 'extra-stop',
+      'Si vous voulez faire un arrêt en route, indiquez-nous l’adresse et l’arrêt souhaité sur WhatsApp avant de réserver. L’équipe vous dira si le trajet est possible et comment le réserver.', null,null,true],
+    [/\b(?:d autres passagers|passagers supplementaires?|combien de passagers|nombre de passagers|(?:deux|trois|quatre) passagers|mes amis peuvent monter)\b/, 'extra-passengers',
+      'Vous pouvez être accompagné dans la limite des places autorisées du véhicule. Pour le dispositif pilote OVR, le maximum est de trois passagers au total, en plus du chauffeur. Indiquez-nous le nombre de personnes avant le départ.', null,null,true],
+    [/\b(?:parking|garage)\b.{0,25}\b(?:ferme|prive|souterrain|barriere|code|badge|inaccessible)\b|\b(?:code|badge|barriere)\b.{0,25}\b(?:parking|garage)\b/, 'parking-access',
+      'Précisez à OVR l’entrée du parking, le niveau où se trouve la voiture et qui pourra ouvrir l’accès. Ne partagez pas de code d’accès dans ce chat automatique. Si l’accès est fermé ou incertain, contactez l’équipe sur WhatsApp avant l’arrivée du chauffeur.', null,null,true],
+    [/\b(?:voiture|vehicule)\b.{0,25}\b(?:ne demarre pas|demarre plus|en panne|pneu creve)\b/, 'vehicle-breakdown',
+      'Le service OVR consiste à conduire votre véhicule. S’il ne peut pas rouler, contactez votre assistance dépannage. Si vous avez déjà une réservation, prévenez aussi OVR sur WhatsApp avec sa référence.', null,null,true],
+    [/\b(?:assurance|assure|assuree|assures|couvert|couverte|couverture)\b/, 'insurance',
+      'OVR prend en charge votre trajet du point A au point B.', null,null,false],
+  ];
   let lastTopic = '';
   function matchNaturalQuestion(plain) {
+    const situation = customerSituations.find(([pattern])=>pattern.test(plain));
+    if(situation){
+      const [,id,answer,label,target,operator]=situation;
+      return [id,'',[],answer,label,target,operator];
+    }
     const topic = (naturalRoutes[0][0].test(plain) ? changeChauffeur : null)
       || (naturalRoutes[1][0].test(plain) ? lateChauffeur : null)
       || (asksAboutChauffeurProfile(plain) ? chauffeurProfile : null);
@@ -172,10 +201,10 @@
       }
     }
     lastTopic = entry?.[0] || '';
-    if(entry)message(entry[3],false,entry[4]&&entry[0]!=='assistance'?[entry[4],entry[5]]:null,['assistance','change-chauffeur','late-chauffeur'].includes(entry[0]));
+    if(entry)message(entry[3],false,entry[4]&&entry[0]!=='assistance'?[entry[4],entry[5]]:null,entry[6]===true||['assistance','change-chauffeur','late-chauffeur'].includes(entry[0]));
     else if (/^(bonjour|salut|bonsoir|coucou)$/.test(plain)) message('Bonjour ! Je peux vous guider pour une réservation, un tarif, un paiement ou votre compte myOVR.');
     else if (/^merci(?: beaucoup)?$/.test(plain)) message('Avec plaisir !');
-    else message('Je n’ai pas de réponse sûre à votre question. Voulez-vous parler à un opérateur OVR sur WhatsApp ?',false,null,true);
+    else message('Je ne suis pas sûr de la réponse. Vous pouvez nous écrire sur WhatsApp : quelqu’un de l’équipe OVR pourra vous aider.',false,null,true);
   }
   for(const id of suggested){
     const item=faq.find(entry=>entry[0]===id);
