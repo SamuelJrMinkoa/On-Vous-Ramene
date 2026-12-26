@@ -48,7 +48,10 @@
    }
    if(data.state==="pending"){
      badge.textContent="En attente de validation OVR";heading.textContent="Votre dossier a bien été reçu";
-     status.textContent="L’équipe OVR vérifie votre profil. Vous recevrez un e-mail dès qu’il sera validé.";return;
+     const justSent=data.photo_status==="pending"&&new URLSearchParams(location.search).get("photo")==="transmise";
+     status.textContent=justSent?"Votre nouvelle photo a été transmise. OVR va l’examiner ; votre dossier est en attente de validation.":"L’équipe OVR vérifie votre profil. Vous recevrez un e-mail dès qu’il sera validé.";
+     if(justSent){const url=new URL(location.href);url.searchParams.delete("photo");history.replaceState(history.state,"",url);}
+     return;
    }
    badge.textContent="Profil actif";heading.textContent="Votre compte chauffeur est validé";status.textContent="Bienvenue dans votre espace chauffeur OVR.";
    if(typeof window.createOvrMyovrRequests==="function"){

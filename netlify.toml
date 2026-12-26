@@ -1,3 +1,18 @@
 [build]
   command = "node scripts/build-site.mjs"
   publish = "dist"
+
+# Old portrait replacement bookmarks; leave the standard signup URL unchanged.
+[[redirects]]
+  from = "/nouveau-chauffeur"
+  to = "/remplacer-photo-chauffeur"
+  status = 302
+  force = true
+  query = {photo = "remplacer"}
+
+[[redirects]]
+  from = "/nouveau-chauffeur.html"
+  to = "/remplacer-photo-chauffeur"
+  status = 302
+  force = true
+  query = {photo = "remplacer"}

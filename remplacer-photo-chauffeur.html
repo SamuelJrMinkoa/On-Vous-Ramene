@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Remplacer ma photo chauffeur | On Vous Ramène</title>
+  <link rel="icon" href="/assets/ovr-favicon-512.png">
+  <link rel="stylesheet" href="/assets/driver-photo-replacement.css?v=1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/supabase-config.runtime.js"></script>
+  <script src="/assets/driver-photo-replacement.js?v=1" defer></script>
+</head>
+<body>
+  <main class="driver-photo-page">
+    <header><p class="driver-photo-eyebrow">ON VOUS RAMÈNE · ESPACE CHAUFFEUR</p><h1>Remplacer ma photo</h1></header>
+    <article class="driver-photo-card">
+      <p id="driver-photo-replacement-status" role="status" aria-live="polite">Vérification de votre dossier…</p>
+      <div id="driver-photo-replacement-reason" class="driver-photo-reason" hidden>
+        <h2>Motif du refus</h2><p id="driver-photo-replacement-reason-text"></p>
+      </div>
+      <form id="driver-photo-replacement-form" hidden aria-labelledby="driver-photo-replacement-title">
+        <h2 id="driver-photo-replacement-title">Votre nouveau portrait</h2>
+        <p>La nouvelle photo sera examinée par OVR. Vos autres informations ne changent pas.</p>
+        <div class="driver-photo-checklist"><strong>Pour votre photo</strong><ul><li>Un seul visage, bien dégagé et éclairé.</li><li>Un portrait net et une tenue soignée. Pas de photo de vacances ni de lunettes de soleil.</li><li>JPG, PNG ou WebP (au moins 400 × 400 pixels, 12 Mo maximum).</li></ul></div>
+        <input id="driver-photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <input id="driver-photo-camera" type="file" accept="image/*" capture="user" hidden>
+        <div class="driver-photo-actions">
+          <button type="button" class="driver-photo-button" id="driver-photo-choose">Choisir une photo</button>
+          <button type="button" class="driver-photo-button driver-photo-camera" id="driver-photo-take">Prendre une photo</button>
+        </div>
+        <img id="driver-photo-replacement-preview" alt="Aperçu de votre nouveau portrait" width="300" height="300" hidden>
+        <button type="submit" class="driver-photo-button driver-photo-primary" disabled>Envoyer à OVR</button>
+      </form>
+      <nav class="driver-photo-links" aria-label="Navigation de remplacement de photo">
+        <a href="/tableau-de-bord-chauffeur">Retour au tableau de bord</a>
+        <a id="driver-photo-reconnect" href="/espace-chauffeur" hidden>Me reconnecter</a>
+      </nav>
+    </article>
+  </main>
+</body>
+</html>
