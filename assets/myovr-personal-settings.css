@@ -48,3 +48,23 @@
 .myovr-app [data-myovr-panel="preferences"] .myovr-settings-back {color:var(--myovr-heading-on-page,#f0f7ff)!important}
 .myovr-preference-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
 .myovr-preference-shortcuts .myovr-button{min-height:44px}
+
+#account-dashboard .myovr-user-profile {width:calc(100% - 6px);color:var(--text);text-align:left;cursor:pointer;font:inherit}
+#account-dashboard .myovr-user-profile .myovr-user-detail {display:grid;min-width:0;gap:1px}
+#account-dashboard .myovr-user-detail>span {color:var(--muted);font-size:.77rem}
+#account-dashboard[data-theme="normal"] .myovr-user-profile :is(.myovr-user-detail>span,.myovr-user-arrow) {color:#d7e8ff}
+.myovr-user-arrow {margin-left:auto;font-size:1.15rem}
+#account-dashboard .myovr-user-profile:hover {border-color:var(--accent)}
+#account-dashboard :is(.myovr-user-profile,.myovr-session-card button,.myovr-preference-shortcuts button):focus-visible {outline:2px solid #53bde6;outline-offset:3px}
+#account-dashboard [data-preference-pane][hidden],#account-dashboard [data-questionnaire-available][hidden],#account-dashboard [data-myovr-signout-others][hidden] {display:none!important}
+#account-dashboard [data-preference-shortcut][aria-current="page"] {border-color:#52bbdd;background:#d7f4ff;color:#11344d!important}
+.myovr-session-card {display:grid;gap:12px}
+.myovr-session-toolbar,.myovr-session-row {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.myovr-session-card button {min-height:44px;width:fit-content}
+.myovr-session-list {display:grid;margin:0;padding:0;list-style:none}
+.myovr-session-list:empty {display:none}
+.myovr-session-row {border-top:1px solid var(--line);padding:11px 0}
+.myovr-session-row small {display:block;color:var(--muted);margin-top:4px;line-height:1.5}
+.myovr-session-row strong {color:var(--text)}
+#account-dashboard .myovr-profile-back {color:var(--myovr-heading-on-page,#f0f7ff)!important}
+.myovr-profile-extras {margin-top:18px}

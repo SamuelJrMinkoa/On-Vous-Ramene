@@ -127,6 +127,7 @@
     const { data, error } = await client.from('customer_preferences').upsert(payload, { onConflict: 'user_id' }).select().single();
     if (error) throw error;
     customerPreferences = data;
+    renderQuestionnaireAvailability();
     return data;
   }
 
@@ -165,14 +166,26 @@
     });
   }
 
+  const preferenceHeadings = Object.freeze({ addresses:'#myovr-preferences-addresses', vehicles:'#myovr-preferences-vehicles', valets:'#myovr-preferences-valet', questionnaire:'#myovr-preferences-questionnaire' });
+  let activePreferencePane = 'addresses';
+  function renderQuestionnaireAvailability() {
+    const complete = Boolean(customerPreferences?.onboarding_completed_at);
+    getAll('[data-questionnaire-available]').forEach((button) => { button.hidden = complete; });
+    if (complete && activePreferencePane === 'questionnaire') showPreferencePane('addresses');
+  }
+  function showPreferencePane(requested) {
+    activePreferencePane = requested === 'questionnaire' && customerPreferences?.onboarding_completed_at ? 'addresses' : requested;
+    getAll('[data-preference-pane]').forEach((pane) => { pane.hidden = pane.dataset.preferencePane !== activePreferencePane; });
+  }
   function navigateDashboard(name) {
-    const preferenceSection = name === 'addresses' ? '#myovr-preferences-addresses'
-      : name === 'valets' ? '#myovr-preferences-valet'
-      : name === 'vehicles' ? '#myovr-preferences-vehicles' : null;
-    if (preferenceSection) name = 'preferences';
+    const preferenceTarget = Object.hasOwn(preferenceHeadings, name) ? name : null;
+    if (preferenceTarget) name = 'preferences';
+    if (name === 'preferences') showPreferencePane(preferenceTarget || 'addresses');
     getAll('[data-myovr-panel]').forEach((panel) => { panel.hidden = panel.dataset.myovrPanel !== name; });
     getAll('[data-myovr-view]').forEach((button) => {
-      const active = button.dataset.myovrView === name;
+      const active = button.hasAttribute('data-preference-shortcut')
+        ? name === 'preferences' && button.dataset.myovrView === activePreferencePane
+        : button.dataset.myovrView === name;
       button.classList.toggle('is-active', active);
       if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
     });
@@ -181,15 +194,11 @@
     if (backdrop) backdrop.hidden = true;
     const toggle = get('[data-menu-toggle]');
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
-    get('.myovr-main')?.scrollTo({ top: 0, behavior: 'smooth' });
-    if(["settings","profile","security","notifications","appearance","preferences","privacy","about"].includes(name)){
+    get('.myovr-main')?.scrollTo({ top: 0, behavior: 'instant' });
+    if (preferenceTarget) get(preferenceHeadings[activePreferencePane])?.focus({preventScroll:true});
+    else if (['settings','profile','security','sessions','notifications','appearance','preferences','privacy','about'].includes(name)) {
       get('[data-myovr-panel="'+name+'"] h1')?.focus({preventScroll:true});
     }
-    if (preferenceSection) requestAnimationFrame(() => {
-      const section = get(preferenceSection);
-      section?.scrollIntoView({ block: 'start', behavior: 'instant' });
-      section?.focus({ preventScroll: true });
-    });
     window.dispatchEvent(new CustomEvent('myovr:view-changed', { detail: { view: name } }));
   }
 
@@ -596,11 +605,11 @@
     const verifiedAddress=get("[data-myovr-verified-email]"),currentConnection=get("[data-myovr-current-session]");
     if(verifiedAddress)verifiedAddress.textContent=(user.email_confirmed_at||user.confirmed_at)&&user.email?"Adresse vérifiée : "+user.email:"Adresse e-mail non vérifiée.";
     if(currentConnection)currentConnection.textContent="Session myOVR ouverte sur ce navigateur.";
-    const googleMethod=get("[data-myovr-google-method]");
-    if(googleMethod){
-      const linked=Array.isArray(user.identities)&&user.identities.some(identity=>identity.provider==="google");
-      googleMethod.hidden=!linked;googleMethod.textContent=linked?"Google est associé à ce compte.":"";
-    }
+    const googleLinked=Array.isArray(user.identities)&&user.identities.some(identity=>identity.provider==="google");
+    getAll("[data-myovr-google-method]").forEach((node) => {
+      node.hidden=false;
+      node.textContent=googleLinked?"Google est associé à ce compte.":"Aucun compte Google associé.";
+    });
 
     root.classList.add('is-dashboard-active');
     if (dashboardNotice) dashboardNotice.textContent = '';
@@ -629,13 +638,17 @@
     const { data: preferences, error: settingsError } = await client.from('customer_preferences').select('*').eq('user_id', user.id).single();
     if (settingsError) throw settingsError;
     customerPreferences = preferences;
+    renderQuestionnaireAvailability();
     applyTheme(preferences.appearance_theme);
     applyCommunicationConsent(preferences);
       const profileSettings = preferences.profile_settings || {};
       const preferenceForm = get('#myovr-preferences-form');
       const savedService=preferences.onboarding_answers?.main_service;
       const serviceValue={return_with_client:'personal_return',vehicle_only:'vehicle_only',both:'both',unknown:'unknown'}[savedService]||'personal_return';
-      if (preferenceForm) Object.entries({ language: 'fr', distance_unit: 'km', valet_gender: preferences.onboarding_answers?.valet_gender || 'no_preference', preferred_service: serviceValue, ...profileSettings }).forEach(([name,value]) => { if (preferenceForm.elements[name]) preferenceForm.elements[name].value = value; });
+      const values = { language:'fr', distance_unit:'km', valet_gender:preferences.onboarding_answers?.valet_gender || 'no_preference', preferred_service:serviceValue, ...profileSettings };
+      for (const form of [preferenceForm, get('#myovr-regional-settings')]) {
+        if (form) Object.entries(values).forEach(([name,value]) => { if (form.elements[name]) form.elements[name].value=value; });
+      }
     await Promise.all([loadOwnedRecords('vehicle'), loadOwnedRecords('address')]);
     showPendingRoute();
     await loadCustomerBookings();
@@ -648,7 +661,7 @@
       if (pendingCard) pendingCard.hidden = true;
     }
     const requestedViewExists = getAll('[data-myovr-panel]').some((panel) => panel.dataset.myovrPanel === initialView);
-    navigateDashboard(bookingIntent ? 'booking' : (requestedViewExists || ['addresses', 'valets', 'vehicles'].includes(initialView) ? initialView : 'overview'));
+    navigateDashboard(bookingIntent ? 'booking' : (requestedViewExists || Object.hasOwn(preferenceHeadings, initialView) ? initialView : 'overview'));
     if (!bookingIntent && initialView === 'profile' && destination.get('section') === 'photo') {
       const photo = get('#myovr-profile-photo');
       if (photo) requestAnimationFrame(() => {
@@ -922,6 +935,83 @@
       location.replace(new URL('espace-personnel.html', location.href).href);
     } catch (error) { say(error.message || 'La d\u00e9connexion a \u00e9chou\u00e9.', true); button.disabled = false; }
   }
+  const sessionList = get('[data-myovr-sessions-list]');
+  const sessionStatus = get('[data-myovr-sessions-status]');
+  const refreshSessionsButton = get('[data-myovr-refresh-sessions]');
+  const signOutOthersButton = get('[data-myovr-signout-others]');
+  let sessionListRequest = 0;
+  let activeSessionMutation = false;
+  const sessionLabel = (record) => record.app_session ? 'Application connectée' : [record.browser, record.device].filter(Boolean).join(' · ');
+  function sessionText(tag, text) {
+    const node = document.createElement(tag); node.textContent = text; return node;
+  }
+  async function loadOwnSessions() {
+    if (!activeUser || !sessionList) return;
+    const request = ++sessionListRequest, owner = activeUser.id;
+    sessionList.replaceChildren();
+    signOutOthersButton.hidden = true;
+    refreshSessionsButton.disabled = true;
+    sessionStatus.textContent = 'Chargement…';
+    try {
+      const { data, error } = await client.rpc('myovr_manage_own_sessions');
+      if (request !== sessionListRequest || activeUser?.id !== owner) return;
+      if (error || !Number.isSafeInteger(data?.count) || !Array.isArray(data?.sessions)) throw new Error('sessions unavailable');
+      sessionStatus.textContent = data.count === 1 ? '1 session connectée' : data.count + ' sessions connectées';
+      const formatter = new Intl.DateTimeFormat('fr-FR', { dateStyle:'medium', timeStyle:'short' });
+      for (const record of data.sessions) {
+        const row = document.createElement('li'); row.className = 'myovr-session-row';
+        const copy = document.createElement('div'), label = sessionLabel(record) || 'Connexion non identifiée';
+        copy.append(sessionText('strong', label));
+        const last = record.last_seen && new Date(record.last_seen);
+        if (last && Number.isFinite(last.getTime())) copy.append(sessionText('small', 'Dernière connexion ou vérification : ' + formatter.format(last)));
+        if (record.ip_range) copy.append(sessionText('small', 'Réseau IP : ' + record.ip_range));
+        row.append(copy);
+        if (record.current_session) row.append(sessionText('strong', 'Session actuelle'));
+        else {
+          const button = sessionText('button','Déconnecter');
+          button.type='button'; button.className='myovr-button myovr-button-secondary';
+          button.setAttribute('aria-label','Déconnecter la session ' + label);
+          button.addEventListener('click', () => disconnectOtherSessions(button, record.id));
+          row.append(button);
+        }
+        sessionList.append(row);
+      }
+      signOutOthersButton.hidden = data.count < 2;
+    } catch (_) {
+      if (request === sessionListRequest && activeUser?.id === owner) sessionStatus.textContent = 'Impossible d’afficher les sessions pour le moment. Réessayez.';
+    } finally { if (request === sessionListRequest) refreshSessionsButton.disabled = false; }
+  }
+  async function disconnectOtherSessions(button, id = null) {
+    if (activeSessionMutation || !activeUser) return;
+    const owner = activeUser.id;
+    activeSessionMutation = true;
+    try {
+      const prompt = id ? 'Déconnecter cette autre session ?' : 'Déconnecter toutes les autres sessions ?';
+      if (!await (window.OVRConfirmLogout?.ask({scope:'myovr', remote:id?'one':'others', trigger:button}) ?? window.confirm(prompt))) return;
+      if (activeUser?.id !== owner) return;
+      button.disabled = true;
+      const result = id
+        ? await client.rpc('myovr_manage_own_sessions', {p_revoke:id})
+        : await client.auth.signOut({scope:'others'});
+      if (result.error) throw result.error;
+      await loadOwnSessions();
+      if (activeUser?.id === owner) refreshSessionsButton?.focus({preventScroll:true});
+    } catch (_) {
+      if (activeUser?.id === owner) sessionStatus.textContent = 'La déconnexion n’a pas pu être confirmée. Réessayez.';
+    } finally { activeSessionMutation=false; button.disabled=false; }
+  }
+  refreshSessionsButton?.addEventListener('click', loadOwnSessions);
+  signOutOthersButton?.addEventListener('click', () => disconnectOtherSessions(signOutOthersButton));
+  window.addEventListener('myovr:view-changed', (event) => {
+    if (event.detail.view === 'sessions') loadOwnSessions();
+  });
+  window.addEventListener('myovr:signed-out', () => {
+    sessionListRequest++;
+    sessionList?.replaceChildren();
+    if (sessionStatus) sessionStatus.textContent='Chargement…';
+    if (signOutOthersButton) signOutOthersButton.hidden=true;
+  });
+
   get('[data-signout-everywhere]')?.addEventListener('click', async (event) => {
     const button = event.currentTarget;
     if(button.disabled||!await (window.OVRConfirmLogout?.ask({scope:'myovr',everywhere:true,trigger:button}) ?? window.confirm('Se déconnecter de tous les appareils ?')))return;
@@ -936,20 +1026,39 @@
     getAll('[data-settings-tab]').forEach((tab) => tab.classList.toggle('is-active', tab === button));
   }));
 
+  get('#myovr-regional-settings')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form=event.currentTarget, button=form.querySelector('button[type="submit"]');
+    const { language, distance_unit } = Object.fromEntries(new FormData(form));
+    button.disabled=true;
+    try {
+      await savePreferences({profile_settings:{...(customerPreferences?.profile_settings || {}), language, distance_unit}});
+      say('Vos préférences régionales ont été enregistrées.');
+    } catch (_) { say('Vos préférences régionales n’ont pas pu être enregistrées.', true); }
+    finally { button.disabled=false; }
+  });
   get('#myovr-preferences-form')?.addEventListener('submit', async (event) => {
     event.preventDefault(); const form = event.currentTarget; const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
     const values = Object.fromEntries(new FormData(form).entries());
     try {
       const serviceAnswer={personal_return:'return_with_client',vehicle_only:'vehicle_only',both:'both',unknown:'unknown'}[values.preferred_service]||'return_with_client';
-      await savePreferences({ profile_settings: values, onboarding_answers: { ...(customerPreferences?.onboarding_answers || {}), valet_gender: values.valet_gender, main_service: serviceAnswer } });
+      await savePreferences({ profile_settings: { ...(customerPreferences?.profile_settings || {}), ...values }, onboarding_answers: { ...(customerPreferences?.onboarding_answers || {}), valet_gender: values.valet_gender, main_service: serviceAnswer } });
       say('Vos préférences ont été enregistrées.');
     } catch (error) { say(error.message || 'Les préférences n’ont pas pu être enregistrées.', true); }
     finally { submit.disabled = false; }
   });
   get('[data-clear-preferences]')?.addEventListener('click', async (event) => {
-    if (!window.confirm('Effacer les réponses et préférences de service enregistrées dans My OVR ?')) return;
+    if (!window.confirm('Effacer les préférences de voiturier et de service ?')) return;
     const button=event.currentTarget;button.disabled=true;
-    try { await savePreferences({ onboarding_answers: {}, profile_settings: {}, onboarding_completed_at: null }); get('#myovr-preferences-form').reset(); get('#myovr-preferences-form').elements.language.value='fr'; get('#myovr-preferences-form').elements.distance_unit.value='km'; get('#myovr-preferences-form').elements.valet_gender.value='no_preference'; get('#myovr-preferences-form').elements.preferred_service.value='personal_return'; say('Vos préférences de service ont été effacées.'); }
+    try {
+      const onboarding = { ...(customerPreferences?.onboarding_answers || {}) };
+      const settings = { ...(customerPreferences?.profile_settings || {}) };
+      delete onboarding.valet_gender; delete onboarding.main_service;
+      delete settings.valet_gender; delete settings.preferred_service;
+      await savePreferences({ onboarding_answers:onboarding, profile_settings:settings });
+      get('#myovr-preferences-form').reset();
+      say('Vos préférences de service ont été effacées.');
+    }
     catch(error){say(error.message||'Les préférences n’ont pas pu être effacées.',true);}
     finally{button.disabled=false;}
   });
