@@ -26,6 +26,7 @@
         <p id="ovr-followup-description"></p>
         <p class="ovr-followup-explanation">Vous pouvez répondre maintenant ou retrouver cette demande dans votre espace.</p>
         <p data-followup-count></p>
+        <p class="ovr-followup-receipt" data-followup-receipt role="status" hidden></p>
         <form id="ovr-followup-reply" data-followup-form>
           <fieldset data-followup-uploads hidden><legend>Ajouter un document</legend>
             <p>Choisissez une seule pièce. Formats envoyés : PDF, JPG, PNG ou WebP (10 Mo max.).</p>
@@ -35,6 +36,10 @@
               <label><span>Joindre un document</span><input type="file" data-followup-file accept="application/pdf,image/jpeg,image/png,image/webp"></label>
             </div>
             <p role="status" data-followup-file-status></p>
+            <div class="ovr-followup-preview" data-followup-preview hidden>
+              <img alt="Aperçu de la photo que vous allez envoyer" data-followup-preview-image>
+              <label class="ovr-followup-confirm"><input type="checkbox" data-followup-photo-confirm> <span>Je confirme que cette photo est correcte et lisible.</span></label>
+            </div>
             <button type="button" class="ovr-followup-logout" data-followup-replace hidden>Choisir un autre document</button>
           </fieldset>
           <label class="ovr-followup-confirm" data-followup-confirm-wrap hidden><input type="checkbox" data-followup-confirm> <span>Je confirme les informations indiquées ci-dessus.</span></label>
@@ -43,6 +48,7 @@
         </form>
       </section>
       <footer class="ovr-followup-actions">
+        <button type="button" class="ovr-followup-send" data-followup-receipt-close hidden>Fermer</button>
         <button type="button" class="ovr-followup-send" data-followup-next hidden>Suivant</button>
         <button type="button" class="ovr-followup-logout" data-followup-back hidden>Retour</button>
         <button type="submit" form="ovr-followup-reply" class="ovr-followup-send">Envoyer ma réponse</button>
@@ -57,6 +63,9 @@
     const file = get('[data-followup-file]'), camera = get('[data-followup-camera]'), gallery = get('[data-followup-gallery]');
     const uploads = get('[data-followup-uploads]'), confirm = get('[data-followup-confirm]');
     const replace = get('[data-followup-replace]');
+    const preview = get('[data-followup-preview]'), previewImage = get('[data-followup-preview-image]');
+    const photoConfirm = get('[data-followup-photo-confirm]');
+    const receipt = get('[data-followup-receipt]'), receiptClose = get('[data-followup-receipt-close]');
     const confirmWrap = get('[data-followup-confirm-wrap]'), submit = get('[type=submit]');
     const logout = get('[data-followup-logout]');
     const heading = get('[data-followup-request-title]'), forward = get('[data-followup-next]'), back = get('[data-followup-back]');
@@ -100,18 +109,45 @@
       } catch { return null; }
     }
     const forget = (id) => { try { storage?.removeItem(storageKey(id)); } catch {} };
+    let previewUrl = null, showingReceipt = false;
+    const reviewPhoto = () => compact && !isLicense(current) && current?.require_document;
+    function clearPreview() {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+      if (!preview.hidden) previewImage.removeAttribute('src');
+      preview.hidden = true;
+      photoConfirm.checked = false;
+    }
     function controls() {
       file.disabled = camera.disabled = gallery.disabled = pending || Boolean(drafted);
-      replace.hidden = !drafted;
+      replace.hidden = !drafted && !previewUrl;
       replace.disabled = pending;
-      confirm.disabled = pending;
-      submit.disabled = pending || preparing;
+      confirm.disabled = photoConfirm.disabled = pending;
+      submit.disabled = pending || preparing || Boolean(previewUrl && !photoConfirm.checked);
       submit.textContent = pending ? 'Enregistrement…' : preparing ? 'Préparation de la photo…' : 'Envoyer ma réponse';
       later.disabled = dismiss.disabled = pending || signingOut;
       logout.disabled = pending || signingOut;
       forward.disabled = back.disabled = pending || signingOut;
     }
 
+    photoConfirm.addEventListener('change', controls);
+    function showReceipt(request) {
+      showingReceipt = true;
+      title.textContent = request.require_document ? 'Document reçu' : 'Informations reçues';
+      receipt.textContent = request.require_document
+        ? 'Merci pour votre document. L’équipe OVR va l’examiner et vous tiendra informé de la suite.'
+        : 'Merci pour votre réponse. L’équipe OVR va examiner les informations transmises et vous tiendra informé de la suite.';
+      receipt.hidden = receiptClose.hidden = false;
+      heading.hidden = description.hidden = count.hidden = form.hidden = submit.hidden = forward.hidden = back.hidden = true;
+      focusStep();
+    }
+    function finishReceipt() {
+      showingReceipt = false;
+      receipt.hidden = receiptClose.hidden = true;
+      close();
+      render();
+    }
+    receiptClose.addEventListener('click', finishReceipt);
     function focusStep() {
       get('.ovr-followup-content').scrollTop = 0;
       title.focus({ preventScroll: true });
@@ -171,6 +207,7 @@
     }
     function postpone() {
       if (pending || signingOut || !dialog.open) return;
+      if (showingReceipt) { finishReceipt(); return; }
       rows.forEach(row => postponed.add(row.id));
       rememberPostponements();
       close();
@@ -209,10 +246,12 @@
     function render(explicit = false) {
       if (current && !rows.some(row => row.id === current.id)) forget(current.id);
       renderLauncher();
+      if (showingReceipt) return;
       const preferred = rows.find(row => row.id === selectedRequestId);
       const unpostponed = rows.find(row => !postponed.has(row.id));
       const next = (explicit || dialog.open ? preferred : null) || unpostponed || preferred || rows[0];
       if (!next) {
+        clearPreview();
         current = selected = drafted = null;
         close();
         return;
@@ -221,8 +260,14 @@
       if (changed) {
         step = 1;
         form.reset();
+        clearPreview();
         selectionSerial++; preparing = false; selected = null;
         drafted = isLicense(next) ? null : savedUpload(next.id);
+        // An old image draft cannot be previewed after reload: select the photo again.
+        if (compact && drafted && !drafted.path.endsWith('.pdf')) {
+          forget(next.id);
+          drafted = null;
+        }
         status.textContent = '';
         fileStatus.textContent = drafted ? 'Document déjà téléversé : vous pouvez renvoyer votre réponse.' : '';
       }
@@ -283,6 +328,7 @@
         const serial = ++selectionSerial;
         const requestId = current?.id;
         [file, camera, gallery].filter(other => other !== input).forEach(other => { other.value = ''; });
+        clearPreview();
         selected = null; preparing = false; status.textContent = '';
         const validSelection = () => working && serial === selectionSerial && current?.id === requestId;
         try {
@@ -295,6 +341,23 @@
             const photo = await convertPhoto(next);
             if (!validSelection()) return;
             selected = photo;
+          }
+          if (reviewPhoto() && selected.type.startsWith('image/')) {
+            preparing = true;
+            controls();
+            fileStatus.textContent = 'Préparation de l’aperçu…';
+            const objectUrl = URL.createObjectURL(selected);
+            try {
+              const probe = new Image();
+              probe.src = objectUrl;
+              await probe.decode();
+              if (!validSelection()) return;
+              previewImage.src = objectUrl;
+              previewUrl = objectUrl;
+              preview.hidden = false;
+            } finally {
+              if (previewUrl !== objectUrl) URL.revokeObjectURL(objectUrl);
+            }
           }
           fileStatus.textContent = 'Pièce sélectionnée : ' + selected.name;
         } catch {
@@ -310,8 +373,9 @@
     choose(camera, true);
     choose(gallery, true);
     replace.addEventListener('click', () => {
-      if (!working || !current || pending || !drafted) return;
+      if (!working || !current || pending || (!drafted && !previewUrl)) return;
       forget(current.id);
+      clearPreview();
       drafted = selected = null;
       file.value = camera.value = gallery.value = '';
       fileStatus.textContent = 'Choisissez le nouveau document.';
@@ -327,6 +391,11 @@
       if (request.require_document && !selected && !drafted) {
         status.textContent = 'Ajoutez le document demandé avant d’envoyer.';
         file.focus();
+        return;
+      }
+      if (reviewPhoto() && selected?.type.startsWith('image/') && (!previewUrl || !photoConfirm.checked)) {
+        status.textContent = 'Confirmez l’aperçu de votre photo avant l’envoi.';
+        photoConfirm.focus();
         return;
       }
       if (request.require_confirmation && !confirm.checked) {
@@ -366,6 +435,10 @@
         ++refreshSerial;
         rows = rows.filter(item => item.id !== request.id);
         pending = false;
+        if (compact && !isLicense(request)) {
+          clearPreview();
+          showReceipt(request);
+        }
         render();
         void refresh();
       } catch {
@@ -414,6 +487,7 @@
     function stop() {
       if (!working) return;
       working = false;
+      clearPreview();
       window.clearInterval(timer);
       window.removeEventListener('focus', focused);
       document.removeEventListener('visibilitychange', focused);
@@ -432,7 +506,7 @@
       if (active?.stop === stop) active = null;
     }
     async function openRequest(requestId) {
-      if (!uuid.test(requestId || "") || !working || pending || signingOut) return false;
+      if (!uuid.test(requestId || "") || !working || pending || signingOut || showingReceipt) return false;
       await refresh();
       if (!working || pending || signingOut || !rows.some(item => item.id===requestId)) return false;
       selectedRequestId=requestId;

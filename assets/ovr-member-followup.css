@@ -119,3 +119,10 @@ html:has(dialog.ovr-member-followup[open]){overflow:hidden}
 .ovr-followup-compact fieldset>p{margin:.15rem 0 .55rem}
 .ovr-followup-compact .ovr-followup-file-options{gap:.4rem}
 .ovr-followup-compact .ovr-followup-file-options label{min-height:44px;padding:.45rem .55rem;font-size:.97rem}
+
+.ovr-followup-preview[hidden],.ovr-followup-receipt[hidden],.ovr-followup-actions [data-followup-receipt-close][hidden]{display:none!important}
+.ovr-followup-compact .ovr-followup-preview{margin:.6rem 0;padding:.6rem;border:1px solid #aac9ba;border-radius:.7rem;background:#f1f7f3;color:#142c23}
+.ovr-followup-compact .ovr-followup-preview img{display:block;width:100%;height:auto;max-height:min(38dvh,17rem);object-fit:contain;border-radius:.4rem;background:#fff}
+.ovr-followup-compact .ovr-followup-preview .ovr-followup-confirm{margin:.6rem 0 0;font-size:.95rem;color:#142c23}
+.ovr-followup-compact .ovr-followup-preview input{accent-color:#153d30}
+.ovr-followup-compact .ovr-followup-receipt{padding:.8rem .95rem;border-left:4px solid #153d30;border-radius:.45rem;background:#f1f7f3;color:#142c23}
