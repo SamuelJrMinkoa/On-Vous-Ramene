@@ -54,12 +54,34 @@ Deno.serve(async (req: Request) => {
    if(!uuid.test(job.lease_id)||typeof job.recipient_email!=="string")
      return reply(200,{sent:false,status:"retryable"});
    const text="Une demande d’informations a été faite sur votre profil. Merci de le consulter.\n\nhttps://onvousramene.com/espace-chauffeur\n\nL’équipe On Vous Ramène";
+   const html=`<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nouvelle demande dans votre espace chauffeur OVR</title></head>
+<body style="margin:0;padding:0;background-color:#f1f7f3;color:#142c23;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f7f3" style="background-color:#f1f7f3;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:560px;background-color:#ffffff;border:1px solid #dce9e0;border-radius:16px;">
+<tr><td bgcolor="#153d30" style="padding:26px 28px;background-color:#153d30;color:#ffffff;border-radius:15px 15px 0 0;">
+<p style="margin:0 0 9px;color:#d0eadd;font-size:13px;line-height:1.4;font-weight:bold;letter-spacing:1.2px;">OVR CHAUFFEUR</p>
+<h1 style="margin:0;color:#ffffff;font-size:25px;line-height:1.24;">Nouvelle demande dans votre espace chauffeur</h1>
+</td></tr>
+<tr><td style="padding:28px;color:#142c23;">
+<p style="margin:0 0 24px;font-size:16px;line-height:1.6;">Une demande d’informations a été faite sur votre profil. Merci de le consulter.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td bgcolor="#153d30" style="background-color:#153d30;border-radius:8px;">
+<a href="https://onvousramene.com/espace-chauffeur" style="display:inline-block;padding:14px 18px;color:#ffffff;font-size:15px;font-weight:bold;line-height:1.35;text-decoration:none;">Ouvrir mon espace chauffeur</a>
+</td></tr></table>
+<p style="margin:25px 0 0;color:#35564a;font-size:14px;line-height:1.5;">L’équipe On Vous Ramène</p>
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
    let providerId=null, retryable=true;
    try{
      const response=await fetch("https://api.resend.com/emails",{
        method:"POST",
        headers:{Authorization:"Bearer "+resend,"Content-Type":"application/json","Idempotency-Key":"ovr-driver-followup/"+requestId.toLowerCase()},
-       body:JSON.stringify({from,to:[job.recipient_email],subject,text}),
+       body:JSON.stringify({from,to:[job.recipient_email],subject,text,html}),
        signal:AbortSignal.timeout(10000),
      });
      if(response.ok){
