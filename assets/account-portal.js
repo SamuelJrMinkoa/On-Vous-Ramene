@@ -112,11 +112,22 @@
   let onboardingAnswers = {};
   let onboardingIndex = 0;
   const onboardingQuestions = [
-    { key: 'main_service', multiple: false, title: 'Quel service pensez-vous utiliser le plus souvent ?', options: [['return_with_client','Un voiturier conduit mon véhicule et me raccompagne.','🚘'],['vehicle_only','Un voiturier récupère uniquement mon véhicule.','🔑'],['both','Les deux services.','↔'],['unknown','Je ne sais pas encore.','✦']] },
+    { key: 'main_service', multiple: false, title: 'Quel service pensez-vous utiliser le plus souvent ?', options: [
+      ['return_with_client','Un chauffeur me raccompagne dans ma voiture.',null,['myovr-service-avec-client.webp']],
+      ['vehicle_only','Un chauffeur vient chercher uniquement ma voiture.',null,['myovr-service-voiture.webp']],
+      ['both','Les deux services.',null,['myovr-service-avec-client.webp','myovr-service-voiture.webp']],
+      ['unknown','Je ne sais pas encore.']
+    ] },
     { key: 'valet_gender', multiple: false, title: 'Avec quel type de voiturier vous sentiriez-vous le plus à l’aise ?', options: [['man','Un homme.','◉'],['woman','Une femme.','◉'],['no_preference','Sans préférence.','↔']] },
     { key: 'licence_experience', multiple: false, title: 'Nos voituriers doivent avoir au moins 3 ans de permis. Cette exigence vous convient-elle ?', options: [['standard_ok','Oui, cette exigence me convient.','✓'],['more_experience','Je préfère un profil encore plus expérimenté.','★'],['no_preference','Sans préférence.','↔']] },
-    { key: 'events', multiple: true, title: 'À quels types d’événements vous rendez-vous le plus souvent ?', options: [['friends','Sorties entre amis.','☼'],['work','Déplacements professionnels.','▤'],['events','Événements et soirées.','✦'],['appointments','Rendez-vous.','◷'],['daily','Besoins du quotidien.','⌂'],['other','Autres occasions.','＋']] },
-    { key: 'vehicle_info', fields: [['make','Marque'],['model','Modèle'],['year','Année'],['color','Couleur'],['transmission','Boîte (manuelle ou automatique)']], title: 'Parlez-nous de votre véhicule.' },
+    { key: 'events', multiple: true, title: 'Pour quel type d’événement utiliserez-vous le plus OVR ?', options: [
+      ['friends','Sorties entre amis',null,['myovr-occasion-amis.webp']],
+      ['work','Déplacements professionnels',null,['ovr-event-route.webp']],
+      ['events','Événements et soirées',null,['ovr-event-evenement.webp']],
+      ['appointments','Rendez-vous client',null,['myovr-occasion-rendez-vous.webp']],
+      ['other','Autre occasion']
+    ] },
+    { key: 'vehicle_info', fields: [['make','Marque'],['model','Modèle (facultatif)'],['year','Année'],['color','Couleur'],['transmission','Boîte (manuelle ou automatique)']], title: 'Parlez-nous de votre véhicule.' },
     { key: 'home_address', field: 'Adresse de domicile (facultative)', title: 'Où habitez-vous ?' },
     { key: 'preferences', multiple: true, title: 'Quelles sont vos préférences ?', options: [['foldable_yes','Autoriser un vélo ou une trottinette pliable dans le coffre.','✓'],['favorite_valet','Retrouver un voiturier déjà apprécié.','★'],['booking_notifications','Recevoir les notifications relatives aux réservations.','◷']] },
   ];
@@ -207,9 +218,48 @@
     });
   }
 
-  const preferenceHeadings = Object.freeze({ addresses:'#myovr-preferences-addresses', vehicles:'#myovr-preferences-vehicles', valets:'#myovr-preferences-valet', questionnaire:'#myovr-preferences-questionnaire' });
+  const preferenceHeadings = Object.freeze({ addresses:'#myovr-preferences-addresses', vehicles:'#myovr-preferences-vehicles', valets:'#myovr-preferences-valet', responses:'#myovr-preferences-responses', questionnaire:'#myovr-preferences-questionnaire' });
   let activePreferencePane = 'addresses';
+  function renderQuestionnaireResponses() {
+    const list=get('[data-myovr-questionnaire-responses]');
+    if (!list) return;
+    list.replaceChildren();
+    const answers=customerPreferences?.onboarding_answers || {};
+    const names={
+      main_service:'Service OVR préféré',valet_gender:'Préférence de chauffeur',
+      licence_experience:'Expérience du chauffeur',events:'Occasions',vehicle_info:'Véhicule',
+      home_address:'Adresse de domicile renseignée',preferences:'Préférences de trajet'
+    };
+    for(const field of onboardingQuestions) {
+      const answer=answers[field.key];
+      let values;
+      if(field.fields) {
+        values=field.fields.filter(([key])=>typeof answer?.[key]==='string' && answer[key].trim())
+          .map(([key,label])=>label.replace(/ \(facultatif\)/,'')+' : '+answer[key].trim());
+      } else if(field.options) {
+        const picked=Array.isArray(answer)?answer:[answer];
+        values=field.options.filter(([key])=>picked.includes(key)).map(([,label])=>label);
+        if(field.key==='events' && picked.includes('daily')) values.push('Besoins du quotidien (ancienne réponse)');
+      } else values=typeof answer==='string' && answer.trim() ? [answer.trim()] : [];
+      if(!values.length) continue;
+      const row=document.createElement('div'), label=document.createElement('dt'), value=document.createElement('dd');
+      label.textContent=names[field.key];value.textContent=values.join(' · ');
+      row.append(label,value);list.append(row);
+    }
+    const empty=get('[data-myovr-questionnaire-empty]');
+    if(empty) empty.hidden=Boolean(list.childElementCount);
+  }
+  async function reuseQuestionnaireProfile(options = {}) {
+    const owner=activeUser?.id;
+    const answers=customerPreferences?.onboarding_answers;
+    if(!owner || (!options.p_refresh_vehicle && !options.p_refresh_home && !answers?.vehicle_info && !answers?.home_address)) return null;
+    const { data,error }=await client.rpc('myovr_reuse_questionnaire_profile',options);
+    if(error) throw error;
+    if(activeUser?.id!==owner) return null;
+    return data;
+  }
   function renderQuestionnaireAvailability() {
+    renderQuestionnaireResponses();
     const complete = Boolean(customerPreferences?.onboarding_completed_at);
     getAll('[data-questionnaire-available]').forEach((button) => { button.hidden = complete; });
     if (complete && activePreferencePane === 'questionnaire') showPreferencePane('addresses');
@@ -319,7 +369,7 @@
       const remove = document.createElement('button');
       title.textContent = row.label;
       if (type === 'vehicle') {
-        description.textContent = [row.make, row.model, row.registration, row.color].filter(Boolean).join(' · ') || 'Véhicule personnel';
+        description.textContent = [row.make, row.model, row.year, row.color, {manual:'Manuelle',automatic:'Automatique'}[row.transmission], row.registration].filter(Boolean).join(' · ') || 'Véhicule personnel';
       } else {
         description.textContent = `${row.category === 'home' ? 'Domicile' : row.category === 'work' ? 'Travail' : 'Autre'} · ${row.address}`;
       }
@@ -576,6 +626,97 @@
     get('[data-onboarding-next]')?.focus();
   }
 
+  const vehicleMakes = [
+    'Renault','Peugeot','Citroën','Dacia','Volkswagen','Toyota','Tesla','Audi','BMW','Mercedes-Benz',
+    'Alfa Romeo','Alpine','Aston Martin','Bentley','BYD','Cadillac','Chevrolet','Cupra','DS Automobiles',
+    'Ferrari','Fiat','Ford','Honda','Hyundai','Infiniti','Isuzu','Jaguar','Jeep','Kia','Lada',
+    'Lamborghini','Lancia','Land Rover','Lexus','Lotus','Maserati','Mazda','McLaren','MG','Mini',
+    'Mitsubishi','Nissan','Opel','Polestar','Porsche','Saab','Seat','Škoda','Smart','SsangYong',
+    'Subaru','Suzuki','Volvo','XPeng'
+  ];
+  const vehicleMakeKey = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+  function vehicleMakeMatches(value) {
+    const query=vehicleMakeKey(value);
+    if (!query) return vehicleMakes.slice(0,6);
+    if (query.length<2) return [];
+    return vehicleMakes.map(make=>{
+      const key=vehicleMakeKey(make);
+      if (key.startsWith(query)) return [make,0];
+      if (make.split(/[- ]+/).some(word=>vehicleMakeKey(word).startsWith(query))) return [make,1];
+      if (!/[aeiouy]/.test(query) && key.replace(/[aeiouy]/g,'').startsWith(query)) return [make,2];
+      if (query.length>=3) {
+        const prefix=key.slice(0,query.length);
+        const mismatch=[...query].map((c,i)=>c!==prefix[i] ? i : -1).filter(i=>i>=0);
+        const transpose=mismatch.length===2 && mismatch[1]===mismatch[0]+1 &&
+          prefix[mismatch[0]]===query[mismatch[1]] && prefix[mismatch[1]]===query[mismatch[0]];
+        const extended=key.slice(0,query.length+1);
+        const missing=[...extended].some((_,i)=>extended.slice(0,i)+extended.slice(i+1)===query);
+        const extra=[...query].some((_,i)=>query.slice(0,i)+query.slice(i+1)===key.slice(0,query.length-1));
+        if (mismatch.length<=1 || transpose || missing || extra) return [make,3];
+      }
+      return [make,4];
+    }).filter(([,rank])=>rank<4).sort((a,b)=>a[1]-b[1]).slice(0,6).map(([make])=>make);
+  }
+  function attachVehicleMakeSuggestions(input, wrapper) {
+    const list=document.createElement('span');
+    list.id='onboarding-vehicle-makes';
+    list.className='myovr-make-suggestions';
+    list.setAttribute('role','listbox');
+    list.setAttribute('aria-label','Marques proposées');
+    list.hidden=true;
+    input.setAttribute('role','combobox');
+    input.setAttribute('aria-label','Marque');
+    input.setAttribute('aria-autocomplete','list');
+    input.setAttribute('aria-expanded','false');
+    input.setAttribute('aria-controls',list.id);
+    input.spellcheck=false;
+    input.setAttribute('autocapitalize','words');
+    wrapper.append(list);
+    let highlighted=-1;
+    const mark=index=>{
+      const options=[...list.children];
+      highlighted=index;
+      options.forEach((option,i)=>option.setAttribute('aria-selected',String(i===index)));
+      if(options[index]) {
+        input.setAttribute('aria-activedescendant',options[index].id);
+        options[index].scrollIntoView({block:'nearest'});
+      } else input.removeAttribute('aria-activedescendant');
+    };
+    const close=()=>{list.hidden=true;input.setAttribute('aria-expanded','false');mark(-1);};
+    const choose=option=>{input.value=option.textContent;close();};
+    const update=()=>{
+      list.replaceChildren();
+      for(const value of vehicleMakeMatches(input.value)) {
+        const option=document.createElement('span');
+        option.id=list.id+'-'+list.childElementCount;
+        option.setAttribute('role','option');
+        option.textContent=value;
+        option.addEventListener('pointerdown',event=>event.preventDefault());
+        option.addEventListener('click',()=>choose(option));
+        list.append(option);
+      }
+      mark(-1);
+      list.hidden=!list.childElementCount;
+      input.setAttribute('aria-expanded',String(!list.hidden));
+    };
+    input.addEventListener('focus',update);
+    input.addEventListener('input',update);
+    input.addEventListener('blur',close);
+    input.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && !list.hidden) {event.preventDefault();event.stopPropagation();close();return;}
+      if(['ArrowDown','ArrowUp'].includes(event.key)) {
+        if(list.hidden) update();
+        if(list.hidden) return;
+        event.preventDefault();
+        const count=list.childElementCount;
+        mark(highlighted<0?(event.key==='ArrowDown'?0:count-1):(highlighted+(event.key==='ArrowDown'?1:-1)+count)%count);
+      } else if(event.key==='Enter' && !list.hidden && highlighted>=0) {
+        event.preventDefault();
+        choose(list.children[highlighted]);
+      }
+    });
+  }
+
   function renderOnboardingQuestion() {
     const item = onboardingQuestions[onboardingIndex];
     if (!item) return;
@@ -585,6 +726,9 @@
     get('#onboarding-error').textContent = '';
     const list = get('#onboarding-answers');
     list.replaceChildren();
+    const photoCards = item.key === 'main_service' || item.key === 'events';
+    list.classList.toggle('myovr-answer-photo-list',photoCards);
+    list.classList.toggle('myovr-answer-occasions',item.key === 'events');
     if (item.fields || item.field) {
       const current = item.key === 'home_address' ? (get('#customer-home-address')?.value || '') : (onboardingAnswers[item.key] || {});
       const fields = item.fields || [[item.key, item.field]];
@@ -592,14 +736,16 @@
         const wrapper = document.createElement('label'); wrapper.className = 'myovr-answer-field'; wrapper.textContent = label;
         const input = document.createElement('input'); input.name = `onboarding-${name}`; input.value = typeof current === 'string' ? current : (current[name] || ''); input.autocomplete = name === 'home_address' ? 'street-address' : 'off'; input.maxLength = name === 'home_address' ? 300 : 80;
         if (name === 'home_address') { input.id = 'onboarding-home-address'; input.placeholder = 'Commencez à saisir votre adresse…'; }
-        wrapper.append(input); list.append(wrapper);
+        wrapper.append(input);
+        if (item.key === 'vehicle_info' && name === 'make') attachVehicleMakeSuggestions(input,wrapper);
+        list.append(wrapper);
       });
       window.dispatchEvent(new CustomEvent('myovr:onboarding-render', { detail: { question: item.key } }));
       get('[data-onboarding-next]').textContent = onboardingIndex === onboardingQuestions.length - 1 ? 'Enregistrer mes réponses' : 'Continuer';
       return;
     }
     const selectedValues = Array.isArray(onboardingAnswers[item.key]) ? onboardingAnswers[item.key] : (onboardingAnswers[item.key] ? [onboardingAnswers[item.key]] : []);
-    item.options.forEach(([value, label, art]) => {
+    item.options.forEach(([value, label, art, photos]) => {
       const choice = document.createElement('label');
       choice.className = 'myovr-answer';
       const input = document.createElement('input');
@@ -608,8 +754,27 @@
       input.value = value;
       input.checked = selectedValues.includes(value);
       const text = document.createElement('span');
-      text.textContent = `${art}  ${label}`;
-      choice.append(input, text);
+      text.textContent = art ? `${art}  ${label}` : label;
+      choice.append(input);
+      if (photoCards) {
+        choice.classList.add('myovr-answer-photo');
+        if (photos?.length) {
+          const media=document.createElement('span');
+          media.className='myovr-answer-photo-media';
+          media.setAttribute('aria-hidden','true');
+          if (photos.length>1) media.classList.add('is-pair');
+          for (const photo of photos) {
+            const image=document.createElement('img');
+            image.src='/assets/'+photo;
+            image.alt='';
+            image.decoding='async';
+            media.append(image);
+          }
+          choice.append(media);
+        }
+        text.className='myovr-answer-photo-label';
+      }
+      choice.append(text);
       list.append(choice);
     });
     get('[data-onboarding-next]').textContent = onboardingIndex === onboardingQuestions.length - 1 ? 'Enregistrer mes réponses' : 'Continuer';
@@ -617,31 +782,27 @@
 
   async function completeOnboardingStep() {
     const item = onboardingQuestions[onboardingIndex];
+    if (get('[data-onboarding-next]').disabled) return;
     if (item.fields || item.field) {
-      if (item.key === 'home_address') {
-        const value = get('#onboarding-home-address').value.trim();
-        if (value) {
-          const { error } = await client.from('profiles').update({ home_address: value }).eq('id', activeUser.id);
-          if (error) { get('#onboarding-error').textContent = error.message || 'Adresse non enregistrée.'; return; }
-          const homeInput = get('#onboarding-home-address');
-          const { data: existingHome, error: existingHomeError } = await client.from('customer_favorite_addresses').select('id').eq('user_id', activeUser.id).eq('category', 'home').limit(1).maybeSingle();
-          if (existingHomeError) { get('#onboarding-error').textContent = existingHomeError.message; return; }
-          const homeRecord = { user_id: activeUser.id, label: 'Mon domicile', category: 'home', address: value, longitude: homeInput.dataset.lon ? Number(homeInput.dataset.lon) : null, latitude: homeInput.dataset.lat ? Number(homeInput.dataset.lat) : null };
-          const { error: homeError } = existingHome
-            ? await client.from('customer_favorite_addresses').update(homeRecord).eq('user_id', activeUser.id).eq('id', existingHome.id)
-            : await client.from('customer_favorite_addresses').insert(homeRecord);
-          if (homeError) { get('#onboarding-error').textContent = homeError.message; return; }
-          get('#customer-home-address').value = value;
-          window.dispatchEvent(new CustomEvent('myovr:profile-updated', { detail: { profile: { home_address: value } } }));
-          window.dispatchEvent(new CustomEvent('myovr:addresses-updated'));
-        }
-        onboardingAnswers.home_address = value;
-      } else {
-        onboardingAnswers[item.key] = Object.fromEntries(item.fields.map(([name]) => [name, get(`[name="onboarding-${name}"]`).value.trim()]));
-      }
-      const next = get('[data-onboarding-next]'); next.disabled = true;
+      const next=get('[data-onboarding-next]');
+      next.disabled=true;
       try {
-        await savePreferences({ onboarding_answers: onboardingAnswers });
+        const home=item.key==='home_address';
+        const homeInput=home ? get('#onboarding-home-address') : null;
+        onboardingAnswers[item.key]=home ? homeInput.value.trim()
+          : Object.fromEntries(item.fields.map(([name])=>[name,get(`[name="onboarding-${name}"]`).value.trim()]));
+        await savePreferences({onboarding_answers:onboardingAnswers});
+        const requested=home ? {p_refresh_home:true,p_latitude:homeInput.dataset.lat?Number(homeInput.dataset.lat):null,p_longitude:homeInput.dataset.lon?Number(homeInput.dataset.lon):null} : {p_refresh_vehicle:true};
+        const synced=await reuseQuestionnaireProfile(requested);
+        if (home && synced?.home_address) {
+          get('#customer-home-address').value=synced.home_address;
+          window.dispatchEvent(new CustomEvent('myovr:profile-updated',{detail:{profile:{home_address:synced.home_address}}}));
+          await loadOwnedRecords('address');
+          window.dispatchEvent(new CustomEvent('myovr:addresses-updated'));
+        } else if(!home && synced?.vehicle_id) {
+          await loadOwnedRecords('vehicle');
+          window.dispatchEvent(new CustomEvent('myovr:vehicles-updated'));
+        }
         if (onboardingIndex < onboardingQuestions.length - 1) { onboardingIndex += 1; renderOnboardingQuestion(); }
         else { await savePreferences({ onboarding_answers: onboardingAnswers, onboarding_completed_at: new Date().toISOString() }); get('#customer-onboarding').hidden = true; say('Merci, vos préférences ont été enregistrées.'); }
       } catch (error) { get('#onboarding-error').textContent = error.message || 'Vos réponses n’ont pas pu être enregistrées.'; }
@@ -658,8 +819,20 @@
     next.disabled = true;
     try {
       const patch = { onboarding_answers: onboardingAnswers };
+      if(item.key==='main_service' || item.key==='valet_gender') {
+        patch.profile_settings={...(customerPreferences?.profile_settings || {})};
+        const field=item.key==='main_service'?'preferred_service':'valet_gender';
+        const value=item.key==='main_service'?({return_with_client:'personal_return',vehicle_only:'vehicle_only',both:'both',unknown:'unknown'}[selected[0]]):selected[0];
+        patch.profile_settings[field]=value;
+      }
       if (onboardingIndex === onboardingQuestions.length - 1) patch.onboarding_completed_at = new Date().toISOString();
       await savePreferences(patch);
+      const form=get('#myovr-preferences-form');
+      if(form && patch.profile_settings) {
+        for(const name of ['preferred_service','valet_gender']) {
+          if(patch.profile_settings[name]) form.elements[name].value=patch.profile_settings[name];
+        }
+      }
       if (onboardingIndex < onboardingQuestions.length - 1) {
         onboardingIndex += 1;
         renderOnboardingQuestion();
@@ -671,13 +844,23 @@
     finally { next.disabled = false; }
   }
 
+  const myovrGoogleIdentity = user => Array.isArray(user?.identities) ? user.identities.find(identity=>identity?.provider==="google") : null;
+  let googleLinkUnavailable = false;
+  function showGoogleFeedback(message = '') {
+    const feedback=get('[data-myovr-google-feedback]');
+    if (feedback) {
+      feedback.textContent=message;
+      feedback.hidden=!message;
+    }
+  }
+
   async function initializeDashboard(user, profile) {
     const preserveDashboard = !dashboard.hidden && activeUser?.id === user.id;
     activeUser = user;
     const verifiedAddress=get("[data-myovr-verified-email]"),currentConnection=get("[data-myovr-current-session]");
     if(verifiedAddress)verifiedAddress.textContent=(user.email_confirmed_at||user.confirmed_at)&&user.email?"Adresse vérifiée : "+user.email:"Adresse e-mail non vérifiée.";
     if(currentConnection)currentConnection.textContent="Session myOVR ouverte sur ce navigateur.";
-    const googleIdentity=Array.isArray(user.identities) ? user.identities.find(identity=>identity.provider==="google") : null;
+    const googleIdentity=myovrGoogleIdentity(user);
     const googleLinked=Boolean(googleIdentity);
     const googleData=googleIdentity?.identity_data || {};
     const googleDisplayName=googleData.full_name || googleData.name || [googleData.given_name,googleData.family_name].filter(x=>typeof x==='string').join(' ');
@@ -694,9 +877,12 @@
     fillGoogleInfo('email',googleEmail);
     getAll("[data-myovr-google-method]").forEach((node) => {
       node.hidden=false;
-      node.textContent=googleLinked?"Google est associé à ce compte.":"Associez Google pour vous connecter à ce compte myOVR.";
+      node.textContent=googleLinked?"Google est associé à ce compte.":googleLinkUnavailable
+        ?"L’association d’un compte Google n’est pas disponible pour le moment."
+        :"Aucun compte Google associé.";
     });
-    if (get('[data-myovr-google-link]')) get('[data-myovr-google-link]').hidden=googleLinked;
+    if (get('[data-myovr-google-link]')) get('[data-myovr-google-link]').hidden=googleLinked || googleLinkUnavailable;
+    if (googleLinked) showGoogleFeedback();
 
 
     root.classList.add('is-dashboard-active');
@@ -726,6 +912,13 @@
     const { data: preferences, error: settingsError } = await client.from('customer_preferences').select('*').eq('user_id', user.id).single();
     if (settingsError) throw settingsError;
     customerPreferences = preferences;
+    try {
+      const synced=await reuseQuestionnaireProfile();
+      if(synced?.home_address) {
+        profile={...profile,home_address:synced.home_address};
+        get('#customer-home-address').value=synced.home_address;
+      }
+    } catch { /* The saved profile remains available; this reconciliation can retry next session. */ }
     renderQuestionnaireAvailability();
     applyTheme(preferences.appearance_theme);
     applyCommunicationConsent(preferences);
@@ -754,8 +947,7 @@
     if (pendingGoogleLink) sessionStorage.removeItem('myovr-google-link-return');
     if (pendingGoogleLink === user.id) {
       navigateDashboard('profile');
-      const feedback=get('[data-myovr-google-feedback]');
-      if (feedback) feedback.textContent=googleLinked?'Compte Google associé.':'La liaison Google n’a pas été confirmée.';
+      if (!googleLinked) showGoogleFeedback('La liaison Google n’a pas été confirmée.');
     } else if (!preserveDashboard) {
       navigateDashboard(bookingIntent ? 'booking' : (requestedViewExists || profilePanes.includes(initialView) || Object.hasOwn(preferenceHeadings, initialView) ? initialView : 'overview'));
     }
@@ -1080,11 +1272,16 @@
         if (last && Number.isFinite(last.getTime())) copy.append(sessionText('small', 'Dernière connexion ou vérification : ' + formatter.format(last)));
         if (record.ip_range) copy.append(sessionText('small', 'Réseau IP : ' + record.ip_range));
         row.append(copy);
-        if (record.current_session) row.append(sessionText('strong', 'Session actuelle'));
-        else {
-          const button = sessionText('button','Déconnecter');
-          button.type='button'; button.className='myovr-button myovr-button-secondary';
+        if (record.current_session) {
+          const current = sessionText('strong', 'Session actuelle');
+          current.className='myovr-session-current';
+          row.append(current);
+        } else if (record.current_session === false && record.id) {
+          const button = document.createElement('button');
+          button.type='button'; button.className='myovr-button myovr-button-secondary myovr-session-revoke';
           button.setAttribute('aria-label','Déconnecter la session ' + label);
+          button.title='Déconnecter cette session';
+          button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/></svg>';
           button.addEventListener('click', () => disconnectOtherSessions(button, record.id));
           row.append(button);
         }
@@ -1309,23 +1506,30 @@
   }));
 
   get('[data-myovr-google-link]')?.addEventListener('click', async (event) => {
-    const button=event.currentTarget, feedback=get('[data-myovr-google-feedback]');
-    if (!activeUser || button.disabled) return;
+    const button=event.currentTarget;
+    if (!activeUser || button.disabled || button.hidden || googleLinkUnavailable || myovrGoogleIdentity(activeUser)) return;
     button.disabled=true;
     try {
       sessionStorage.setItem('myovr-google-link-return',activeUser.id);
-      if (feedback) feedback.textContent='Ouverture de Google…';
+      showGoogleFeedback('Ouverture de Google…');
       const { error } = await client.auth.linkIdentity({
         provider:'google', options:{redirectTo:new URL('/espace-personnel.html',location.origin).href}
       });
       if (error) throw error;
     } catch (error) {
       sessionStorage.removeItem('myovr-google-link-return');
-      if (feedback) feedback.textContent=error?.code === 'manual_linking_disabled'
-        ? 'La liaison Google n’est pas encore activée pour myOVR.'
-        : error?.code === 'identity_already_exists'
-        ? 'Ce compte Google est déjà associé à un autre compte.'
-        : 'Impossible d’associer Google pour le moment. Réessayez.';
+      if (error?.code === 'manual_linking_disabled') {
+        googleLinkUnavailable=true;
+        button.hidden=true;
+        getAll('[data-myovr-google-method]').forEach(node => {
+          node.textContent='L’association d’un compte Google n’est pas disponible pour le moment.';
+        });
+        showGoogleFeedback();
+      } else {
+        showGoogleFeedback(error?.code === 'identity_already_exists'
+          ? 'Ce compte Google est déjà associé à un autre compte.'
+          : 'Impossible d’associer Google pour le moment. Réessayez.');
+      }
     } finally { button.disabled=false; }
   });
   const passwordDialog = get('#myovr-password-dialog');

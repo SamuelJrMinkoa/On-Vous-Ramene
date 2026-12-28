@@ -155,3 +155,29 @@
 #account-dashboard .myovr-settings-index .myovr-settings-tile:hover {background:transparent;color:var(--title-tabs-marker)}
 #account-dashboard .myovr-settings-index .myovr-settings-icon {display:none}
 #account-dashboard .myovr-settings-index .myovr-settings-tile-copy>span {color:var(--title-tabs-text)}
+
+#account-dashboard :is([data-myovr-google-link],[data-myovr-google-feedback],[data-myovr-google-info],[data-myovr-google-name-row],[data-myovr-google-email-row])[hidden] {display:none!important}
+#account-dashboard .myovr-google-heading {display:flex;align-items:center;gap:9px}
+#account-dashboard .myovr-google-mark {display:block;width:20px;height:20px;flex:0 0 20px}
+
+#account-dashboard .myovr-session-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+#account-dashboard .myovr-session-row>div {min-width:0;overflow-wrap:anywhere}
+#account-dashboard .myovr-session-current {grid-column:1;font-size:.92em}
+#account-dashboard .myovr-session-revoke {display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;border-color:var(--line)}
+#account-dashboard .myovr-session-revoke svg {width:21px;height:21px}
+#account-dashboard .myovr-session-revoke:hover {border-color:currentColor}
+#account-dashboard .myovr-questionnaire-responses dl {display:grid;gap:12px;margin:12px 0 0}
+#account-dashboard .myovr-questionnaire-responses dl:empty {display:none}
+#account-dashboard .myovr-questionnaire-responses dl div {padding-top:10px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#account-dashboard .myovr-questionnaire-responses dt {font-weight:750}
+#account-dashboard .myovr-questionnaire-responses dd {margin:3px 0 0;color:var(--muted)}
+#account-dashboard [data-myovr-questionnaire-empty][hidden] {display:none!important}
+#account-dashboard .myovr-tips-grid .myovr-service-art {overflow:hidden;min-width:0}
+#account-dashboard .myovr-tips-grid .myovr-service-art img {display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+#account-dashboard .myovr-tip-article>img {display:block;width:100%;max-width:640px;height:clamp(150px,33vw,285px);object-fit:cover;border-radius:12px}
+#account-dashboard .myovr-tip-longform {max-width:780px;padding:clamp(17px,4vw,36px);line-height:1.6}
+#account-dashboard .myovr-tip-longform>img {max-width:none}
+#account-dashboard .myovr-tip-longform p {margin:.3rem 0 1.1rem;line-height:1.65}
+#account-dashboard .myovr-tip-longform h2 {margin:1.2rem 0 .35rem;font-size:clamp(1.05rem,3vw,1.35rem)}
+#account-dashboard .myovr-tip-lead {font-weight:650;margin-top:.85rem!important}
+#account-dashboard .myovr-tip-cta-copy {border-top:1px solid var(--line);padding-top:1rem;font-weight:650}
