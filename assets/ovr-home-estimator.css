@@ -14,44 +14,76 @@
   position:relative;
   isolation:isolate;
 }
-#estimateur-course[data-layout="myovr"] .route-sim-heading {margin:0 0 7px}
+#estimateur-course[data-layout="myovr"] .route-sim-heading {margin:0 0 clamp(12px,2.4vw,27px)}
+#estimateur-course[data-layout="myovr"] .route-sim-heading .eyebrow {
+  margin-bottom:11px;
+  color:#90ebff;
+  font-size:clamp(.76rem,1.3vw,.93rem);
+  font-weight:800;
+}
 #estimateur-course[data-layout="myovr"] .route-form-floating {
   position:relative;
   inset:auto;
   z-index:8;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
   width:100%;
-  gap:10px;
-  padding:14px;
-  border:1px solid var(--estimate-border);
-  border-radius:17px;
-  color:var(--estimate-ink);
-  background:var(--estimate-surface);
+  gap:12px clamp(16px,2.6vw,32px);
+  margin:0 0 clamp(9px,1.8vw,20px);
+  padding:0;
+  border:0;
+  border-radius:0;
+  color:#fff;
+  background:transparent;
   box-shadow:none;
   backdrop-filter:none;
 }
-#estimateur-course[data-layout="myovr"] .route-form-floating :is(label,input) {color:var(--estimate-ink)}
-#estimateur-course[data-layout="myovr"] .route-form-floating label {font-size:13px;font-weight:750}
-#estimateur-course[data-layout="myovr"] .route-form-floating input {
-  min-width:0;
-  min-height:44px;
-  padding-left:12px;
-  border:1px solid var(--estimate-border);
-  background:var(--estimate-input);
-  font-size:16px;
+#estimateur-course[data-layout="myovr"] .route-form-floating .address-field {min-width:0;gap:8px;align-content:start}
+#estimateur-course[data-layout="myovr"] .route-form-floating label {
+  color:#fff;
+  font:800 clamp(1.19rem,2vw,1.48rem)/1.2 var(--font-display);
+  letter-spacing:-.02em;
 }
-#estimateur-course[data-layout="myovr"] .route-form-floating .address-field:not(:has(.route-geolocate)) input {padding-right:12px}
-#estimateur-course[data-layout="myovr"] .route-form-floating input::placeholder {color:#766789}
-#estimateur-course[data-layout="myovr"] .route-form-floating input:focus {border-color:#7028e8;outline:2px solid #7028e826}
-#estimateur-course[data-layout="myovr"] .route-form-floating .route-geolocate {top:25px;right:5px;width:40px;height:40px}
-#estimateur-course[data-layout="myovr"] :is(.address-hint,.route-privacy-note,.route-status) {color:var(--estimate-muted);font-size:12px}
-#estimateur-course[data-layout="myovr"] .route-status:empty {display:none}
-#estimateur-course[data-layout="myovr"] .route-status[data-type="error"] {color:#962b54}
-#estimateur-course[data-layout="myovr"] .route-status[data-type="success"] {color:#351078}
-#estimateur-course[data-layout="myovr"] .route-form-floating .address-suggestions {
-  top:calc(100% - 17px);
-  max-height:190px;
-  border-color:var(--estimate-border);
+#estimateur-course[data-layout="myovr"] .route-form-floating input {
+  width:100%;
+  min-width:0;
+  min-height:62px;
+  padding:12px 64px 12px 16px;
+  border:2px solid #8cc7f7;
+  border-radius:15px;
+  color:#142741;
   background:#fff;
+  box-shadow:0 5px 16px #08163238;
+  font-size:clamp(1.0625rem,1.6vw,1.18rem);
+  font-weight:650;
+}
+#estimateur-course[data-layout="myovr"] .route-form-floating #route-destination {
+  padding-right:16px;
+  background:#e9f5ff;
+}
+#estimateur-course[data-layout="myovr"] .route-form-floating input::placeholder {color:#465f7c}
+#estimateur-course[data-layout="myovr"] .route-form-floating input:focus {border-color:#6ad7fa;outline:3px solid #6ad7fa88;outline-offset:2px}
+#estimateur-course[data-layout="myovr"] .route-form-floating .route-geolocate {
+  top:calc(clamp(1.19rem,2vw,1.48rem) * 1.2 + 17px);
+  right:9px;
+  width:44px;
+  height:44px;
+  color:#174b81;
+  background:#e4f2ff;
+}
+#estimateur-course[data-layout="myovr"] .route-form-floating .route-geolocate:hover {background:#d0eaff}
+#estimateur-course[data-layout="myovr"] :is(.address-hint,.route-privacy-note,.route-status) {color:#d8eaff;font-size:.81rem;line-height:1.45}
+#estimateur-course[data-layout="myovr"] .route-form-floating :is(.route-privacy-note,.route-status) {grid-column:1/-1;margin:0}
+#estimateur-course[data-layout="myovr"] .route-status:empty {display:none}
+#estimateur-course[data-layout="myovr"] .route-status[data-type="error"] {color:#ffd2e6}
+#estimateur-course[data-layout="myovr"] .route-form-floating .address-suggestions {
+  top:calc(clamp(1.19rem,2vw,1.48rem) * 1.2 + 74px);
+  max-height:218px;
+  border-color:#8cc7f7;
+  background:#fff;
+}
+@media (max-width:720px) {
+  #estimateur-course[data-layout="myovr"] .route-form-floating {grid-template-columns:minmax(0,1fr);row-gap:16px}
 }
 #estimateur-course[data-layout="myovr"] .route-map-wrap {
   height:clamp(285px,52vh,510px);
@@ -177,8 +209,11 @@
 #estimateur-course[data-layout="myovr"] .route-sim-heading h2 {
   margin-bottom:0;
   color:#fff;
-  font-size:clamp(20px,3vw,27px);
-  letter-spacing:-.02em;
+  font-size:clamp(2rem,4.6vw,3.8rem);
+  line-height:1.06;
+  font-weight:850;
+  letter-spacing:-.045em;
+  text-wrap:balance;
 }
 #estimateur-course[data-layout="myovr"] .address-hint {overflow-wrap:anywhere}
 #estimateur-course[data-layout="myovr"] .route-home-address-summary {
