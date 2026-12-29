@@ -56,7 +56,7 @@
 #estimateur-course[data-layout="myovr"] .route-map-wrap {
   height:clamp(285px,52vh,510px);
   min-height:0;
-  border:1px solid #e4d8f36e;
+  border:1px solid var(--estimate-border);
   border-radius:18px;
   background:#151c26;
   box-shadow:none;
@@ -65,25 +65,33 @@
 #estimateur-course[data-layout="myovr"] .route-map-placeholder {color:#eef7ff;background:#151c26}
 #estimateur-course[data-layout="myovr"] .route-map-placeholder :is(small,span) {color:#c4dfef}
 #estimateur-course[data-layout="myovr"] .route-map-logo {
-  inset:15px 64px auto auto;
+  inset:15px 68px auto auto;
   width:98px;
-  height:44px;
+  height:56px;
+  z-index:4;
+  padding:5px 7px;
+  border:1px solid #3510781a;
+  border-radius:12px;
+  background:#ffffffeb;
+  box-shadow:0 5px 18px #1017281f;
 }
 #estimateur-course[data-layout="myovr"] .route-map-label {
   position:absolute;
   z-index:4;
-  top:15px;
-  left:15px;
-  padding:7px 10px;
-  border:1px solid #ffffff50;
-  border-radius:10px;
-  background:#121c2bea;
+  top:12px;
+  left:12px;
+  padding:6px 10px;
+  border:1px solid #6f9abc;
+  border-radius:8px;
+  background:#10294b;
   color:#fff;
-  font:800 13px/1.2 var(--font-display);
+  font:750 .82rem/1.2 var(--font-display);
   pointer-events:none;
+  user-select:none;
+  white-space:nowrap;
 }
-#estimateur-course[data-layout="myovr"] .route-map .maplibregl-ctrl-top-right {top:9px;right:8px}
-#estimateur-course[data-layout="myovr"] .route-map-recenter {inset:auto auto 12px 12px;width:44px;height:44px}
+#estimateur-course[data-layout="myovr"] .route-map .maplibregl-ctrl-top-right {top:0;right:0}
+#estimateur-course[data-layout="myovr"] .route-map-recenter {inset:auto auto 12px 12px;width:44px;height:44px;z-index:6;border:1px solid #d9deea;border-radius:9px;box-shadow:0 3px 10px #00000026}
 #estimateur-course[data-layout="myovr"] .route-attribution-note {
   position:static;
   justify-self:end;
@@ -130,6 +138,9 @@
 #estimateur-course[data-layout="myovr"] .route-home-ineligible {grid-area:message;margin:5px 0 0;color:#ffdfec;font-size:.94rem}
 #estimateur-course[data-layout="myovr"] .route-result-floating .route-booking {
   grid-area:action;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
   justify-self:end;
   display:inline-flex;
   align-items:center;
@@ -153,8 +164,7 @@
 }
 @media (max-width:720px) {
   #estimateur-course[data-layout="myovr"] .route-map-wrap {height:clamp(250px,43svh,390px)}
-  #estimateur-course[data-layout="myovr"] .route-map-logo {inset:12px 53px auto auto;width:80px;height:39px}
-  #estimateur-course[data-layout="myovr"] .route-map-label {top:12px;left:10px;font-size:12px}
+  #estimateur-course[data-layout="myovr"] .route-map-logo {inset:12px 53px auto auto;width:54px;height:48px;padding:3px}
   #estimateur-course[data-layout="myovr"] .route-result-floating:not([hidden]) {
     grid-template-columns:minmax(0,1fr);
     grid-template-areas:"label" "price" "stats" "message" "action";
@@ -199,7 +209,7 @@
 }
 #estimateur-course[data-layout="myovr"] .route-map-marker-end {background:#1b9c68}
 #estimateur-course[data-layout="myovr"] .route-map-marker > span {transform:none}
-#estimateur-course[data-layout="myovr"] .route-car-marker {width:27px;height:42px}
+#estimateur-course[data-layout="myovr"] .route-car-marker {width:27px;height:42px;filter:drop-shadow(0 2px 3px #000b)}
 #estimateur-course[data-layout="myovr"] .route-car-marker img {display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 @media (max-width:720px) {
   #estimateur-course[data-layout="myovr"] {scroll-margin-top:calc(78px + env(safe-area-inset-top,0px))}
@@ -207,4 +217,21 @@
     grid-template-areas:"label" "price" "stats" "addresses" "message" "action";
   }
   #estimateur-course[data-layout="myovr"] .route-home-address-summary {grid-template-columns:1fr}
+}
+
+#estimateur-course[data-layout="myovr"] .route-booking::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(110deg,transparent 35%,#ffffffa6 49%,transparent 63%);
+  animation:ovr-home-estimate-glint 5s ease-in-out infinite;
+}
+@keyframes ovr-home-estimate-glint {
+  0%,64% {transform:translateX(-110%)}
+  87%,100% {transform:translateX(110%)}
+}
+@media (prefers-reduced-motion:reduce) {
+  #estimateur-course[data-layout="myovr"] .route-booking::before {animation:none;display:none}
 }

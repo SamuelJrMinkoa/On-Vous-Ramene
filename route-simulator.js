@@ -497,8 +497,8 @@
         if (source) source.setData(sourceData);
         else {
           this.map.addSource("ovr-route", { type: "geojson", data: sourceData });
-          this.map.addLayer({ id: "ovr-route-casing", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": this.myovrLayout ? "#101f2e" : "#210B4D", "line-width": 10, "line-opacity": .9 } });
-          this.map.addLayer({ id: "ovr-route-line", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": this.myovrLayout ? "#6deaf4" : "#35E7F2", "line-width": 5, "line-opacity": .95 } });
+          this.map.addLayer({ id: "ovr-route-casing", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": this.myovrLayout ? "#101f2e" : "#210B4D", "line-width": this.myovrLayout ? 9 : 10, "line-opacity": this.myovrLayout ? .94 : .9 } });
+          this.map.addLayer({ id: "ovr-route-line", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": this.myovrLayout ? "#6deaf4" : "#35E7F2", "line-width": this.myovrLayout ? 4.5 : 5, "line-opacity": this.myovrLayout ? .98 : .95 } });
         }
       };
       if (!this.mapReady) this.map.once("load", apply); else apply();
@@ -523,7 +523,7 @@
             bottom: 24,
             left: Math.ceil(Math.max(formRect.right, resultRect.right) - mapRect.left + 18),
           };
-      this.map.fitBounds(bounds, { padding, maxZoom: 14, duration: reducedMotion.matches ? 0 : 900 });
+      this.map.fitBounds(bounds, { padding, maxZoom: 14, duration: reducedMotion.matches ? 0 : this.myovrLayout ? 650 : 900 });
       this.setPoint("ovr-start", origin.coordinates, "D", "Départ");
       this.setPoint("ovr-end", destination.coordinates, "A", "Arrivée");
       this.animateCar(route.geometry.coordinates);
@@ -542,17 +542,12 @@
     }
 
     animateCar(coords) {
+      if (this.myovrLayout) return this.animateMyovrCar(coords);
       this.carMarker?.remove();
       const car = document.createElement("div");
       car.className = "route-car-marker";
       car.setAttribute("aria-label", "Véhicule OVR sur l’itinéraire");
       car.innerHTML = `<svg viewBox="0 0 34 56" aria-hidden="true"><path d="m8 47-3-7V18l3-9c.7-2.2 2.1-3.5 4.4-3.5h9.2c2.3 0 3.7 1.3 4.4 3.5l3 9v22l-3 7z" fill="#7028E8" stroke="#fff" stroke-width="2"/><path d="m9 18 2.5-8h10l2.5 8v9H9z" fill="#35E7F2"/><path d="M6 18h4v7H6m18-7h4v7h-4m-18 13h4v7H6m18-7h4v7h-4" fill="#210B4D" stroke="#fff" stroke-width="1.5"/><text x="17" y="34" text-anchor="middle" font-size="6" font-weight="900" fill="#fff">OVR</text></svg>`;
-      if (this.myovrLayout) {
-        const image = document.createElement("img");
-        image.src = "/assets/myovr-route-car.svg";
-        image.alt = "";
-        car.replaceChildren(image);
-      }
       this.carMarker = new this.maplibre.Marker({ element: car, anchor: "center", rotationAlignment: "map" }).setLngLat(coords[0]).addTo(this.map);
       if (reducedMotion.matches || coords.length < 2) return;
       const cumulative = [0];
@@ -578,6 +573,57 @@
       this.animationFrame = requestAnimationFrame(tick);
     }
 
+    animateMyovrCar(coordinates) {
+      if (!coordinates || coordinates.length < 2 || !this.maplibre) return;
+      if (this.animationFrame) cancelAnimationFrame(this.animationFrame); this.carMarker?.remove();
+      const element = document.createElement('span');
+      element.className = "route-car-marker";
+      element.setAttribute('aria-hidden', 'true');
+      const car = document.createElement('img');
+      car.src = '/assets/myovr-route-car.svg';
+      car.alt = '';
+      element.append(car);
+      const segments = [];
+      let total = 0;
+      for (let i = 1; i < coordinates.length; i++) {
+        const a = coordinates[i - 1], b = coordinates[i];
+        const east = (b[0] - a[0]) * Math.cos((a[1] + b[1]) * Math.PI / 360);
+        const north = b[1] - a[1];
+        const distance = Math.hypot(east, north);
+        if (!distance) continue;
+        segments.push({ a, b, distance, start: total, bearing: Math.atan2(east, north) * 180 / Math.PI });
+        total += distance;
+      }
+      if (!segments.length) return;
+      let rotation = segments[0].bearing;
+      this.carMarker = new this.maplibre.Marker({ element, anchor: 'center', rotationAlignment: 'map' })
+        .setLngLat(coordinates[0]).setRotation(rotation).addTo(this.map);
+      const place = (progress, smooth = true) => {
+        const travelled = progress * total;
+        let low = 0, high = segments.length - 1;
+        while (low < high) {
+          const mid = (low + high) >>> 1;
+          if (segments[mid + 1].start <= travelled) low = mid + 1; else high = mid;
+        }
+        const { a, b, distance, start, bearing } = segments[low];
+        const f = (travelled - start) / distance;
+        const turn = ((bearing - rotation + 180) % 360 + 360) % 360 - 180;
+        rotation = smooth ? rotation + turn * .22 : bearing;
+        this.carMarker.setLngLat([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]).setRotation(rotation);
+      };
+      if (reducedMotion.matches) { place(.5, false); return; }
+      const duration = 18000, started = performance.now();
+      const step = (now) => {
+        if (!this.carMarker || !this.map || !this.isConnected) return;
+        if (reducedMotion.matches) { place(.5, false); car.style.opacity = '1'; this.animationFrame = 0; return; }
+        const progress = ((now - started) % duration) / duration;
+        place(progress, progress > .02);
+        car.style.opacity = String(Math.min(1, progress * 40, (1 - progress) * 40));
+        this.animationFrame = requestAnimationFrame(step);
+      };
+      this.animationFrame = requestAnimationFrame(step);
+    }
+
     renderResult(origin, destination, route) {
       const minutes = route.duration / 60;
       const roundedMinutes = Math.ceil(minutes);
@@ -597,14 +643,14 @@
       const priceText = `<div class="route-stat"><small>Prix estimatif</small><strong>${quote.label}</strong></div>`;
       if (this.myovrLayout) {
         this.result.innerHTML = `
-          <span class="route-home-amount-label">Montant estimé du trajet</span>
+          <span class="route-home-amount-label">Montant du trajet</span>
           <strong class="route-home-amount">${quote.label}</strong>
           <span class="route-home-metrics">${distance.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km · ${roundedMinutes} min</span>
           <dl class="route-home-address-summary">
             <div><dt>Adresse de départ</dt><dd>${escapeHtml(origin.label)}</dd></div>
             <div><dt>Adresse d’arrivée</dt><dd>${escapeHtml(destination.label)}</dd></div>
           </dl>
-          ${eligible ? `<a class="button button-primary route-booking" data-route-booking href="espace-personnel.html?intent=booking">Réserver mon trajet <span aria-hidden="true">→</span></a>` : `<p class="route-home-ineligible">Notre service ne couvre malheureusement pas encore cette zone.</p>`}
+          ${eligible ? `<a class="button button-primary route-booking" data-route-booking href="espace-personnel.html?intent=booking">Commander la course <span aria-hidden="true">→</span></a>` : `<p class="route-home-ineligible">Notre service ne couvre malheureusement pas encore cette zone.</p>`}
         `;
         this.result.hidden = false;
         return;
