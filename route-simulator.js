@@ -296,13 +296,13 @@
           this.currentLocation = [longitude, latitude];
           state.hint.textContent = "Position détectée. Vérifiez ou corrigez l’adresse avant de calculer.";
           this.closeSuggestions(state);
-          if (!this.map) await this.loadMap();
-          if (this.map) {
-            this.map.easeTo({ center: this.currentLocation, zoom: 15, duration: reducedMotion.matches ? 0 : 650 });
-            this.setCurrentPosition(this.currentLocation);
-          }
           this.showStatus("Adresse de départ renseignée depuis votre position. Vous pouvez la corriger manuellement.", "success");
           this.calculate();
+          void this.loadMap().then(() => {
+            if (!this.map || !this.currentLocation || this.selectedAddresses.destination) return;
+            this.map.easeTo({ center: this.currentLocation, zoom: 15, duration: reducedMotion.matches ? 0 : 650 });
+            this.setCurrentPosition(this.currentLocation);
+          }).catch(() => { /* The address is usable without map rendering. */ });
         } catch (error) {
           state.hint.textContent = error.message || "La position n’a pas pu être convertie en adresse. Vous pouvez saisir l’adresse manuellement.";
           this.showStatus(state.hint.textContent, "error");
@@ -334,7 +334,6 @@
         placeholder.innerHTML = `<span aria-hidden="true">⌖</span><strong>Carte momentanément indisponible</strong><small>${message}</small>`;
         placeholder.classList.add("is-error");
       }
-      this.showStatus(message, "error");
     }
 
     addRecenterControl() {
@@ -375,10 +374,10 @@
         this.addRecenterControl();
         this.map.on("load", () => { this.mapReady = true; this.mapNode.classList.add("is-loaded"); if (this.currentLocation) this.setCurrentPosition(this.currentLocation); });
         this.map.on("error", (event) => {
-          if (event.error?.status === 401 || event.error?.status === 403) this.showStatus("La clé cartographique est refusée. Vérifiez-la et autorisez le domaine du site dans Geoapify.", "error");
+          if (event.error?.status === 401 || event.error?.status === 403) this.showMapError("Vous pouvez toujours estimer votre trajet et le réserver sans afficher la carte.");
         });
       } catch (error) {
-        this.showMapError("Le fond de carte n’a pas pu être initialisé. Vérifiez la connexion et le chargement de MapLibre.");
+        this.showMapError("Vous pouvez toujours estimer votre trajet et le réserver sans afficher la carte.");
       }
     }
 
@@ -411,14 +410,24 @@
       this.showStatus("Calcul de votre itinéraire…", "info");
       this.mapNode.classList.add("is-calculating");
       try {
-        await loadRoutePricing();
-        if (!this.map) await this.loadMap();
-        if (!this.map) throw new Error("Map not ready");
-        const route = await this.getRoute(origin, destination, apiKey);
+        const mapLoad = this.loadMap();
+        const [, route] = await Promise.all([loadRoutePricing(), this.getRoute(origin, destination, apiKey)]);
         if (sequence !== this.calculationSequence || !this.isConnected) return;
         this.renderResult(origin, destination, route);
-        this.displayRoute(origin, destination, route);
-        this.showStatus("Itinéraire actualisé à partir des données cartographiques.", "success");
+        this.showStatus("Itinéraire calculé. Vous pouvez continuer sans le fond de carte.", "success");
+        void mapLoad.then(() => {
+          if (!this.map || sequence !== this.calculationSequence || !this.isConnected) return;
+          const draw = () => {
+            if (sequence !== this.calculationSequence || !this.isConnected) return;
+            try {
+              this.displayRoute(origin, destination, route);
+              this.showStatus("Itinéraire actualisé à partir des données cartographiques.", "success");
+            } catch {
+              this.showMapError("Vous pouvez toujours estimer votre trajet et le réserver sans afficher la carte.");
+            }
+          };
+          if (this.mapReady) draw(); else this.map.once("load", draw);
+        }).catch(() => { /* The result and booking link are already available. */ });
       } catch (error) {
         if (sequence !== this.calculationSequence) return;
         const message = error instanceof TypeError

@@ -20,7 +20,7 @@
   const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
   const bookingIntent = new URLSearchParams(location.search).get('intent') === 'booking';
   const pendingTripKey = 'ovr-pending-trip';
-  let user, profile, favorites = [], vehicles = [], map, maplibre, points = null;
+  let user, profile, favorites = [], vehicles = [], map, maplibre, mapLoading, points = null;
   let currentLocation = null, currentPositionMarker = null, startMarker = null, endMarker = null, routeCarMarker = null, routeCarFrame = 0;
   let routeController = null, routeTimer = null, routeSequence = 0, realtimeChannel = null;
   let isSubmitting = false, confirmedQuoteCents = null;
@@ -215,8 +215,12 @@
     node.title = title;
     return new maplibre.Marker({ element: node }).setLngLat(coordinates).addTo(map);
   }
-  async function loadMap() {
-    if (map) return;
+  function loadMap() {
+    if (map) return Promise.resolve();
+    if (!mapLoading) mapLoading = initializeMap().finally(() => { mapLoading = null; });
+    return mapLoading;
+  }
+  async function initializeMap() {
     if (!key()) throw new Error('La carte Geoapify n’est pas configurée. Contactez OVR.');
     maplibre = await import('https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.mjs');
     if (!document.querySelector('link[data-myovr-maplibre]')) {
@@ -236,7 +240,7 @@
         if (Number.isFinite(favorite.longitude) && Number.isFinite(favorite.latitude)) marker([favorite.longitude, favorite.latitude], favorite.label, favorite.category);
         else if (favorite.address) resolve(favorite.address).then((point) => marker(point.coordinates, favorite.label, favorite.category)).catch(() => {});
       });
-      if (points?.geometry) drawRoute(points);
+      if (points?.geometry) tryDrawRoute(points);
     });
     map.on('error', (event) => { if ([401, 403].includes(event.error?.status)) note('Geoapify refuse la clé pour la carte. Vérifiez le domaine autorisé.', true); });
   }
@@ -374,7 +378,13 @@
         map.fitBounds(bounds, { padding: Math.max(28, Math.min(64, Math.floor(Math.min(width, height) * .08))), maxZoom: 13, duration: 0 });
       }
     };
-    if (map.isStyleLoaded()) apply(); else map.once('load', apply);
+    if (map.isStyleLoaded()) apply(); else map.once('load', () => {
+      if (points !== route) return;
+      try { apply(); } catch { /* The estimate remains usable without the map. */ }
+    });
+  }
+  function tryDrawRoute(route) {
+    try { drawRoute(route); } catch { /* The estimate remains usable without the map. */ }
   }
   async function calculateRoute(sequence) {
     const result = document.getElementById('myovr-route-result');
@@ -393,7 +403,7 @@
       if (sequence !== routeSequence) return;
       const quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(duration) : null;
       points = { origin: chosen.origin, destination: chosen.destination, geometry: { type: 'LineString', coordinates }, duration, distance, quote, quoteReady: true };
-      drawRoute(points);
+      tryDrawRoute(points);
       document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
       document.getElementById('myovr-booking-estimate').textContent = `${(distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km · ${Math.ceil(duration / 60)} min`;
       const estimateCta = document.getElementById('myovr-estimate-booking-cta');
@@ -424,7 +434,11 @@
         const coordinates = [longitude, latitude];
         inputs.origin.value = result.formatted; chosen.origin = { label: result.formatted, coordinates }; currentLocation = coordinates;
         form.querySelector('[data-suggestions="origin"]').hidden = true;
-        await loadMap(); map.easeTo({ center: coordinates, zoom: 15, duration: 450 }); setCurrentPosition(coordinates); scheduleCalculate();
+        scheduleCalculate();
+        void loadMap().then(() => {
+          if (!map || currentLocation !== coordinates || chosen.destination) return;
+          map.easeTo({ center: coordinates, zoom: 15, duration: 450 }); setCurrentPosition(coordinates);
+        }).catch(() => { /* Location lookup is independent from map rendering. */ });
         note('Position détectée. Vous pouvez corriger le départ si nécessaire.');
       } catch (error) { note(error.message || 'La position n’a pas pu être convertie. Saisissez votre départ manuellement.', true); }
     }, (error) => {
@@ -477,7 +491,8 @@
         button.addEventListener('click', async () => {
           try {
             const located = Number.isFinite(favorite.longitude) && Number.isFinite(favorite.latitude) ? { label: favorite.address, coordinates: [favorite.longitude, favorite.latitude] } : await resolve(favorite.address);
-            inputs[field].value = favorite.address; chosen[field] = located; await loadMap(); marker(located.coordinates, favorite.label, favorite.category); scheduleCalculate();
+            inputs[field].value = favorite.address; chosen[field] = located; scheduleCalculate();
+            void loadMap().then(() => { if (map) marker(located.coordinates, favorite.label, favorite.category); }).catch(() => { /* The saved address is usable without map rendering. */ });
           } catch (error) { note(error.message || 'Cette adresse favorite est introuvable.', true); }
         }); wrap.append(button);
       });
@@ -502,7 +517,7 @@
       inputs.destination.value = profile.home_address;
       try { chosen.destination = await resolve(profile.home_address); } catch { /* The customer can still select another saved address. */ }
     }
-    try { await loadMap(); } catch { /* The map is visual only: address lookup and routing still work. */ }
+    void loadMap().catch(() => { /* The map is visual only: address lookup and routing still work. */ });
     await restorePublicEstimate();
     subscribeBookings();
     updateSubmitState();
@@ -531,7 +546,7 @@
       const amountCents = Number.isFinite(trip.amountCents) ? trip.amountCents : null;
       const quote = amountCents === null ? null : { amountCents, label: `${(amountCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` };
       points = { origin: chosen.origin, destination: chosen.destination, geometry: trip.routeGeometry, duration: trip.durationSeconds, distance: trip.distanceMeters, quote, quoteReady: true };
-      drawRoute(points);
+      tryDrawRoute(points);
       document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
       document.getElementById('myovr-booking-estimate').textContent = `${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km · ${Math.ceil(points.duration / 60)} min`;
       const estimateCta = document.getElementById('myovr-estimate-booking-cta');
