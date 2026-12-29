@@ -1,0 +1,48 @@
+/* Homepage only: the original logo floats over the header, without a filled button. */
+.site-header .header-cta.home-myovr-cta {
+  position:relative;
+  isolation:isolate;
+  min-height:44px;
+  width:auto;
+  padding:0 12px;
+  border:0;
+  border-radius:0;
+  color:inherit;
+  background:none;
+  box-shadow:none;
+  transform:none;
+}
+.site-header .header-cta.home-myovr-cta::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-5px -5px;
+  pointer-events:none;
+  background:radial-gradient(ellipse at center,#fff9 0%,#fffc 24%,#fff5 50%,transparent 73%);
+  opacity:.22;
+  animation:ovr-myovr-halo 4.8s ease-in-out infinite;
+}
+.site-header .header-cta.home-myovr-cta .myovr-header-logo {
+  display:block;
+  width:clamp(100px,10.6vw,152px);
+  height:auto;
+  max-height:unset;
+  object-fit:contain;
+  filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 4px #fffa);
+}
+.site-header .header-cta.home-myovr-cta:focus-visible {
+  outline:2px solid #fff;
+  outline-offset:3px;
+  border-radius:8px;
+}
+@keyframes ovr-myovr-halo {
+  0%,100% {opacity:.18}
+  50% {opacity:.73}
+}
+@media (max-width:700px) {
+  .site-header .header-cta.home-myovr-cta {padding-inline:7px}
+  .site-header .header-cta.home-myovr-cta .myovr-header-logo {width:clamp(104px,33vw,132px)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .site-header .header-cta.home-myovr-cta::before {animation:none;opacity:.38}
+}
