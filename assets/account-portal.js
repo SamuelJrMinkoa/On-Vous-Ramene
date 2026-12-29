@@ -448,6 +448,9 @@
         .eq('user_id', activeUser.id).order('pickup_at', { ascending: false }).limit(50);
       if (error) throw error;
       const rows = data || [];
+      const checkout = window.MyOVRStripeCheckout;
+      const stripeAvailable = rows.some(row=>['pending_validation','under_review'].includes(row.status)) && await checkout?.available(client,ownerId);
+      if (activeUser?.id !== ownerId || chauffeurVersion !== bookingChauffeurVersion) return;
       const historyResult = rows.length
         ? await client.from('customer_booking_status_history').select('booking_id,status,reason,created_at').in('booking_id', rows.map((row) => row.id)).order('created_at', { ascending: true })
         : { data: [], error: null };
@@ -498,7 +501,7 @@
         status.textContent = labels[row.status] || row.status;
         const payment = document.createElement('span');
         payment.className = 'myovr-booking-status payment-' + (row.payment_status || 'due_on_site');
-        payment.textContent = ({ due_on_site: 'Paiement à régler sur place', paid_card_on_site: 'Réglé par carte bancaire', paid_cash_on_site: 'Réglé en espèces', partially_paid: 'Paiement partiel', failed: 'Paiement échoué', authorized: 'Autorisation bancaire', cancelled: 'Paiement annulé', refunded: 'Remboursé' })[row.payment_status] || 'Paiement à régler sur place';
+        payment.textContent = (checkout?.labels[row.payment_status] || ({ due_on_site: 'Paiement à régler sur place', paid_card_on_site: 'Réglé par carte bancaire', paid_cash_on_site: 'Réglé en espèces', partially_paid: 'Paiement partiel', failed: 'Paiement échoué', authorized: 'Autorisation bancaire', cancelled: 'Paiement annulé', refunded: 'Remboursé' })[row.payment_status] || 'Paiement à régler sur place');
         const message = document.createElement('p');
         message.className = 'myovr-booking-client-message';
         message.textContent = messages[row.status] || '';
@@ -514,6 +517,7 @@
           chauffeurCards.get(row.id).push(chauffeur);
           card.append(chauffeur);
         }
+        checkout?.addControls(card,row,client,ownerId,stripeAvailable);
         card.append(updated);
         if (row.status === 'refused' && row.decline_reason) addLine(card, 'Motif du refus', row.decline_reason);
         const disclosure = document.createElement('details');
@@ -526,10 +530,10 @@
         addLine(disclosure, 'Destination', row.destination_label);
         addLine(disclosure, 'Service', row.service_type === 'personal_return' ? 'Prise en charge de moi et de ma voiture' : 'Prise en charge de ma voiture uniquement');
         addLine(disclosure, 'Montant estim\u00e9', amount);
-        addLine(disclosure, 'Moyen de paiement', row.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : row.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'À régler sur place');
-        addLine(disclosure, 'Statut du paiement', ({ due_on_site: 'À régler sur place', paid_card_on_site: 'Réglé par carte bancaire', paid_cash_on_site: 'Réglé en espèces', partially_paid: 'Paiement partiel', failed: 'Paiement échoué', authorized: 'Autorisation bancaire', cancelled: 'Paiement annulé', refunded: 'Remboursé' })[row.payment_status] || 'À régler sur place');
+        addLine(disclosure, 'Moyen de paiement', row.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : row.payment_method === 'cash_on_site' ? 'Espèces sur place' : row.payment_method === 'card_online' ? 'Carte en ligne via Stripe' : 'À régler sur place');
+        addLine(disclosure, 'Statut du paiement', checkout?.labels[row.payment_status] || ({ due_on_site: 'À régler sur place', paid_card_on_site: 'Réglé par carte bancaire', paid_cash_on_site: 'Réglé en espèces', partially_paid: 'Paiement partiel', failed: 'Paiement échoué', authorized: 'Autorisation bancaire', cancelled: 'Paiement annulé', refunded: 'Remboursé' })[row.payment_status] || 'À régler sur place');
         addLine(disclosure, 'Montant encaissé', (Number(row.amount_paid_cents || 0) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €');
-        addLine(disclosure, 'Reste à régler', (Math.max(0, Number(row.estimated_price_cents || 0) - Number(row.amount_paid_cents || 0)) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €');
+        if (row.payment_method !== 'card_online') addLine(disclosure, 'Reste à régler', (Math.max(0, Number(row.estimated_price_cents || 0) - Number(row.amount_paid_cents || 0)) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €');
         if (row.payment_received_at) addLine(disclosure, 'Règlement enregistré le', new Date(row.payment_received_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }));
         if (row.payment_reference) addLine(disclosure, 'Référence de transaction', row.payment_reference);
         (paymentHistory.get(row.id) || []).forEach((payment) => addLine(disclosure, 'Règlement du ' + new Date(payment.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), (payment.amount_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' € · ' + (payment.payment_method === 'card_on_site' ? 'Carte' : 'Espèces') + (payment.reference ? ' · ' + payment.reference : '')));
@@ -562,7 +566,7 @@
         }
         disclosure.append(timeline);
         card.append(disclosure);
-        if (['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(row.status)) {
+        if (row.payment_status !== 'checkout_open' && ['pending_validation', 'under_review', 'requested', 'needs_manual_quote'].includes(row.status)) {
           const cancel = document.createElement('button');
           cancel.type = 'button';
           cancel.className = 'myovr-danger-button';
@@ -934,6 +938,7 @@
     await Promise.all([loadOwnedRecords('vehicle'), loadOwnedRecords('address')]);
     showPendingRoute();
     await loadCustomerBookings();
+    window.MyOVRStripeCheckout?.returnStatus(client,user.id);
     window.OVRMemberFollowup?.start({ client, userId: user.id, scope: 'personal' });
     window.dispatchEvent(new CustomEvent('myovr:ready', { detail: { user, profile, preferences } }));
     const destination = new URLSearchParams(location.hash.slice(1));
