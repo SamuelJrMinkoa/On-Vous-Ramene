@@ -65,6 +65,26 @@
             <p class="route-attribution-note">Itinéraire routier estimatif · Le temps réel peut varier selon la circulation.</p>
           </div>
         </section>`;
+      this.myovrLayout = this.dataset.layout === "myovr";
+      if (this.myovrLayout) {
+        const mapFrame = this.querySelector(".route-map-wrap");
+        const form = this.querySelector(".route-form");
+        const result = this.querySelector(".route-result");
+        mapFrame.before(form, result);
+        mapFrame.after(this.querySelector(".route-attribution-note"));
+        const label = document.createElement("span");
+        label.className = "route-map-label";
+        label.textContent = "Carte myOVR";
+        label.id = "route-home-map-label";
+        this.querySelector(".route-map").setAttribute("aria-labelledby", label.id);
+        this.querySelector(".route-map").removeAttribute("aria-label");
+        mapFrame.append(label);
+        const logo = this.querySelector(".route-map-logo");
+        logo.src = "/assets/myovr_logo_grandpublic.png";
+        logo.alt = "myOVR";
+        logo.width = 2079;
+        logo.height = 693;
+      }
       this.form = this.querySelector("form");
       this.status = this.querySelector(".route-status");
       this.result = this.querySelector(".route-result");
@@ -364,7 +384,7 @@
         this.maplibre = await OvrRouteSimulator.loadMapLibre();
         this.map = new this.maplibre.Map({
           container: this.mapNode,
-          style: `https://maps.geoapify.com/v1/styles/osm-carto/style.json?apiKey=${encodeURIComponent(apiKey)}`,
+          style: `https://maps.geoapify.com/v1/styles/${this.myovrLayout ? "dark-matter" : "osm-carto"}/style.json?apiKey=${encodeURIComponent(apiKey)}`,
           center: MAP_CENTER,
           zoom: 10,
           attributionControl: true,
@@ -470,8 +490,8 @@
         if (source) source.setData(sourceData);
         else {
           this.map.addSource("ovr-route", { type: "geojson", data: sourceData });
-          this.map.addLayer({ id: "ovr-route-casing", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#210B4D", "line-width": 10, "line-opacity": .9 } });
-          this.map.addLayer({ id: "ovr-route-line", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#35E7F2", "line-width": 5, "line-opacity": .95 } });
+          this.map.addLayer({ id: "ovr-route-casing", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": this.myovrLayout ? "#101f2e" : "#210B4D", "line-width": 10, "line-opacity": .9 } });
+          this.map.addLayer({ id: "ovr-route-line", type: "line", source: "ovr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": this.myovrLayout ? "#6deaf4" : "#35E7F2", "line-width": 5, "line-opacity": .95 } });
         }
       };
       if (!this.mapReady) this.map.once("load", apply); else apply();
@@ -483,7 +503,7 @@
       const mapRect = this.map.getContainer().getBoundingClientRect();
       const formRect = this.querySelector(".route-form-floating").getBoundingClientRect();
       const resultRect = this.result.getBoundingClientRect();
-      const padding = mobile
+      const padding = this.myovrLayout ? { top: 44, right: 48, bottom: 52, left: 48 } : mobile
         ? {
             top: Math.ceil(Math.max(24, formRect.bottom - mapRect.top + 18)),
             right: 18,
@@ -561,6 +581,16 @@
         amountCents: quote.amountCents,
       };
       const priceText = `<div class="route-stat"><small>Prix estimatif</small><strong>${quote.label}</strong></div>`;
+      if (this.myovrLayout) {
+        this.result.innerHTML = `
+          <span class="route-home-amount-label">Montant estimé du trajet</span>
+          <strong class="route-home-amount">${quote.label}</strong>
+          <span class="route-home-metrics">${distance.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km · ${roundedMinutes} min</span>
+          ${eligible ? `<a class="button button-primary route-booking" data-route-booking href="espace-personnel.html?intent=booking">Réserver mon trajet <span aria-hidden="true">→</span></a>` : `<p class="route-home-ineligible">Notre service ne couvre malheureusement pas encore cette zone.</p>`}
+        `;
+        this.result.hidden = false;
+        return;
+      }
       this.result.innerHTML = `
         <div class="route-addresses"><p><span>Départ</span>${escapeHtml(origin.label)}</p><p><span>Arrivée</span>${escapeHtml(destination.label)}</p></div>
         <div class="route-stats"><div class="route-stat"><small>Distance routière</small><strong>${distance.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km</strong></div><div class="route-stat"><small>Durée estimée</small><strong>${roundedMinutes} min</strong></div>${priceText}</div>
