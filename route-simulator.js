@@ -67,6 +67,13 @@
         </section>`;
       this.myovrLayout = this.dataset.layout === "myovr";
       if (this.myovrLayout) {
+        const heading = this.querySelector(".route-sim-heading");
+        heading.querySelector(".eyebrow").replaceChildren("ESTIMEZ VOTRE TRAJET");
+        heading.querySelector("h2").textContent = "Où faut-il venir vous chercher ?";
+        heading.querySelector(".route-sim-intro").remove();
+        this.querySelector("#route-origin").placeholder = "Rue, ville ou lieu";
+        this.querySelector("#route-destination").placeholder = "Domicile ou nouvelle adresse";
+        this.querySelector(".route-map-placeholder > span").remove();
         const mapFrame = this.querySelector(".route-map-wrap");
         const form = this.querySelector(".route-form");
         const result = this.querySelector(".route-result");
@@ -287,7 +294,7 @@
       const label = item.formatted || [item.address_line1, item.address_line2].filter(Boolean).join(", ");
       state.input.value = label;
       this.selectedAddresses[state.input.name] = { coordinates: [Number(item.lon), Number(item.lat)], label };
-      state.hint.textContent = "Adresse sélectionnée.";
+      state.hint.textContent = this.myovrLayout ? label : "Adresse sélectionnée.";
       this.closeSuggestions(state);
       this.calculate();
     }
@@ -351,7 +358,7 @@
     showMapError(message) {
       const placeholder = this.querySelector(".route-map-placeholder");
       if (placeholder) {
-        placeholder.innerHTML = `<span aria-hidden="true">⌖</span><strong>Carte momentanément indisponible</strong><small>${message}</small>`;
+        placeholder.innerHTML = `${this.myovrLayout ? "" : '<span aria-hidden="true">⌖</span>'}<strong>Carte momentanément indisponible</strong><small>${message}</small>`;
         placeholder.classList.add("is-error");
       }
     }
@@ -523,13 +530,14 @@
     }
 
     setPoint(id, coordinates, text, label) {
-      this[`${id}Marker`]?.remove();
+      this[id === "ovr-start" ? "startMarker" : "endMarker"]?.remove();
       const node = document.createElement("div");
       node.className = `route-map-marker route-map-marker-${id === "ovr-start" ? "start" : "end"}`;
       const markerText = document.createElement("span");
       markerText.textContent = text;
       node.append(markerText);
       node.setAttribute("aria-label", label);
+      node.title = label;
       this[`${id === "ovr-start" ? "start" : "end"}Marker`] = new this.maplibre.Marker({ element: node, anchor: "center" }).setLngLat(coordinates).addTo(this.map);
     }
 
@@ -539,6 +547,12 @@
       car.className = "route-car-marker";
       car.setAttribute("aria-label", "Véhicule OVR sur l’itinéraire");
       car.innerHTML = `<svg viewBox="0 0 34 56" aria-hidden="true"><path d="m8 47-3-7V18l3-9c.7-2.2 2.1-3.5 4.4-3.5h9.2c2.3 0 3.7 1.3 4.4 3.5l3 9v22l-3 7z" fill="#7028E8" stroke="#fff" stroke-width="2"/><path d="m9 18 2.5-8h10l2.5 8v9H9z" fill="#35E7F2"/><path d="M6 18h4v7H6m18-7h4v7h-4m-18 13h4v7H6m18-7h4v7h-4" fill="#210B4D" stroke="#fff" stroke-width="1.5"/><text x="17" y="34" text-anchor="middle" font-size="6" font-weight="900" fill="#fff">OVR</text></svg>`;
+      if (this.myovrLayout) {
+        const image = document.createElement("img");
+        image.src = "/assets/myovr-route-car.svg";
+        image.alt = "";
+        car.replaceChildren(image);
+      }
       this.carMarker = new this.maplibre.Marker({ element: car, anchor: "center", rotationAlignment: "map" }).setLngLat(coords[0]).addTo(this.map);
       if (reducedMotion.matches || coords.length < 2) return;
       const cumulative = [0];
@@ -586,6 +600,10 @@
           <span class="route-home-amount-label">Montant estimé du trajet</span>
           <strong class="route-home-amount">${quote.label}</strong>
           <span class="route-home-metrics">${distance.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km · ${roundedMinutes} min</span>
+          <dl class="route-home-address-summary">
+            <div><dt>Adresse de départ</dt><dd>${escapeHtml(origin.label)}</dd></div>
+            <div><dt>Adresse d’arrivée</dt><dd>${escapeHtml(destination.label)}</dd></div>
+          </dl>
           ${eligible ? `<a class="button button-primary route-booking" data-route-booking href="espace-personnel.html?intent=booking">Réserver mon trajet <span aria-hidden="true">→</span></a>` : `<p class="route-home-ineligible">Notre service ne couvre malheureusement pas encore cette zone.</p>`}
         `;
         this.result.hidden = false;
