@@ -31,8 +31,9 @@
   <script src="assets/auth-feedback.js" defer></script>
   <script src="assets/ovr-idle-timeout.js" defer></script>
   <script src="assets/ovr-map-config.js" defer></script>
+  <script src="/assets/ovr-route-coverage.js?v=1" defer></script>
   <script src="route-simulator.js" defer></script>
-  <script src="assets/my-ovr-booking.js?v=address-estimate-2" defer></script>
+  <script src="assets/my-ovr-booking.js?v=region-84-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invitation-style-2">
   <script src="assets/myovr-club-events.js?v=invitation-style-2" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
   <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/account-portal.js?v=profil-questionnaire-3" defer></script>
@@ -195,6 +196,7 @@
                       <label>Adresse d&rsquo;arriv&eacute;e<input name="destination" id="myovr-destination" type="search" autocomplete="off" placeholder="Domicile, favori ou nouvelle adresse" required><div class="myovr-suggestions" data-suggestions="destination" role="listbox" hidden></div></label>
                       <div class="myovr-favorite-addresses" data-favorites-for="destination"></div>
                     </div>
+                    <p id="myovr-coverage-notice" role="status" aria-live="polite" hidden style="margin:0;padding:12px 15px;border:1px solid #e8a4bb;border-radius:12px;background:#fff0f5;color:#721b3d;font-weight:750"></p>
                     <div class="myovr-route-result" id="myovr-route-result" role="status" aria-live="polite"><strong class="myovr-map-estimate-label">Montant du trajet</strong><strong class="myovr-route-price" id="myovr-route-price">Estimation</strong><span id="myovr-booking-estimate">Saisissez vos deux adresses</span><button class="myovr-estimate-booking-cta" id="myovr-estimate-booking-cta" type="button" data-myovr-view="booking" hidden>Commander la course <span aria-hidden="true">→</span></button></div>
                     <div class="myovr-map-frame">
                       <span class="myovr-map-label" id="myovr-map-label">Carte myOVR</span>

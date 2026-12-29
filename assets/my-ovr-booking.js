@@ -32,6 +32,18 @@
     node.textContent = text;
     node.classList.toggle('is-error', error);
   };
+  let coverageError = '';
+  const coverageAlert = document.getElementById('myovr-coverage-notice');
+  function showCoverage(text) {
+    coverageError = text;
+    if (!coverageAlert) return;
+    coverageAlert.hidden = !text;
+    coverageAlert.textContent = text;
+  }
+  const checkCoverage = (origin, destination) => window.OVR_ROUTE_COVERAGE?.issue(origin, destination)
+    ?? Promise.resolve('La zone ne peut pas être vérifiée pour le moment. Réessayez.');
+  const locatedAddress = point => window.OVR_ROUTE_COVERAGE?.fromGeoapify(point)
+    ?? { label: point.formatted, coordinates: [Number(point.lon), Number(point.lat)] };
   const message = (text) => {
     const node = document.getElementById('myovr-booking-consent-note');
     if (node) node.textContent = text || '';
@@ -116,6 +128,7 @@
   }
   function bookingIssue(includePayment = true) {
     const items = [
+      [coverageError, tripLink, coverageError],
       [!chosen.origin || !chosen.destination, tripLink, 'Estimez votre trajet sur la carte de l’accueil avant de continuer.'],
       [!points, tripLink, 'L’itinéraire est en cours de calcul ou indisponible. Vérifiez le trajet dans l’accueil.'],
       [!vehicles.length, form.querySelector('[data-myovr-view="vehicles"]'), 'Ajoutez d’abord un véhicule dans « Mes véhicules ».'],
@@ -246,20 +259,21 @@
   }
   async function resolve(text) {
     const url = new URL('https://api.geoapify.com/v1/geocode/search');
-    url.search = new URLSearchParams({ text, apiKey: key(), filter: 'countrycode:fr', lang: 'fr', limit: '1', format: 'json' });
+    url.search = new URLSearchParams({ text, apiKey: key(), bias: 'proximity:3.087,45.777', lang: 'fr', limit: '1', format: 'json' });
     const response = await fetch(url);
     if (!response.ok) throw new Error('Cette adresse ne peut pas être localisée.');
     const point = (await response.json()).results?.[0];
     if (!point) throw new Error('Adresse introuvable.');
-    return { label: point.formatted, coordinates: [Number(point.lon), Number(point.lat)] };
+    return locatedAddress(point);
   }
   function setCurrentPosition(coordinates) {
     currentPositionMarker?.remove();
     const node = document.createElement('span'); node.className = 'myovr-map-marker current-position'; node.setAttribute('aria-label', 'Votre position actuelle');
     currentPositionMarker = new maplibre.Marker({ element: node, anchor: 'center' }).setLngLat(coordinates).addTo(map);
   }
-  function scheduleCalculate() {
-    clearTimeout(routeTimer); routeController?.abort(); routeSequence += 1;
+  async function scheduleCalculate() {
+    clearTimeout(routeTimer); routeController?.abort();
+    const sequence = ++routeSequence;
     points = null; confirmedQuoteCents = null; updateSubmitState();
     const result = document.getElementById('myovr-route-result');
     const estimateCta = document.getElementById('myovr-estimate-booking-cta');
@@ -270,10 +284,16 @@
     if (price) price.textContent = 'Estimation';
     updateSubmitPrice();
     if (estimate) estimate.textContent = 'Saisissez vos deux adresses';
-    if (!chosen.origin || !chosen.destination) { clearRoute(); return; }
+    clearRoute();
+    showCoverage('');
+    if (!chosen.origin && !chosen.destination) return;
+    const issue = await checkCoverage(chosen.origin, chosen.destination);
+    if (sequence !== routeSequence) return;
+    if (issue) { showCoverage(issue); updateSubmitState(); return; }
+    if (!chosen.origin || !chosen.destination) return;
     result?.classList.add('is-calculating');
     if (estimate) estimate.textContent = 'Calcul de l’itinéraire…';
-    routeTimer = setTimeout(() => calculateRoute(routeSequence), 200);
+    routeTimer = setTimeout(() => calculateRoute(sequence), 200);
   }
   function clearRoute() {
     if (routeCarFrame) cancelAnimationFrame(routeCarFrame); routeCarFrame = 0; routeCarMarker?.remove(); routeCarMarker = null;
@@ -462,14 +482,14 @@
         if (!key()) return;
         controller = new AbortController();
         try {
-          const params = new URLSearchParams({ text: input.value.trim(), apiKey: key(), filter: 'countrycode:fr', lang: 'fr', limit: '5' });
+          const params = new URLSearchParams({ text: input.value.trim(), apiKey: key(), bias: 'proximity:3.087,45.777', lang: 'fr', limit: '5' });
           const response = await fetch(`https://api.geoapify.com/v1/geocode/autocomplete?${params}`, { signal: controller.signal });
           if (!response.ok) throw new Error('Suggestions momentanément indisponibles.');
           const data = await response.json(); box.replaceChildren(); if (name === 'origin') addLocationOption(box);
           (data.features || []).forEach((feature) => {
             const point = feature.properties, button = document.createElement('button'); button.type = 'button'; button.role = 'option'; button.textContent = point.formatted;
             button.addEventListener('click', async () => {
-              input.value = point.formatted; chosen[name] = { label: point.formatted, coordinates: [Number(point.lon), Number(point.lat)] }; box.hidden = true;
+              input.value = point.formatted; chosen[name] = locatedAddress(point); box.hidden = true;
               scheduleCalculate();
               if (map && name === 'origin' && currentLocation) setCurrentPosition(currentLocation);
             }); box.append(button);
@@ -518,7 +538,7 @@
       try { chosen.destination = await resolve(profile.home_address); } catch { /* The customer can still select another saved address. */ }
     }
     void loadMap().catch(() => { /* The map is visual only: address lookup and routing still work. */ });
-    await restorePublicEstimate();
+    if (!await restorePublicEstimate()) void scheduleCalculate();
     subscribeBookings();
     updateSubmitState();
   }
@@ -543,6 +563,11 @@
       chosen.destination = { label: trip.destination, coordinates: destinationCoordinates };
       inputs.origin.value = trip.origin;
       inputs.destination.value = trip.destination;
+      const sequence = ++routeSequence;
+      const issue = await checkCoverage(chosen.origin, chosen.destination);
+      if (sequence !== routeSequence) return true;
+      showCoverage(issue);
+      if (issue) { updateSubmitState(); return true; }
       const amountCents = Number.isFinite(trip.amountCents) ? trip.amountCents : null;
       const quote = amountCents === null ? null : { amountCents, label: `${(amountCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` };
       points = { origin: chosen.origin, destination: chosen.destination, geometry: trip.routeGeometry, duration: trip.durationSeconds, distance: trip.distanceMeters, quote, quoteReady: true };

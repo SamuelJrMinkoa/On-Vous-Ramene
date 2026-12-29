@@ -151,6 +151,7 @@
         delete this.selectedAddresses[name];
         this.calculationSequence++;
         this.result.hidden = true;
+        if (this.myovrLayout) { this.showStatus("", "info"); void this.calculate(); }
         this.clearRoute();
         state.controller?.abort();
         this.closeSuggestions(state);
@@ -207,7 +208,7 @@
       state.controller?.abort();
       state.controller = new AbortController();
       state.lastQuery = query;
-      const params = new URLSearchParams({ text: query, apiKey, filter: "countrycode:fr", bias: `proximity:${MAP_CENTER[0]},${MAP_CENTER[1]}`, lang: "fr", limit: "5", format: "json" });
+      const params = new URLSearchParams({ text: query, apiKey, ...(!this.myovrLayout && { filter: "countrycode:fr" }), bias: `proximity:${MAP_CENTER[0]},${MAP_CENTER[1]}`, lang: "fr", limit: "5", format: "json" });
       try {
         const response = await fetch(`https://api.geoapify.com/v1/geocode/autocomplete?${params}`, { signal: state.controller.signal });
         if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Vérifiez la clé Geoapify, l’accès à l’API d’autocomplétion et les domaines autorisés." : response.status === 429 ? "Limite de recherches atteinte. Patientez un instant puis réessayez." : "La recherche d’adresses est momentanément indisponible.");
@@ -293,7 +294,7 @@
       if (!item) return;
       const label = item.formatted || [item.address_line1, item.address_line2].filter(Boolean).join(", ");
       state.input.value = label;
-      this.selectedAddresses[state.input.name] = { coordinates: [Number(item.lon), Number(item.lat)], label };
+      this.selectedAddresses[state.input.name] = this.myovrLayout && window.OVR_ROUTE_COVERAGE ? window.OVR_ROUTE_COVERAGE.fromGeoapify(item, label) : { coordinates: [Number(item.lon), Number(item.lat)], label };
       state.hint.textContent = this.myovrLayout ? label : "Adresse sélectionnée.";
       this.closeSuggestions(state);
       this.calculate();
@@ -426,13 +427,30 @@
       event?.preventDefault();
       const origin = this.selectedAddresses.origin;
       const destination = this.selectedAddresses.destination;
+      const sequence = ++this.calculationSequence;
+      if (this.myovrLayout && (origin || destination)) {
+        this.lastEstimate = null;
+        this.result.hidden = true;
+        this.clearRoute();
+        this.mapNode.classList.remove("is-calculating");
+        const coverage = window.OVR_ROUTE_COVERAGE;
+        const issue = coverage ? await coverage.issue(origin, destination) : 'La zone ne peut pas être vérifiée pour le moment. Réessayez.';
+        if (sequence !== this.calculationSequence || !this.isConnected) return;
+        if (issue) {
+          this.lastEstimate = null;
+          this.result.hidden = true;
+          this.clearRoute();
+          this.mapNode.classList.remove("is-calculating");
+          this.showStatus(issue, "error");
+          return;
+        }
+      }
       if (!origin || !destination) return;
       const apiKey = window.OVR_MAP_CONFIG?.apiKey?.trim();
       if (!apiKey) {
         this.showStatus("Le simulateur n’est pas encore configuré. Réessayez ultérieurement ou réservez directement en ligne.", "error");
         return;
       }
-      const sequence = ++this.calculationSequence;
       this.result.hidden = true;
       this.showStatus("Calcul de votre itinéraire…", "info");
       this.mapNode.classList.add("is-calculating");
