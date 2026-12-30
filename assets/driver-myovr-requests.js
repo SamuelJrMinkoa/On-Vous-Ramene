@@ -37,7 +37,7 @@
     const ring=el("span", "", "driver-live-orbit");
     const halo=el("span", "", "driver-live-halo");
     const mascot=el("img", "", "driver-live-mascot");
-    mascot.src="/assets/quokka-ovr-guide-costume.png"; mascot.alt="";
+    mascot.src="/assets/ovr-live-quokka-thinking.png"; mascot.alt="";
     mascot.width=1024; mascot.height=1535; mascot.decoding="async";
     const dots=el("span", "", "driver-live-dots");
     for(let i=0;i<3;i++)dots.append(el("i"));
@@ -74,6 +74,7 @@
       state: r.state,
       assignedByAdmin: r.assigned_by_admin === true,
       confirmed: ["accepted","in_progress"].includes(r.booking_status),
+      avatarPath: typeof r.customer_avatar_path==="string"&&/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(r.customer_avatar_path)?r.customer_avatar_path:null,
       inProgress: r.booking_status === "in_progress",
       source: r.source === "club" || r.source === "ovr_club" ? "OVR Club" : "myOVR",
       confirmationPending: ["pending_validation", "under_review"].includes(r.booking_status)
@@ -143,12 +144,24 @@
     function followupOpen() {
       return Boolean(document.querySelector("dialog.ovr-member-followup[open]"));
     }
+    const photoUrls=new Map();
+    function releasePortraits(all=false){for(const [node,url] of photoUrls){if(all||!node.isConnected){URL.revokeObjectURL(url);photoUrls.delete(node);}}}
+    function clientPortrait(row){
+      const wrap=el("span","OVR","driver-live-client-portrait");wrap.setAttribute("aria-label","Photo de profil non partagée");
+      if(!row.avatarPath||row.source!=="myOVR")return wrap;
+      const img=el("img");img.alt="Photo de profil du client";const current=life;
+      void client.storage.from("my-ovr-avatars").download(row.avatarPath).then(r=>{
+       if(r.error||!r.data||!active||life!==current||!wrap.isConnected||!rows.some(x=>x.id===row.id&&x.avatarPath===row.avatarPath))return;
+       const url=URL.createObjectURL(r.data);photoUrls.set(img,url);img.onerror=()=>{URL.revokeObjectURL(url);photoUrls.delete(img);wrap.replaceChildren("OVR");};wrap.replaceChildren(img);wrap.removeAttribute("aria-label");img.src=url;
+      }).catch(()=>{});
+      return wrap;
+    }
     function closePopup() {
       if (!ownFullscreen) return;
       if (modal.open) modal.close();
       modalId = null; modalSignature = "";
       modalStatus.textContent = "";
-      modalFields.replaceChildren();
+      modalFields.replaceChildren();releasePortraits();
     }
     function syncPopup() {
       if (!ownFullscreen || !active) return;
@@ -167,7 +180,7 @@
       const sig = JSON.stringify(current);
       if (modalSignature !== sig) {
         const when = current.pickup ? "Prise en charge : " + current.pickup.label : "Horaire de prise en charge non renseigné";
-        modalFields.replaceChildren(el("p",when,"driver-request-popup-time"),routeFor(current),travelFacts(current));
+        modalFields.replaceChildren(clientPortrait(current),el("p",when,"driver-request-popup-time"),routeFor(current),travelFacts(current));releasePortraits();
         if (current.assignedByAdmin) modalFields.prepend(el("p","Attribuée par OVR","driver-request-popup-assign"));
         if (current.confirmationPending) modalFields.append(el("p","Confirmation client en attente","driver-request-confirmation"));
         modalSignature = sig;
@@ -262,7 +275,7 @@
       const result = el("article", "", "myovr-card driver-request-card");
       if (row.state === "accepted") { result.dataset.driverBookingId = row.id; result.tabIndex = -1; }
       const header = el("div", "", "driver-request-card-header");
-      header.append(el("h3", row.reference || "Course "+row.source));
+      const identity=el("div","","driver-live-client-identity");identity.append(clientPortrait(row),el("h3", row.reference || "Course "+row.source));header.append(identity);
       header.append(el("span", row.inProgress ? "Course en cours" : row.assignedByAdmin ? "Attribuée par OVR" : row.state === "accepted" ? "Acceptée" : "Nouvelle demande", "driver-request-chip"));
       if (row.state === "accepted") header.lastElementChild.dataset.state = "accepted";
       result.append(header);
@@ -379,7 +392,7 @@
       if (loading&&!ready) setStatus(message || "Chargement des demandes…");
       else if (rejectedRefresh) setStatus(message ? message + " L’actualisation n’a pas abouti. Réessayez." : "Chargement impossible. Actualisez pour réessayer.");
       else setStatus(message);
-      syncPopup();
+      syncPopup();releasePortraits();
     }
     async function refresh() {
       if (!active) return;
@@ -460,7 +473,7 @@
       if(channel){try{void client.removeChannel(channel);}catch{}channel=null;}
       followupObserver?.disconnect();followupObserver=null;
       closePopup();
-      clearContacts();openedMaps.clear();dismissed.clear();decided.clear();
+      clearContacts();releasePortraits(true);openedMaps.clear();dismissed.clear();decided.clear();
       pending=null;loading=false;queued=false;message="";modalFeedback=null;rejectedRefresh=false;
       rows = [];
       ready = false;

@@ -63,7 +63,10 @@
     const generation=++pictureVersion;
     photo=null;showPreview(null);submit.disabled=true;status.textContent="Préparation de la photo…";
     try{
-      const result=await prepare(selected);
+      if(selected.size>12000000)throw Error("Choisissez une image de moins de 12 Mo.");
+      const cropped=await window.OVRPortraitCrop.open(selected,{theme:"driver",min:400,max:10000});
+      if(!cropped){status.textContent="Sélection annulée.";return;}
+      const result=await prepare(cropped);
       if(stopped||generation!==pictureVersion)return;
       photo=result;showPreview(photo);submit.disabled=false;
       status.textContent="Photo prête à envoyer. OVR vérifiera votre portrait après réception.";

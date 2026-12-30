@@ -58,3 +58,21 @@
 @keyframes ovrLiveMascot {0%,100%{transform:translateY(0) rotate(-3deg);}50%{transform:translateY(-7px) rotate(3deg);}}
 @keyframes ovrLiveDots {0%,60%,100%{opacity:.55;transform:scale(.8);}30%{opacity:1;transform:scale(1.15);}}
 @media(prefers-reduced-motion:reduce){.driver-myovr .driver-live-art *{animation:none!important;}}
+
+/* Live only: the animated waiting state is integrated into the green background. */
+.driver-myovr .driver-live-empty {border:none;background:none;box-shadow:none;color:#f5fff7}
+.driver-myovr .driver-live-empty-title {color:#f5fff7}
+.driver-myovr .driver-live-empty-detail,.driver-myovr .driver-live-empty-paused,.driver-myovr .driver-live-empty-checking {color:#d9f2df}
+.driver-myovr .driver-live-halo {background:#284e3a79;border-color:#76ae88;box-shadow:0 0 25px #9adcaa26,inset 0 0 22px #9adcaa18}
+.driver-myovr .driver-live-orbit {border-color:#44775a;border-top-color:#b4f1c6;border-right-color:#b4f1c6}
+.driver-myovr .driver-live-orbit::after {background:#c9f8d3;box-shadow:0 0 0 4px #78c28c54}
+.driver-myovr .driver-live-dots {background:#2b4939;border-color:#7bb28b}
+.driver-myovr .driver-live-dots i {background:#b4f1c6}
+.driver-myovr #driver-live-feed {background:transparent;border:0;box-shadow:none}
+.driver-myovr #driver-live-feed .driver-feed-heading h2,.driver-myovr #driver-live-feed .myovr-eyebrow {color:#f2fff5}
+.driver-myovr #driver-live-feed .driver-feed-source,.driver-myovr #driver-live-feed-status,.driver-myovr #driver-live-feed .driver-feed-empty {color:#d3edda}
+.driver-myovr #driver-live-feed .driver-request-card .driver-feed-source {color:#315b43}
+.driver-myovr .driver-live-client-identity {display:flex;align-items:center;gap:12px;min-width:0}
+.driver-live-client-portrait{display:inline-grid;place-items:center;overflow:hidden;flex:none;width:50px;height:50px;border-radius:50%;background:#daece0;border:2px solid #9ec7ab;color:#30543d;font-weight:800;font-size:13px}
+.driver-live-client-portrait img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.driver-request-popup .driver-live-client-portrait{width:72px;height:72px;display:grid;margin:10px auto 16px}

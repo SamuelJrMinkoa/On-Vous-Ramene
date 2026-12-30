@@ -1,0 +1,22 @@
+.ovr-crop-dialog{--crop-accent:#6330b2;--crop-text:#25113f;--crop-bg:#f9f5ff;box-sizing:border-box;width:min(550px,calc(100vw - 28px));max-height:calc(100dvh - 28px);border:1px solid #d6c6ed;border-radius:22px;padding:0;background:var(--crop-bg);color:var(--crop-text);font-family:Poppins,Arial,sans-serif;box-shadow:0 20px 70px #08080b66}
+.ovr-crop-dialog[data-theme=driver]{--crop-accent:#265c3c;--crop-text:#153b27;--crop-bg:#f3faf5;border-color:#adcfb7}
+.ovr-crop-dialog[data-theme=club]{--crop-accent:#8c641c;--crop-text:#342713;--crop-bg:#fffaf0;border-color:#d6bb80}
+.ovr-crop-dialog::backdrop{background:#0b0c13b3;backdrop-filter:blur(4px)}
+.ovr-crop-inner{padding:clamp(18px,4vw,27px);display:grid;gap:12px}
+.ovr-crop-inner h2{color:var(--crop-text);font-size:clamp(23px,4vw,30px);font-weight:800;line-height:1.2;margin:0}
+.ovr-crop-inner p{font-size:16px;line-height:1.45;margin:0;color:var(--crop-text)}
+.ovr-crop-canvas{display:block;width:min(270px,64vw);height:auto;aspect-ratio:1;border-radius:50%;border:3px solid var(--crop-accent);margin:7px auto;cursor:grab;touch-action:none;background:#fff}
+.ovr-crop-canvas:active{cursor:grabbing}
+.ovr-crop-slider{display:grid;gap:4px;font-size:15px;font-weight:650;color:var(--crop-text)}
+.ovr-crop-slider input{width:100%;accent-color:var(--crop-accent);height:24px;padding:0;margin:0}
+.ovr-crop-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ovr-crop-actions button{border:1px solid var(--crop-accent);border-radius:11px;font:inherit;font-weight:750;font-size:15px;min-height:44px;padding:11px 14px;cursor:pointer}
+.ovr-crop-primary{flex:1;background:var(--crop-accent);color:white}
+.ovr-crop-secondary{background:transparent;color:var(--crop-text)}
+.ovr-crop-primary:disabled{opacity:.5}
+.ovr-live-photo-setting{display:grid;gap:8px;padding:15px;border:1px solid #c9b9e5;background:#f7f2fe;color:#382354;border-radius:12px;margin:12px 0}
+.ovr-live-photo-setting label{display:flex!important;gap:10px;align-items:flex-start;font-size:16px;font-weight:750;color:#382354!important}
+.ovr-live-photo-setting input{width:20px!important;height:20px!important;accent-color:#6330b2;flex:none;margin-top:2px!important}
+.ovr-live-photo-setting p{font-size:14px;line-height:1.45;margin:0;color:#45345b!important}
+
+@media(max-width:480px){.ovr-crop-actions .ovr-crop-primary{flex:1 0 100%}.ovr-crop-actions .ovr-crop-secondary{flex:1}}

@@ -4,7 +4,7 @@
  const input=form.elements.avatar, submit=form.querySelector("[type=submit]");
  const photo=form.querySelector("img"),feedback=form.querySelector("[role=status]"),fallback=form.querySelector("[data-club-avatar-placeholder]");
  const mime=new Map([["image/jpeg","jpg"],["image/png","png"],["image/webp","webp"]]);
- let context=null, inFlight=false, viewVersion=0;
+ let context=null, inFlight=false, viewVersion=0, selectedCrop=null, cropVersion=0;
  const note=(message,error=false)=>{feedback.textContent=message;feedback.classList.toggle("is-error",error);};
  function preview(url){
   photo.hidden=true;photo.removeAttribute("src");fallback.hidden=false;
@@ -19,18 +19,23 @@
    context=null;++viewVersion;preview(null);input.disabled=true;submit.disabled=true;return;
   }
   const changed=context?.id!==user.id||context?.oldPath!==(profile.avatar_path||null);
-  if(context?.id!==user.id){++viewVersion;form.reset();note("");}
+  if(context?.id!==user.id){++viewVersion;selectedCrop=null;++cropVersion;form.reset();note("");}
   context={client,id:user.id,oldPath:profile.avatar_path||null,refresh};
   if(changed||!photo.getAttribute("src"))preview(avatarUrl);
   input.disabled=inFlight;
-  submit.disabled=inFlight||!input.files?.length;
+  submit.disabled=inFlight||!selectedCrop;
  }
- input.addEventListener("change",()=>{
-  note("");submit.disabled=inFlight||!context||!input.files?.length;
+ input.addEventListener("change",async()=>{
+  note("");selectedCrop=null;submit.disabled=true;
+  const file=input.files?.[0],version=++cropVersion,id=context?.id;if(!file||!id||inFlight)return;
+  if(!mime.has(file.type)||file.size<1||file.size>3*1024*1024){note("Choisissez une image JPG, PNG ou WebP de 3 Mo maximum.",true);input.value="";return;}
+  try{const crop=await window.OVRPortraitCrop.open(file,{theme:"club"});if(version!==cropVersion||context?.id!==id)return;if(crop){selectedCrop=crop;note("Cadrage prêt. Enregistrez votre photo.");}else input.value="";}
+  catch(error){note(error.message||"Impossible de recadrer cette photo.",true);input.value="";}
+  finally{if(version===cropVersion)submit.disabled=inFlight||!context||!selectedCrop;}
  });
  form.addEventListener("submit",async event=>{
   event.preventDefault();
-  const file=input.files?.[0], snapshot=context, version=viewVersion;
+  const file=selectedCrop, snapshot=context, version=viewVersion;
   if(!file||!snapshot||inFlight)return;
   if(!mime.has(file.type)||file.size<1||file.size>3*1024*1024){
    note("Choisissez une image JPG, PNG ou WebP de 3 Mo maximum.",true);return;
@@ -56,7 +61,7 @@
    if(version===viewVersion&&context?.id===id){
     const signed=await bucket.createSignedUrl(newPath,3600).catch(()=>null);
     if(version===viewVersion&&context?.id===id){
-     preview(signed?.data?.signedUrl);context.oldPath=newPath;form.reset();
+     preview(signed?.data?.signedUrl);context.oldPath=newPath;selectedCrop=null;form.reset();
      note("Photo de profil mise à jour.");
      try{await refresh();}catch{}
     }
@@ -65,7 +70,7 @@
     try{await bucket.remove([oldPath]);}catch{}
    }
   }catch{if(version===viewVersion)note("La photo n’a pas pu être enregistrée. Vérifiez le fichier et réessayez.",true);}
-  finally{inFlight=false;input.disabled=!context;submit.disabled=!context||!input.files?.length;}
+  finally{inFlight=false;input.disabled=!context;submit.disabled=!context||!selectedCrop;}
  });
  function mount(view){
   const id=view==="business"?"club-avatar-account-slot":view==="personal"?"club-avatar-personal-slot":null;

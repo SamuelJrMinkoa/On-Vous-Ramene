@@ -1123,6 +1123,8 @@
     if (get('#customer-email-change')) get('#customer-email-change').value = user.email || '';
     activeAvatarPath = profile.avatar_path || null;
     markAvatar(activeAvatarPath);
+    { const consent=get('#myovr-live-photo-consent'),status=get('#myovr-live-photo-status'); if(consent){consent.disabled=true;consent.checked=false;try{const r=await client.rpc('myovr_live_portrait_consent');if(!r.error&&typeof r.data==='boolean'&&activeUser?.id===user.id){consent.checked=r.data;consent.disabled=false;status.textContent='';}else status.textContent='Préférence momentanément indisponible.';}catch{status.textContent='Préférence momentanément indisponible.';}}}
+
     const { error: preferenceError } = await client.from('customer_preferences').upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true });
     if (preferenceError) throw preferenceError;
     const { data: preferences, error: settingsError } = await client.from('customer_preferences').select('*').eq('user_id', user.id).single();
@@ -1797,15 +1799,23 @@
     finally { submit.disabled = false; }
   });
 
+  get('#myovr-live-photo-consent')?.addEventListener('change',async event=>{
+    const field=event.target,status=get('#myovr-live-photo-status'),value=field.checked,userId=activeUser?.id;field.disabled=true;
+    try{const r=await client.rpc('myovr_live_portrait_consent',{p_enabled:value});if(r.error||typeof r.data!=='boolean')throw Error();if(activeUser?.id===userId){field.checked=r.data;status.textContent=r.data?'Partage autorisé.':'Photo de profil privée.';}}
+    catch{if(activeUser?.id===userId){field.checked=!value;status.textContent='Enregistrement impossible. Réessayez.';}}
+    finally{if(activeUser?.id===userId)field.disabled=false;}
+  });
   get('[data-avatar-choose]')?.addEventListener('click', () => get('#customer-avatar-file')?.click());
   get('#customer-avatar-file')?.addEventListener('change', async (event) => {
-    const file = event.target.files?.[0];
+    let file = event.target.files?.[0];
     if (!file) return;
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 3 * 1024 * 1024) {
       say('Choisissez une image JPG, PNG ou WebP de 3 Mo maximum.', true);
       event.target.value = '';
       return;
     }
+    const selectingUser=activeUser?.id;
+    try{file=await window.OVRPortraitCrop.open(file,{theme:'myovr'});if(!file||activeUser?.id!==selectingUser){event.target.value='';return;}}catch(error){say(error.message||'Photo impossible à recadrer.',true);event.target.value='';return;}
     const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
     const newPath = `${activeUser.id}/${crypto.randomUUID()}.${extension}`;
     const oldPath = activeAvatarPath;

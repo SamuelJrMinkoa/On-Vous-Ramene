@@ -669,7 +669,7 @@
    const version=++photoVersion;
    photo=null; photoButton.disabled=true; showPreview(null); report("");
    const file=event.target.files?.[0]; if(!file) return;
-   try {const blob=await prepare(file); if(version!==photoVersion)return; photo=blob; showPreview(photo);photoButton.disabled=false;}
+   try {if(file.size>12000000)throw Error("Choisissez une image de moins de 12 Mo.");const cropped=await window.OVRPortraitCrop.open(file,{theme:"driver",min:400,max:10000});if(version!==photoVersion)return;if(!cropped){event.target.value="";return;}const blob=await prepare(cropped); if(version!==photoVersion)return; photo=blob; showPreview(photo);photoButton.disabled=false;}
    catch(error) {if(version===photoVersion)report(error.message || "Choisissez une autre photo.");}
  });
  photoForm.addEventListener("submit",async e=>{
