@@ -1,0 +1,10 @@
+/* Driver-only brand: keep the original mark, recolor its cyan V, use the Chauffeur label. */
+.ovr-chauffeur-wordmark { display:block; width:100%; height:auto; overflow:visible; flex-shrink:0; }
+.driver-login-layout .myovr-login-content .account-brand { width:min(190px, 100%); margin-bottom:22px; }
+.driver-onboarding-logo:has(.ovr-chauffeur-wordmark) { width:clamp(150px, 20vw, 190px); }
+.myovr-logo:has(.ovr-chauffeur-wordmark) { height:auto; min-height:72px; }
+.myovr-logo .ovr-chauffeur-wordmark { width:165px; max-width:100%; }
+body[data-recovery-space="driver"] .account-brand:has(.ovr-chauffeur-wordmark) { width:min(190px,100%); }
+@media(max-width:680px) { .driver-login-layout .myovr-login-content .account-brand { width:min(170px,100%); margin-bottom:18px; } }
+@font-face { font-family:OVRChauffeurPoppins; src:url('/assets/myovr-bienvenue-poppins-bold.woff') format('woff'); font-weight:700; font-display:swap; }
+.ovr-chauffeur-wordmark text { font-family:OVRChauffeurPoppins, Poppins, Arial, sans-serif; }
