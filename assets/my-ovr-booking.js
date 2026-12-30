@@ -452,6 +452,8 @@
       const duration = Math.ceil(properties.time), distance = Math.round(properties.distance);
       if (duration >= 50 * 60) throw new Error('Cette course dépasse la zone actuellement couverte par OVR.');
       if (sequence !== routeSequence) return;
+      await window.OVR_ROUTE_PRICING?.load?.();
+      if (sequence !== routeSequence) return;
       const quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(duration) : null;
       points = { origin: chosen.origin, destination: chosen.destination, geometry: { type: 'LineString', coordinates }, duration, distance, quote, quoteReady: true };
       tryDrawRoute(points);
@@ -599,9 +601,11 @@
       if (sequence !== routeSequence) return true;
       showCoverage(issue);
       if (issue) { updateSubmitState(); return true; }
-      const amountCents = Number.isFinite(trip.amountCents) ? trip.amountCents : null;
-      const quote = amountCents === null ? null : { amountCents, label: `${(amountCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` };
-      points = { origin: chosen.origin, destination: chosen.destination, geometry: trip.routeGeometry, duration: trip.durationSeconds, distance: trip.distanceMeters, quote, quoteReady: true };
+      const duration = trip.durationSeconds;
+      await window.OVR_ROUTE_PRICING?.load?.();
+      if (sequence !== routeSequence) return true;
+      const quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(duration) : null;
+      points = { origin: chosen.origin, destination: chosen.destination, geometry: trip.routeGeometry, duration, distance: trip.distanceMeters, quote, quoteReady: true };
       tryDrawRoute(points);
       document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
       document.getElementById('myovr-booking-estimate').textContent = `${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km · ${Math.ceil(points.duration / 60)} min`;

@@ -3,16 +3,31 @@
   const MAP_CENTER = [3.087, 45.777];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const PENDING_TRIP_KEY = "ovr-pending-trip";
-  let routeRates = [{ band_key: "lt15", min_seconds: 0, max_seconds: 899, amount_cents: 1490 }, { band_key: "15to20", min_seconds: 900, max_seconds: 1200, amount_cents: 2490 }, { band_key: "20to29", min_seconds: 1201, max_seconds: 1740, amount_cents: 3990 }, { band_key: "gt29", min_seconds: 1741, max_seconds: null, amount_cents: 6900 }];
+  const defaultRouteRates = [{ band_key: "0to4", min_seconds: 0, max_seconds: 240, amount_cents: 800 }, { band_key: "5to15", min_seconds: 241, max_seconds: 900, amount_cents: 1490 }, { band_key: "16to20", min_seconds: 901, max_seconds: 1200, amount_cents: 2490 }, { band_key: "21to29", min_seconds: 1201, max_seconds: 1740, amount_cents: 3990 }, { band_key: "gt29", min_seconds: 1741, max_seconds: null, amount_cents: 6900 }];
+  let routeRates = defaultRouteRates;
   let pricingPromise = null;
 
   function loadRoutePricing() {
     if (pricingPromise) return pricingPromise;
     pricingPromise = (async () => {
       const supabase = window.ovrSupabase;
-      if (!supabase) return routeRates;
-      const { data, error } = await supabase.from("ovr_route_tariff_bands").select("band_key,min_seconds,max_seconds,amount_cents").eq("active", true).order("min_seconds");
-      if (!error && Array.isArray(data) && data.length === 4) {
+      let data, error;
+      if (supabase) {
+        ({ data, error } = await supabase.from("ovr_route_tariff_bands").select("band_key,min_seconds,max_seconds,amount_cents").eq("active", true).order("min_seconds"));
+      } else {
+        const config = window.OVR_SUPABASE_CONFIG;
+        if (!config?.url || !config?.anonKey) return routeRates;
+        const endpoint = new URL("/rest/v1/ovr_route_tariff_bands", config.url);
+        if (endpoint.protocol !== "https:" || !endpoint.hostname.endsWith(".supabase.co")) return routeRates;
+        endpoint.search = new URLSearchParams({select:"band_key,min_seconds,max_seconds,amount_cents",active:"eq.true",order:"min_seconds.asc"});
+        const response = await fetch(endpoint.href, {headers:{apikey:config.anonKey,Authorization:"Bearer "+config.anonKey},credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(6000)});
+        if (!response.ok) throw new Error("Route tariff unavailable");
+        data = await response.json();
+      }
+      if (!error && Array.isArray(data) && data.length === defaultRouteRates.length && data.every((item,i) => {
+        const expected = defaultRouteRates[i];
+        return item.band_key === expected.band_key && item.min_seconds === expected.min_seconds && item.max_seconds === expected.max_seconds && Number.isInteger(Number(item.amount_cents)) && Number(item.amount_cents) >= 0;
+      })) {
         routeRates = data.map((item) => ({ ...item, amount_cents: Number(item.amount_cents) }));
         window.dispatchEvent(new CustomEvent("ovr-route-pricing-updated"));
       } else if (error) console.warn("[OVR] Route tariff unavailable; last loaded rates are used.");
@@ -22,7 +37,7 @@
   }
 
   function getRouteQuote(durationSeconds) {
-    const seconds = Number(durationSeconds);
+    const seconds = Math.ceil(Number(durationSeconds));
     if (!Number.isFinite(seconds) || seconds < 0) throw new TypeError("Invalid route duration");
     const band = routeRates.find((item) => seconds >= item.min_seconds && (item.max_seconds == null || seconds <= item.max_seconds));
     if (!band) throw new Error("Tarif indisponible");
@@ -37,7 +52,7 @@
     } catch (_) { return false; }
   }
 
-  window.OVR_ROUTE_PRICING = Object.freeze({ getQuote: getRouteQuote, savePendingTrip });
+  window.OVR_ROUTE_PRICING = Object.freeze({ getQuote: getRouteQuote, load: loadRoutePricing, savePendingTrip });
   void loadRoutePricing();
 
   class OvrRouteSimulator extends HTMLElement {
