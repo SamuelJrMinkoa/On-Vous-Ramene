@@ -66,6 +66,11 @@
   ];
   const clean = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const normalizedFaq=faq.map(item=>({item, keys:item[2].map(clean)}));
+  const pickupLocationQuestion = /\b(?:me|nous) (?:recuper(?:e|er|ez|era)|chercher|prendre en charge|retrouver)\b.{0,60}\b(?:n importe ou|ou je suis|ou nous sommes|ou on est|bar|restaurant|domicile|chez|adresse|endroit|partout|lieu)\b|\b(?:ou|a quel endroit|a quelle adresse)\b.{0,50}\b(?:me|nous) (?:recuper(?:e|er|ez|era)|chercher|prendre en charge|retrouver)\b|\b(?:venez|venez vous|peut venir|pouvez venir|chauffeur vient)\b.{0,25}\b(?:me|nous) (?:chercher|recuperer|retrouver)\b|\b(?:recuper(?:e|er|ez|era)|chercher|prise en charge)\b.{0,20}\b(?:n importe ou|au bar|au restaurant|a domicile|chez un ami)\b/;
+  const pickupLocationAnswer = 'OVR peut venir vous chercher à l’adresse de votre choix (bar, restaurant, chez un ami ou à domicile), à condition que le départ et l’arrivée soient situés en Auvergne-Rhône-Alpes et que le trajet estimé dure moins de 50 minutes. Vérifiez votre trajet sur la carte myOVR.';
+  const coverageAreaQuestion = /^(?!.*\b(?:as{1,2}ur\w*|sinistres?)\b)(?=.*\b(?:couvert(?:e|es|s)?|couverture)\b)(?=.*\b(?:zones?|communes?|secteurs?|regions?|villes?|clermont|lyon|departements?|alentours?|distance|adresses?)\b).+$/;
+  const driverRecoveryQuestion = /\b(?:chauf{1,2}eurs?|chauf{1,2}euses?|voitu(?:ri|r)ers?|voiturieres?)\b(?: (?:il|elle|va|vont|fait|pour|son|apres|la|ma|votre|course|trajet|comment|de|du|un|une|d|l|estre)){0,8} (?:rentr(?:e|er|era|ent)|repar(?:t|tir|tira|tent)|retour|se fait recuperer|se fait ramener|est recupere|est ramene|navet{1,2}es?)\b|\b(?:rentr(?:e|er|era|ent)|repar(?:t|tir|tira|tent)|retour|recuper(?:e|er|era|ent)|ramener|navet{1,2}es?)\b(?: (?:t|il|elle|le|la|les|du|de|d|l|mon|ma|mes|son|sa|ses|votre|notre|un|une|pour)){0,6} (?:chauf{1,2}eurs?|chauf{1,2}euses?|voitu(?:ri|r)ers?|voiturieres?)\b|\bqui (?:le|la) recuper(?:e|era|ent)\b|\b(?:navet{1,2}es?)\b.{0,25}\bapres (?:la|ma|une|notre|votre) course\b|^(?:la )?navet{1,2}es?$/;
+  const driverRecoveryAnswer = 'À la fin de votre course, une navette de l’entreprise On Vous Ramène vient récupérer votre chauffeur. Vous n’avez rien à organiser.';
   const chauffeurProfile = [
     'chauffeur-profile', '', [],
     'Oui. Une fois votre réservation confirmée et votre chauffeur attribué, vous recevez son prénom et sa photo dans l’e-mail de confirmation. Vous les retrouvez aussi dans « Mes réservations », sous « Votre chauffeur ».',
@@ -120,11 +125,12 @@
       'Précisez à OVR l’entrée du parking, le niveau où se trouve la voiture et qui pourra ouvrir l’accès. Ne partagez pas de code d’accès dans ce chat automatique. Si l’accès est fermé ou incertain, contactez l’équipe sur WhatsApp avant l’arrivée du chauffeur.', null,null,true],
     [/\b(?:voiture|vehicule)\b.{0,25}\b(?:ne demarre pas|demarre plus|en panne|pneu creve)\b/, 'vehicle-breakdown',
       'Le service OVR consiste à conduire votre véhicule. S’il ne peut pas rouler, contactez votre assistance dépannage. Si vous avez déjà une réservation, prévenez aussi OVR sur WhatsApp avec sa référence.', null,null,true],
-    [/\b(?:assurance|assure|assuree|assures|couvert|couverte|couverture)\b/, 'insurance',
-      'OVR prend en charge votre trajet du point A au point B.', null,null,false],
+    [/\b(?:as{1,2}ur(?:[ae]nces?|e|ee|es|ees|er)|as{1,2}urr?ance|couvert(?:e|es|s)?|couverture|sinistres?)\b/, 'insurance',
+      'Les courses sont couvertes par la RC professionnelle OVR du point A au point B.', null,null,false],
   ];
   let lastTopic = '';
   function matchNaturalQuestion(plain) {
+    if (coverageAreaQuestion.test(plain)) return faq.find(item=>item[0]==='zone');
     const situation = customerSituations.find(([pattern])=>pattern.test(plain));
     if(situation){
       const [,id,answer,label,target,operator]=situation;
@@ -134,6 +140,8 @@
       || (naturalRoutes[1][0].test(plain) ? lateChauffeur : null)
       || (asksAboutChauffeurProfile(plain) ? chauffeurProfile : null);
     if (topic) return topic;
+    if (driverRecoveryQuestion.test(plain)) return ['driver-recovery','',[],driverRecoveryAnswer,null,null];
+    if (pickupLocationQuestion.test(plain) && !/\b(?:sans moi|sans passager|voiture uniquement|ma voiture seule|recuperer ma voiture)\b/.test(plain)) return ['pickup-location','',[],pickupLocationAnswer,null,null];
     if (lastTopic === 'chauffeur-profile' && /^(?:et )?(?:sa photo|son prenom|son profil|quelles (?:infos|informations)|par mail|quand exactement|ou le voir)$/.test(plain)) return chauffeurProfile;
     const match = naturalRoutes.slice(2).find(([pattern])=>pattern.test(plain))?.[1];
     return typeof match === 'string' ? faq.find(item=>item[0]===match) : match;
