@@ -1,0 +1,10 @@
+.driver-mission-alert-row {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 0;}
+.driver-mission-alert-row h3 {margin:0 0 6px;font-size:17px;font-weight:750;color:#173c28;}
+.driver-mission-alert-row p {margin:0;color:#315b43;font-size:14px;line-height:1.55;}
+.driver-mission-alert-switch {width:58px;height:34px;background:#a4a9a7;border:2px solid #8b9390;border-radius:26px;flex-shrink:0;position:relative;cursor:pointer;transition:background .15s ease;}
+.driver-mission-alert-switch[aria-checked="true"] {background:#257846;border-color:#257846;}
+.driver-mission-alert-knob {display:block;position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .15s ease;}
+.driver-mission-alert-switch[aria-checked="true"] .driver-mission-alert-knob {transform:translateX(24px);}
+.driver-mission-alert-switch:disabled {opacity:.55;cursor:default;}
+#driver-mission-alert-status {margin:0 0 8px;color:#315b43;font-size:13px;font-weight:650;}
+@media(prefers-reduced-motion:reduce){.driver-mission-alert-switch,.driver-mission-alert-knob {transition:none;}}

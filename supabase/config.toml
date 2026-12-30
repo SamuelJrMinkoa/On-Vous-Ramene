@@ -22,3 +22,7 @@ verify_jwt = true
 [functions.driver-assignment-email]
 # Database webhook authenticates inside the function with the private booking webhook secret.
 verify_jwt = false
+
+[functions.driver-mission-alert]
+# Only trusted database webhook; verifies the existing secret inside the handler.
+verify_jwt = false

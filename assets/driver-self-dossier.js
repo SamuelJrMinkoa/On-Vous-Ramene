@@ -16,11 +16,11 @@
   const section=byId("driver-self-dossier"), retry=byId("driver-self-dossier-retry"), note=byId("driver-self-dossier-status");
   if(!section||!retry||!note||!client||!(/^[0-9a-f-]{36}$/i.test(userId||"")))return;
   let generation=0,stopped=false,pending=false;
-  const pictures=[["driver-self-portrait","driver-self-portrait-fallback"],["driver-home-portrait","driver-home-portrait-fallback"]];
+  const pictures=[["driver-self-portrait","driver-self-portrait-fallback"],["driver-home-portrait","driver-home-portrait-fallback"],["driver-sidebar-portrait","driver-sidebar-portrait-fallback"]];
   function reset(){
    for(const [image,fallback] of pictures){const img=byId(image);if(img){img.hidden=true;img.removeAttribute("src");}const n=byId(fallback);if(n)n.hidden=false;}
   }
-  const stop=()=>{stopped=true;generation++;reset(); section.hidden=true;const h=byId("driver-home-identity");if(h)h.hidden=true;};
+  const stop=()=>{stopped=true;generation++;reset(); section.hidden=true;place("driver-sidebar-name","Espace chauffeur");place("driver-home-name","Bienvenue dans votre espace chauffeur");const h=byId("driver-home-identity");if(h)h.hidden=true;};
   async function load(){
    if(stopped||pending)return;
    pending=true;const g=++generation,live=()=>!stopped&&g===generation;retry.hidden=true;note.textContent="Chargement de votre dossier…";section.hidden=false;
@@ -30,7 +30,8 @@
     if(error||!data)throw Error("unavailable");
     const fullName=[plain(data.first_name),plain(data.last_name)].filter(Boolean).join(" ");
     place("driver-self-name",fullName);
-    place("driver-home-name",plain(data.first_name)?`Bonjour, ${plain(data.first_name)}`:"Votre espace chauffeur");
+    place("driver-home-name",plain(data.first_name)?`Bonjour, ${plain(data.first_name)} !`:"Bienvenue dans votre espace chauffeur");
+    place("driver-sidebar-name",fullName||"Espace chauffeur");
     place("driver-self-address",fullAddress(data.address));
     place("driver-self-license",years(data.license_years));
     place("driver-self-missions",join("missions",data.missions));
@@ -64,6 +65,7 @@
    finally { if(live())pending=false; }
   }
   retry.addEventListener("click",load);
+  byId("driver-sidebar-account")?.addEventListener("click",()=>byId("driver-dash-profile-nav")?.click());
   byId("driver-home-profile")?.addEventListener("click",()=>byId("driver-dash-profile-nav")?.click());
   void load();return {stop};
  }

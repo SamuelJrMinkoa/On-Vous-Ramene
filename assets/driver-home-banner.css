@@ -1,0 +1,37 @@
+.driver-workspace-theme .driver-myovr[data-theme="normal"] .driver-home-photo-banner {
+  position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(90deg,rgba(17,49,34,.97) 0%,rgba(17,49,34,.83) 42%,rgba(17,49,34,.23) 76%,rgba(17,49,34,.12)),url('/assets/myovr-road-welcome.webp') center 53% / cover no-repeat;
+  min-height:225px;display:flex;flex-direction:column;justify-content:center;
+  padding:clamp(23px,4vw,44px);color:#fff;border:1px solid #6f9c82;border-radius:20px;
+}
+.driver-myovr .driver-home-photo-banner h1 {
+  margin:12px 0 8px;font-size:clamp(34px,4.2vw,55px);line-height:1.04;letter-spacing:-.03em;color:white;max-width:740px;
+}
+.driver-myovr .driver-home-photo-banner .myovr-eyebrow {color:#bce6c8;font-size:12px;letter-spacing:.13em;}
+.driver-home-banner-subtitle { margin:2px 0 10px;max-width:600px;color:#f2fff5;font-size:clamp(14px,1.8vw,16px);line-height:1.5; }
+.driver-myovr .driver-home-photo-banner .driver-home-identity {margin-top:8px;align-items:center;}
+.driver-myovr .driver-home-photo-banner .driver-self-avatar {width:52px;height:52px;}
+.driver-myovr .driver-home-photo-banner .driver-self-avatar img {width:100%;height:100%;object-fit:cover;}
+.driver-myovr .driver-sidebar-account {width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;}
+.driver-myovr .driver-sidebar-avatar {position:relative;overflow:hidden;flex-shrink:0;}
+.driver-myovr .driver-sidebar-avatar img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;}
+.driver-sidebar-account-copy {display:grid;gap:3px;min-width:0;}
+.driver-sidebar-account-copy span {overflow-wrap:anywhere;}
+@media(max-width:680px){
+  .driver-workspace-theme .driver-myovr[data-theme="normal"] .driver-home-photo-banner {min-height:210px;padding:24px 20px;background-position:65% center;background-image:linear-gradient(90deg,rgba(17,49,34,.94),rgba(17,49,34,.56)),url('/assets/myovr-road-welcome.webp');}
+  .driver-myovr .driver-home-photo-banner h1 {font-size:clamp(31px,8vw,42px);}
+}
+/* The mission list sits on the forest-green canvas, not on a white card. */
+.driver-workspace-theme .driver-myovr [data-driver-panel="requests"] .driver-request-group > h2 {color:#f5fff7;}
+.driver-workspace-theme .driver-myovr [data-driver-panel="requests"] .driver-request-empty {
+  color:#f5fff7;background:#27523d;border:1px solid #6c987d;padding:16px 18px;border-radius:12px;font-size:15px;font-weight:650;line-height:1.55;
+}
+.driver-workspace-theme .driver-myovr [data-driver-panel="documents"] .myovr-page-heading p {color:#d2ebdb;}
+.driver-myovr [data-driver-panel="documents"] #driver-documents {margin-top:0;}
+.driver-myovr [data-driver-panel="documents"] #driver-documents-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;}
+.driver-myovr [data-driver-panel="documents"] .ovr-driver-document {margin:0;align-content:start;}
+.driver-myovr #driver-documents-complete {border:0;font:inherit;font-weight:750;background:#27513c;}
+.driver-myovr .driver-topbar-logo {display:flex;align-items:center;width:130px;flex-shrink:0;}
+.driver-myovr .driver-topbar-logo .ovr-chauffeur-wordmark {display:block;width:130px;height:53px;max-width:100%;}
+@media(max-width:680px){.driver-myovr .driver-topbar-logo {width:112px;}.driver-myovr .driver-topbar-logo .ovr-chauffeur-wordmark{width:112px;height:48px;}}
+.driver-myovr .driver-home-photo-banner .driver-self-avatar {flex:0 0 52px;width:52px;height:52px;aspect-ratio:1;border-radius:50%;}

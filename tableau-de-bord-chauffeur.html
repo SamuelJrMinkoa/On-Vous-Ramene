@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#142f25"><title>Mon espace chauffeur | On Vous Ramène</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/assets/my-ovr-dashboard.css?v=20261223-booking-action-buttons"><link rel="stylesheet" href="/assets/driver-dashboard.css?v=20261224-myovr-requests">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script defer src="/assets/driver-myovr-requests.js?v=next-mission-1"></script><link rel="stylesheet" href="/assets/ovr-member-followup.css?v=chauffeur-document-2"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=1"></script><script defer src="/assets/ovr-member-followup.js?v=chauffeur-document-2"></script><script defer src="/assets/driver-self-dossier.js?v=1"></script><link rel="stylesheet" href="/assets/driver-documents.css?v=1"><script defer src="/assets/driver-documents.js?v=1"></script><script defer src="/assets/driver-dashboard.js?v=next-mission-1"></script><link rel="stylesheet" href="/assets/driver-myovr-popup.css?v=2"><link rel="stylesheet" href="/assets/driver-portal-identity.css?v=self-dossier-1"><link rel="stylesheet" href="/assets/ovr-chauffeur-wordmark.css?v=1"><link rel="stylesheet" href="/assets/driver-next-mission.css?v=1"></head><body class="driver-workspace-theme">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script defer src="/assets/driver-myovr-requests.js?v=next-mission-1"></script><link rel="stylesheet" href="/assets/ovr-member-followup.css?v=chauffeur-document-2"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=1"></script><script defer src="/assets/ovr-member-followup.js?v=chauffeur-document-2"></script><script defer src="/assets/driver-self-dossier.js?v=welcome-photo-1"></script><link rel="stylesheet" href="/assets/driver-documents.css?v=1"><script defer src="/assets/driver-documents.js?v=1"></script><link rel="stylesheet" href="/assets/driver-mission-alerts.css?v=1"><script defer src="/assets/driver-mission-alerts.js?v=1"></script><script defer src="/assets/driver-dashboard.js?v=mission-alerts-1"></script><link rel="stylesheet" href="/assets/driver-myovr-popup.css?v=2"><link rel="stylesheet" href="/assets/driver-portal-identity.css?v=self-dossier-1"><link rel="stylesheet" href="/assets/ovr-chauffeur-wordmark.css?v=1"><link rel="stylesheet" href="/assets/driver-next-mission.css?v=1"><link rel="stylesheet" href="/assets/driver-home-banner.css?v=1"></head><body class="driver-workspace-theme">
 <dialog class="driver-request-popup" id="driver-myovr-new-request" aria-labelledby="driver-myovr-new-request-title">
   <div class="driver-request-popup-inner">
     <p class="driver-request-popup-kicker">ESPACE CHAUFFEUR · MYOVR</p>
@@ -17,26 +17,27 @@
 <div class="myovr-app driver-myovr" id="driver-dash-app" data-theme="normal">
 <aside class="myovr-sidebar" id="driver-dash-sidebar" aria-label="Menu de l’espace chauffeur">
 <a class="myovr-logo" href="/tableau-de-bord-chauffeur" aria-label="Mon espace chauffeur"><svg class="ovr-chauffeur-wordmark" role="img" aria-label="OVR Chauffeurs" viewBox="0 145 1665 750" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="chauffeur-mark-top"><rect x="0" y="145" width="1665" height="574"/></clipPath><filter id="chauffeur-mark-v" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 2.2 0 0 0" result="cyanMask"/><feComposite in="cyanMask" in2="SourceAlpha" operator="in" result="opaqueMask"/><feFlood flood-color="#20583b" result="green"/><feComposite in="green" in2="opaqueMask" operator="in" result="greenV"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="greenV"/></feMerge></filter></defs><image href="/assets/logo-ovr-transparent.png" width="1665" height="945" clip-path="url(#chauffeur-mark-top)" filter="url(#chauffeur-mark-v)"/><rect x="61" y="711" width="1543" height="170" rx="53" fill="#fff" stroke="#39065a" stroke-width="15"/><text x="832.5" y="840" text-anchor="middle" fill="#39065a" font-family="Poppins, Arial, sans-serif" font-weight="700" font-size="145">Chauffeurs</text></svg></a>
-<div class="myovr-user"><span class="myovr-avatar" aria-hidden="true">OVR</span><div><strong>Mon compte</strong><span>Espace chauffeur</span></div></div>
+<button type="button" class="myovr-user driver-sidebar-account" id="driver-sidebar-account" aria-label="Ouvrir mon profil"><span class="myovr-avatar driver-sidebar-avatar" aria-hidden="true"><img id="driver-sidebar-portrait" alt="" width="44" height="44" hidden><span id="driver-sidebar-portrait-fallback">OVR</span></span><span class="driver-sidebar-account-copy"><strong>Mon compte</strong><span id="driver-sidebar-name">Espace chauffeur</span></span></button>
 <nav class="myovr-nav" id="driver-dash-nav" aria-label="Navigation chauffeur" hidden>
 <button type="button" class="is-active" data-driver-view="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
 <button type="button" id="driver-dash-requests-nav" data-driver-view="requests" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16m-14-1 1-4 2-3h6l2 3 1 4M8 17v2m8-2v2"/><circle cx="8.5" cy="14" r=".7"/><circle cx="15.5" cy="14" r=".7"/></svg>Demandes de course <span class="driver-requests-count" id="driver-dash-requests-nav-count" aria-hidden="true">—</span></button>
 <button type="button" id="driver-dash-profile-nav" data-driver-view="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Mon profil</button>
-<button type="button" id="driver-documents-nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/></svg>Mes documents</button>
+<button type="button" id="driver-documents-nav" data-driver-view="documents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/></svg>Mes documents</button>
 <button type="button" id="driver-dash-settings-nav" data-driver-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>Paramètres</button>
 </nav>
 <button type="button" class="myovr-signout" id="driver-dash-logout" hidden>Se déconnecter</button>
 </aside>
 <button class="myovr-backdrop" id="driver-dash-backdrop" type="button" aria-label="Fermer le menu" hidden></button>
 <main class="myovr-main">
-<header class="myovr-topbar"><button class="myovr-menu-toggle" id="driver-dash-menu" type="button" aria-label="Ouvrir le menu" aria-controls="driver-dash-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="myovr-topbar-brand">ESPACE CHAUFFEUR OVR</span></header>
+<header class="myovr-topbar"><button class="myovr-menu-toggle" id="driver-dash-menu" type="button" aria-label="Ouvrir le menu" aria-controls="driver-dash-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="myovr-topbar-brand driver-topbar-logo"><svg class="ovr-chauffeur-wordmark" role="img" aria-label="OVR Chauffeurs" viewBox="0 145 1665 750" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="chauffeur-topbar-mark-top"><rect x="0" y="145" width="1665" height="574"/></clipPath><filter id="chauffeur-topbar-mark-v" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 2.2 0 0 0" result="cyanMask"/><feComposite in="cyanMask" in2="SourceAlpha" operator="in" result="opaqueMask"/><feFlood flood-color="#20583b" result="green"/><feComposite in="green" in2="opaqueMask" operator="in" result="greenV"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="greenV"/></feMerge></filter></defs><image href="/assets/logo-ovr-transparent.png" width="1665" height="945" clip-path="url(#chauffeur-topbar-mark-top)" filter="url(#chauffeur-topbar-mark-v)"/><rect x="61" y="711" width="1543" height="170" rx="53" fill="#fff" stroke="#39065a" stroke-width="15"/><text x="832.5" y="840" text-anchor="middle" fill="#39065a" font-family="Poppins, Arial, sans-serif" font-weight="700" font-size="145">Chauffeurs</text></svg></span></header>
 <div class="myovr-content">
 <section class="myovr-view" data-driver-panel="home">
-<section class="myovr-home-welcome-banner" aria-labelledby="driver-dash-title"><p class="myovr-eyebrow">ON VOUS RAMÈNE</p><h1 id="driver-dash-title">Mon espace chauffeur</h1>
-<div class="driver-home-identity" id="driver-home-identity" hidden><div class="driver-self-avatar"><img id="driver-home-portrait" width="100" height="100" alt="" hidden><span id="driver-home-portrait-fallback" aria-hidden="true">OVR</span></div><div><p id="driver-home-name"></p><button type="button" id="driver-home-profile" class="driver-home-profile-button">Voir mon profil</button></div></div></section>
+<section class="myovr-home-welcome-banner driver-home-photo-banner" aria-labelledby="driver-dash-title"><p class="myovr-eyebrow">MON ESPACE CHAUFFEUR</p><h1 id="driver-dash-title"><span id="driver-home-name">Bienvenue dans votre espace chauffeur</span></h1><p class="driver-home-banner-subtitle">Retrouvez vos missions et gérez votre espace chauffeur OVR.</p>
+<div class="driver-home-identity" id="driver-home-identity" hidden><div class="driver-self-avatar"><img id="driver-home-portrait" width="100" height="100" alt="" hidden><span id="driver-home-portrait-fallback" aria-hidden="true">OVR</span></div><div><button type="button" id="driver-home-profile" class="driver-home-profile-button">Voir mon profil</button></div></div></section>
 <section class="myovr-card driver-dash-card" id="driver-dash-validation" aria-labelledby="driver-dash-heading"><button id="driver-validation-dismiss" class="driver-validation-dismiss" type="button" aria-label="Fermer le message de validation" hidden>×</button><p class="driver-badge" id="driver-dash-badge" hidden></p>
 <h2 id="driver-dash-heading">Vérification de votre accès…</h2><p id="driver-dash-status" role="status" aria-live="polite"></p>
 <a class="driver-dash-link" id="driver-dash-replace-photo" href="/remplacer-photo-chauffeur" hidden>Remplacer ma photo</a>
+<button class="driver-dash-link" type="button" id="driver-documents-complete" hidden>Compléter mes documents</button>
 <a class="driver-dash-link" id="driver-dash-return" href="/espace-chauffeur" hidden>Revenir à la connexion chauffeur</a></section>
 <button id="driver-validation-reopen" class="driver-validation-reopen" type="button" aria-controls="driver-dash-validation" hidden>Afficher la validation de mon profil</button>
 <div class="driver-home-mission-layout"><div class="driver-home-mission-main">
@@ -52,19 +53,23 @@
 </div>
 <div class="driver-home-side">
 <aside id="driver-live-feed" class="myovr-card driver-live-feed" aria-labelledby="driver-live-feed-title" hidden>
-  <div class="driver-feed-heading"><div><p class="myovr-eyebrow">MYOVR</p><h2 id="driver-live-feed-title">Demandes en direct</h2></div><span class="driver-live-indicator">● En direct</span></div>
+  <div class="driver-feed-heading"><div><p class="myovr-eyebrow">MYOVR</p><h2 id="driver-live-feed-title">Réservations en direct</h2></div><span class="driver-live-indicator">● En direct</span></div>
   <p class="driver-feed-source">Les courses OVR Club seront disponibles après leur raccordement.</p>
   <p id="driver-live-feed-status" aria-live="polite">Chargement des demandes…</p>
   <div id="driver-live-feed-list" class="driver-live-feed-list"></div>
   <button type="button" class="driver-request-button driver-request-secondary" id="driver-live-feed-refresh">Actualiser les demandes</button>
 </aside>
+
+
+</div></div></section>
+<section class="myovr-view" data-driver-panel="documents" hidden>
+<div class="myovr-page-heading"><p class="myovr-eyebrow">DOSSIER CHAUFFEUR</p><h1>Mes documents</h1><p>Déposez vos justificatifs et suivez leur validation par OVR.</p></div>
 <section class="myovr-card driver-dash-card ovr-driver-documents" id="driver-documents" aria-labelledby="driver-documents-title" hidden>
 <div class="ovr-driver-documents-heading"><div><p class="eyebrow">DOSSIER CHAUFFEUR</p><h2 id="driver-documents-title">Mes documents</h2></div><button class="button button-secondary" id="driver-documents-refresh" type="button">Actualiser</button></div>
 <p id="driver-documents-summary" aria-live="polite">Chargement…</p>
 <p class="ovr-driver-documents-note">Ces documents doivent être validés individuellement par OVR avant l’activation d’un nouveau profil. Ils sont déposés dans un espace sécurisé et réservés à l’administration.</p>
 <div id="driver-documents-list"></div></section>
-
-</div></div></section>
+</section>
 <section class="myovr-view" data-driver-panel="profile" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">VOTRE ESPACE</p><h1>Mon profil</h1></div>
 <div class="myovr-card driver-dash-card"><h2>Informations du compte</h2><dl><dt>Adresse e-mail</dt><dd id="driver-dash-email">—</dd><dt>Statut</dt><dd id="driver-dash-profile-state">—</dd></dl></div>
 <section class="myovr-card driver-dash-card driver-self-dossier" id="driver-self-dossier" aria-labelledby="driver-self-title" hidden>
@@ -88,6 +93,14 @@
 <div class="myovr-card driver-settings-group"><h2>Mon compte</h2>
   <button type="button" data-driver-settings-link="profile" class="driver-settings-tile"><span class="driver-settings-icon">01</span><span><strong>Informations personnelles</strong><small>Votre profil et votre dossier d’inscription.</small></span><span aria-hidden="true">→</span></button>
   <button type="button" data-driver-settings-link="security" class="driver-settings-tile"><span class="driver-settings-icon">02</span><span><strong>Connexion et sécurité</strong><small>Mot de passe, question secrète et connexion.</small></span><span aria-hidden="true">→</span></button>
+</div>
+<div class="myovr-card driver-settings-group" id="driver-mission-alert-settings" hidden><h2>Notifications</h2>
+  <div class="driver-mission-alert-row">
+    <div><h3 id="driver-mission-alert-label">Alertes e-mail de nouvelles missions</h3><p id="driver-mission-alert-description">Recevez un e-mail dès qu’une nouvelle course myOVR est disponible. Les confirmations de missions attribuées restent actives.</p></div>
+    <button id="driver-mission-alert-switch" type="button" class="driver-mission-alert-switch" role="switch" aria-checked="false" aria-labelledby="driver-mission-alert-label" aria-describedby="driver-mission-alert-description" disabled><span class="driver-mission-alert-knob"></span></button>
+  </div>
+  <p id="driver-mission-alert-status" role="status" aria-live="polite">Chargement de votre préférence…</p>
+  <button id="driver-mission-alert-retry" type="button" class="driver-request-button driver-request-secondary" hidden>Réessayer</button>
 </div>
 <div class="myovr-card driver-settings-group"><h2>Aide et assistance</h2>
   <button type="button" data-driver-settings-link="support" class="driver-settings-tile"><span class="driver-settings-icon">03</span><span><strong>Contacter OVR</strong><small>Contacter notre équipe pour une course ou votre compte.</small></span><span aria-hidden="true">→</span></button>
