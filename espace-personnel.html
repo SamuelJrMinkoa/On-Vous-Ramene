@@ -33,10 +33,10 @@
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="/assets/ovr-route-coverage.js?v=1" defer></script>
   <script src="route-simulator.js" defer></script>
-  <script src="assets/my-ovr-booking.js?v=region-84-1" defer></script>
+  <script src="assets/my-ovr-booking.js?v=stripe-reservation-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invitation-style-2">
   <script src="assets/myovr-club-events.js?v=invitation-style-2" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
-  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/myovr-stripe-checkout.js?v=1" defer></script><script src="assets/account-portal.js?v=stripe-checkout-1" defer></script>
+  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/myovr-stripe-checkout.js?v=reservation-1" defer></script><script src="assets/account-portal.js?v=stripe-checkout-1" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 <link rel="stylesheet" href="assets/myovr-saved-cards.css?v=1">
 <link rel="stylesheet" href="assets/myovr-payment-methods.css?v=1"><script src="assets/myovr-payment-methods.js?v=secure-card-1" defer></script><link rel="stylesheet" href="assets/myovr-personal-settings.css?v=profil-questionnaire-3"><link rel="stylesheet" href="assets/myovr-club-rides.css?v=1"><script src="assets/myovr-club-rides.js?v=1" defer></script><link rel="stylesheet" href="/assets/myovr-choice-controls.css?v=1"><link rel="stylesheet" href="/assets/myovr-booking-chauffeur.css?v=1">
@@ -242,9 +242,10 @@
                     <label class="myovr-consent-toggle is-required"><input name="privacy_accepted" type="checkbox" required><span class="myovr-toggle-track" aria-hidden="true"></span><span><strong>Acceptation obligatoire</strong><small>J'accepte la <a href="mentions-legales.html#donnees-personnelles" target="_blank" rel="noopener">Politique de confidentialité et de protection des données personnelles d'OVR (RGPD)</a>.</small></span></label>
                     <p class="myovr-consent-error" id="myovr-booking-consent-note" role="status" aria-live="polite"></p>
                     <fieldset class="myovr-payment-options"><legend>Comment souhaitez-vous régler votre course ?</legend>
+                      <label class="myovr-payment-option" data-myovr-online-option hidden><input type="radio" name="payment_method" value="online_card" disabled><span><strong>Carte bancaire en ligne</strong><small>Payez au montant affiché sur la page sécurisée Stripe. Sans paiement abouti, votre demande reste enregistrée et vous pouvez reprendre le paiement ou régler en espèces.</small></span></label>
                       <label class="myovr-payment-option"><input type="radio" name="payment_method" value="cash_on_site" required><span><strong>Espèces sur place</strong><small>Réglez votre course en espèces à l'arrivée de votre voiturier.</small></span></label>
                     </fieldset>
-                    <section class="myovr-booking-recap" aria-label="Récapitulatif de la réservation"><h3>Récapitulatif de votre réservation</h3><dl data-booking-recap></dl><p>Si vous réglez sur place, le paiement se fait en espèces. Pour les courses éligibles, vous pouvez payer par carte en ligne depuis « Mes réservations » après l’envoi de votre demande.</p></section>
+                    <section class="myovr-booking-recap" aria-label="Récapitulatif de la réservation"><h3>Récapitulatif de votre réservation</h3><dl data-booking-recap></dl><p>Le paiement ne confirme pas la course : votre demande doit encore être validée par OVR.</p></section>
                     <div class="myovr-booking-actions">
                       <div class="myovr-booking-total" aria-live="polite"><span>MONTANT DU TRAJET</span><strong data-booking-total>Estimation</strong></div>
                       <div class="myovr-booking-action-panel">

@@ -32,6 +32,19 @@
     }
     return cache.promise;
   }
+  function openCheckout(result,owner,bookingId) {
+    if (result?.status !== 'open' || !valid(bookingId)) return false;
+    const url=new URL(result.url);
+    if (url.origin!=='https://checkout.stripe.com' || url.username || url.password) return false;
+    try {sessionStorage.setItem(storageKey,JSON.stringify({owner,id:bookingId}));} catch {}
+    location.assign(url.href);
+    return true;
+  }
+  async function startBooking(client,owner,bookingId) {
+    if (!valid(bookingId)) return false;
+    try { return openCheckout(await invoke(client,'start',bookingId),owner,bookingId); }
+    catch { return false; }
+  }
   function returnStatus(client,owner) {
     if (returned) return;
     const url = new URL(location.href);
@@ -86,10 +99,7 @@
         try {
           const result=await invoke(client,action,row.id);
           if (action==='start' && result.status==='open') {
-            const url=new URL(result.url);
-            if (url.origin!=='https://checkout.stripe.com' || url.username || url.password) throw new Error('Stripe');
-            try {sessionStorage.setItem(storageKey,JSON.stringify({owner,id:row.id}));} catch {}
-            location.assign(url.href);
+            if (!openCheckout(result,owner,row.id)) throw new Error('Stripe');
             return;
           }
           feedback.textContent=messages[result.status] || labels[result.status] || messages.unavailable;
@@ -111,5 +121,5 @@
     wrapper.append(feedback);
     card.append(wrapper);
   }
-  window.MyOVRStripeCheckout={available,returnStatus,addControls,labels};
+  window.MyOVRStripeCheckout={available,startBooking,returnStatus,addControls,labels};
 })();

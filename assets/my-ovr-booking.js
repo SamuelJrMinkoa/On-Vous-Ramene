@@ -50,6 +50,28 @@
   };
   const endpoint = (coordinate) => `${coordinate[1]},${coordinate[0]}`;
   const serviceType = () => form.querySelector('[name="service_type"]:checked')?.value || 'personal_return';
+  const onlineOption = form.querySelector('[data-myovr-online-option]');
+  const onlineInput = onlineOption?.querySelector('input');
+  const selectedPayment = () => form.querySelector('[name="payment_method"]:checked')?.value;
+  let stripeAvailable = false;
+  function refreshOnlineOption() {
+    if (!onlineOption || !onlineInput) return;
+    const cents = points?.quote?.amountCents;
+    const enabled = stripeAvailable && serviceType() === 'personal_return' && Number.isInteger(cents) && cents >= 50;
+    onlineOption.hidden = !enabled;
+    onlineOption.style.display = enabled ? '' : 'none';
+    onlineInput.disabled = !enabled;
+    if (!enabled) onlineInput.checked = false;
+  }
+  async function checkOnlineAvailability() {
+    const owner = user?.id;
+    const stripe = window.MyOVRStripeCheckout;
+    if (!owner || !stripe?.available) return;
+    const enabled = await stripe.available(client, owner);
+    if (user?.id !== owner) return;
+    stripeAvailable = enabled;
+    updateSubmitState();
+  }
   const parisParts = (date = new Date()) => {
     const parts = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
     return Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
@@ -96,8 +118,10 @@
     const list = form.querySelector('[data-booking-recap]'); if (!list) return;
     const pickup = selectedPickupInstant();
     const vehicle = vehicles.find((entry) => entry.id === form.elements.vehicle_id.value);
-    const method = form.querySelector('[name="payment_method"]:checked')?.value;
-    const methodLabel = method === 'card_on_site' ? 'Carte bancaire sur place' : method === 'cash_on_site' ? 'Espèces sur place' : 'À sélectionner';
+    const method = selectedPayment();
+    const methodLabel = method === 'online_card' ? 'Carte bancaire en ligne (Stripe)' : method === 'cash_on_site' ? 'Espèces sur place' : 'À sélectionner';
+    const action = form.querySelector('[data-booking-submit] span:first-child');
+    if (action) action.textContent = method === 'online_card' ? 'Continuer vers le paiement Stripe' : 'Commander mon chauffeur';
     const price = points?.quote?.label || document.getElementById('myovr-route-price')?.textContent?.trim() || 'À calculer';
     const entries = [['Prise en charge', chosen.origin?.label || 'À renseigner'], ['Destination', chosen.destination?.label || 'À renseigner'], ['Date et heure', pickup ? pickup.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) : 'À renseigner'], ['Durée et distance estimées', points ? `${Math.ceil(points.duration / 60)} min · ${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km` : 'À calculer'], ['Véhicule', vehicle ? [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') || vehicle.label : 'À sélectionner'], ['Tarif total', price], ['Moyen de paiement', methodLabel]];
     if (serviceType() === 'vehicle_only') entries.splice(2, 0, ['Adresse de récupération des clés', keysAddress?.value.trim() || 'À renseigner'], ['Personne qui remettra les clés', keysContact?.value.trim() || 'À renseigner']);
@@ -121,6 +145,7 @@
     tripLink.textContent = points?.quoteReady ? 'Modifier le trajet dans l’accueil' : 'Estimer mon trajet sur la carte';
   }
   function updateSubmitState() {
+    refreshOnlineOption();
     syncTripSummary();
     updateSubmitPrice();
     updateBookingRecap();
@@ -140,7 +165,7 @@
       [!form.elements.terms_accepted.checked, form.elements.terms_accepted, 'Acceptez les Conditions générales de vente pour continuer.'],
       [!form.elements.privacy_accepted.checked, form.elements.privacy_accepted, 'Acceptez la Politique de confidentialité pour continuer.'],
     ];
-    if (includePayment) items.push([!form.querySelector('[name="payment_method"]:checked'), form.querySelector('.myovr-payment-options'), 'Choisissez un moyen de paiement sur place.']);
+    if (includePayment) items.push([!selectedPayment(), form.querySelector('.myovr-payment-options'), 'Choisissez un moyen de paiement.']);
     const missing = items.find(([condition]) => condition);
     if (missing) return { field: missing[1], message: missing[2] };
     const pickup = selectedPickupInstant();
@@ -200,7 +225,8 @@
     function showStep(step, scroll = true) {
       bookingStep = Math.max(1, Math.min(3, step));
       details.querySelectorAll('[data-booking-step]').forEach((section) => { section.hidden = Number(section.dataset.bookingStep) !== bookingStep; });
-      updateBookingRecap(); updateSubmitPrice();
+      refreshOnlineOption(); updateBookingRecap(); updateSubmitPrice();
+      if (bookingStep === 2) void checkOnlineAvailability();
       if (scroll) details.querySelector(`[data-booking-step="${bookingStep}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     details.addEventListener('click', (event) => {
@@ -214,7 +240,7 @@
         if (issue) { reportBookingIssue(issue); return; }
       }
       if (bookingStep === 2 && !form.querySelector('[name="payment_method"]:checked')) {
-        const issue = { field: payment, message: 'Choisissez un moyen de paiement sur place.' }; reportBookingIssue(issue); return;
+        const issue = { field: payment, message: 'Choisissez un moyen de paiement.' }; reportBookingIssue(issue); return;
       }
       showStep(target);
     });
@@ -643,6 +669,10 @@
     button.classList.add('is-loading');
     try {
       const selectedService = serviceType();
+      const onlinePaymentRequested = selectedPayment() === 'online_card';
+      if (onlinePaymentRequested && (!user?.id || !await window.MyOVRStripeCheckout?.available?.(client, user.id))) {
+        throw new Error('Stripe est momentanément indisponible. Réessayez ou choisissez les espèces à l’étape précédente.');
+      }
       const { data: serverQuote, error: quoteError } = await client.rpc('quote_my_ovr_booking', {
         p_service_type: selectedService, p_duration_seconds: Math.ceil(points.duration),
       });
@@ -662,6 +692,9 @@
         return;
       }
       if (selectedService === 'personal_return') points.quote = serverPriceCents === null ? null : { amountCents: serverPriceCents, label: (serverPriceCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac' };
+      if (onlinePaymentRequested && (!Number.isInteger(serverPriceCents) || serverPriceCents < 50 || selectedService !== 'personal_return')) {
+        throw new Error('Cette course n’est pas éligible au paiement en ligne. Modifiez le moyen de paiement à l’étape précédente.');
+      }
       const { data, error } = await client.rpc('create_my_ovr_booking_with_consents', {
         p_service_type: selectedService,
         p_origin_label: points.origin.label,
@@ -679,14 +712,17 @@
         p_terms_version: TERMS_VERSION,
         p_privacy_accepted: form.elements.privacy_accepted.checked,
         p_privacy_version: PRIVACY_VERSION,
-        p_payment_method: form.querySelector('[name="payment_method"]:checked')?.value,
+        // The existing server stores an unpaid cash fallback until Stripe opens or settles.
+        p_payment_method: 'cash_on_site',
       });
       if (error) throw error;
       const record = Array.isArray(data) ? data[0] : data;
       if (!record?.id) throw new Error('Supabase n\u2019a pas renvoy\u00e9 le num\u00e9ro de r\u00e9servation. Consultez \u00ab Mes r\u00e9servations \u00bb avant de r\u00e9essayer.');
-      localStorage.removeItem(pendingTripKey);
+      try { localStorage.removeItem(pendingTripKey); } catch {}
       const confirmation = document.getElementById('myovr-booking-confirmation');
-      if (confirmation) confirmation.textContent = 'Votre demande a bien été envoyée. Vous pourrez suivre son statut ici.';
+      if (confirmation) confirmation.textContent = onlinePaymentRequested
+        ? 'Votre demande est enregistrée. Préparation du paiement Stripe…'
+        : 'Votre demande a bien été envoyée. Vous pourrez suivre son statut ici.';
       document.querySelector('.myovr-nav [data-myovr-view="bookings"]')?.click();
       chosen.origin = undefined;
       inputs.origin.value = '';
@@ -706,6 +742,10 @@
         } catch (mailError) {
           if (attempt === 2) console.error('OVR booking notification dispatch failed', mailError?.name || 'request_error');
         }
+      }
+      if (onlinePaymentRequested && !(await window.MyOVRStripeCheckout?.startBooking?.(client, user.id, record.id))) {
+        if (confirmation) confirmation.textContent = 'Votre demande est enregistrée. Stripe n’a pas pu s’ouvrir. Vous pouvez reprendre le paiement dans « Mes réservations ». Ne créez pas de nouvelle demande.';
+        void window.MyOVRRefreshBookings?.();
       }
     } catch (error) {
       const lower = String(error?.message || '').toLowerCase();
