@@ -402,8 +402,92 @@
   }
 
   let bookingChauffeurVersion = 0;
+  let bookingStatusMonitor=null;
+  const contactBookingStatuses=new Set(['accepted','in_progress']);
+  function phoneEligible(slot){
+    const end=Number(slot.dataset.contactExpires);
+    return contactBookingStatuses.has(slot.dataset.contactStatus)&&Number.isFinite(end)&&Date.now()<end;
+  }
+  function clearSlotPhone(slot){
+    slot.querySelector('.myovr-driver-contact-center')?.remove();
+    slot.querySelector('.myovr-driver-contact-availability')?.remove();
+    slot.classList.add('myovr-driver-no-contact');
+  }
+  function enforceBookingPhoneExpiry(monitor){
+    if(bookingStatusMonitor!==monitor||activeUser?.id!==monitor.ownerId)return;
+    clearTimeout(monitor.expiryTimer);
+    let next=Infinity;
+    document.querySelectorAll('.myovr-booked-chauffeur[data-assigned-driver-booking]').forEach(slot=>{
+      if(!phoneEligible(slot))clearSlotPhone(slot);
+      else next=Math.min(next,Number(slot.dataset.contactExpires));
+    });
+    if(Number.isFinite(next))monitor.expiryTimer=setTimeout(()=>enforceBookingPhoneExpiry(monitor),Math.min(2147483647,Math.max(1,next-Date.now())));
+  }
+  function stopBookingStatusMonitor(){
+    const monitor=bookingStatusMonitor;bookingStatusMonitor=null;
+    if(!monitor)return;
+    clearInterval(monitor.timer);
+    clearTimeout(monitor.expiryTimer);
+    window.removeEventListener('focus',monitor.check);
+    document.removeEventListener('visibilitychange',monitor.check);
+    if(monitor.channel) Promise.resolve(client.removeChannel(monitor.channel)).catch(()=>{});
+  }
+  function hideBookingContact(id){
+    document.querySelectorAll('.myovr-booked-chauffeur[data-assigned-driver-booking]').forEach(node=>{
+      if(node.dataset.assignedDriverBooking===id)node.remove();
+    });
+  }
+  function bookingStatusChanged(monitor,id,status){
+    if(bookingStatusMonitor!==monitor||activeUser?.id!==monitor.ownerId||!monitor.statuses.has(id))return false;
+    const previous=monitor.statuses.get(id);
+    if(previous===status)return false;
+    monitor.statuses.set(id,status);
+    if(status==='completed'){
+      document.querySelectorAll('.myovr-booked-chauffeur[data-assigned-driver-booking]').forEach(slot=>{if(slot.dataset.assignedDriverBooking===id){slot.dataset.contactStatus=status;clearSlotPhone(slot);}});
+    }else if(!contactBookingStatuses.has(status))hideBookingContact(id);
+    return true;
+  }
+  function startBookingStatusMonitor(ownerId){
+    if(!ownerId){stopBookingStatusMonitor();return null;}
+    if(bookingStatusMonitor?.ownerId===ownerId)return bookingStatusMonitor;
+    stopBookingStatusMonitor();
+    document.querySelectorAll('.myovr-booked-chauffeur').forEach(node=>node.remove());
+    const monitor={ownerId,statuses:new Map(),checking:false,channel:null,timer:null,expiryTimer:null,check:null};
+    bookingStatusMonitor=monitor;
+    monitor.check=async()=>{
+      enforceBookingPhoneExpiry(monitor);
+      if(bookingStatusMonitor!==monitor||activeUser?.id!==ownerId||document.visibilityState==='hidden'||monitor.checking)return;
+      const ids=[...new Set([...document.querySelectorAll('.myovr-booked-chauffeur[data-assigned-driver-booking]')]
+        .filter(node=>!node.hidden&&node.getClientRects().length>0&&phoneEligible(node))
+        .map(node=>node.dataset.assignedDriverBooking)
+        .filter(id=>contactBookingStatuses.has(monitor.statuses.get(id))))];
+      if(!ids.length)return;
+      const version=bookingChauffeurVersion;monitor.checking=true;
+      try{
+        const {data,error}=await client.from('customer_bookings').select('id,status').eq('user_id',ownerId).in('id',ids);
+        if(error||!Array.isArray(data)||bookingStatusMonitor!==monitor||activeUser?.id!==ownerId||bookingChauffeurVersion!==version)return;
+        const rows=new Map(data.map(row=>[row.id,row.status]));
+        let changed=false;
+        for(const id of ids)if(bookingStatusChanged(monitor,id,rows.get(id)||'unavailable'))changed=true;
+        if(changed)void loadCustomerBookings();
+      }catch{/* Realtime remains active; retry on the next visible check. */}
+      finally{monitor.checking=false;}
+    };
+    try{
+      monitor.channel=client.channel('myovr-booking-contact-status-'+ownerId)
+        .on('postgres_changes',{event:'UPDATE',schema:'public',table:'customer_bookings',filter:'user_id=eq.'+ownerId},payload=>{
+          if(payload?.new?.user_id!==ownerId||!bookingStatusChanged(monitor,payload.new.id,payload.new.status))return;
+          void loadCustomerBookings();
+        }).subscribe();
+    }catch{/* Focus and the bounded status check still work if realtime is unavailable. */}
+    monitor.timer=setInterval(monitor.check,25000);
+    window.addEventListener('focus',monitor.check);
+    document.addEventListener('visibilitychange',monitor.check);
+    return monitor;
+  }
   window.addEventListener('myovr:signed-out', () => {
     bookingChauffeurVersion++;
+    stopBookingStatusMonitor();
     document.querySelectorAll('.myovr-booked-chauffeur').forEach(node => node.remove());
   });
   async function renderBookingChauffeurs(cards, ownerId, version) {
@@ -443,6 +527,8 @@
             const contact=driverContact(row.booking_id,slot,ownerId,version,row,contactRequests);
             slot.append(contact.center,contact.toggle,contact.panel);
           }
+          if(!phoneEligible(slot))clearSlotPhone(slot);
+          slot.dataset.favoriteDriverBooking=row.booking_id;
           slot.hidden=false;
         }
       }
@@ -512,14 +598,14 @@
       paragraph('Je conduis votre propre voiture pour vous accompagner jusqu’à votre destination.');
       paragraph('Avant de partir, je vérifie que les conditions de sécurité sont réunies.');
       paragraph('Pendant le trajet, j’adopte une conduite prudente et je veille à votre confort.');
-      paragraph('Je reste joignable pour organiser votre prise en charge.');
+      if(phoneEligible(slot))paragraph('Je reste joignable pour organiser votre prise en charge.','myovr-driver-contact-availability');
       paragraph('Mon rôle est de vous permettre de rentrer sereinement, sans avoir à prendre le volant.');
       paragraph('Une fois votre trajet terminé, OVR organise mon retour avec sa navette de chauffeurs.');
     }
     paragraph('Chargement des informations de votre chauffeur…');
     // Defer until appended; never render a late result into another session or booking.
     Promise.resolve().then(async()=>{
-      const current=()=>slot.isConnected&&center.isConnected&&version===bookingChauffeurVersion&&activeUser?.id===ownerId;
+      const current=()=>slot.isConnected&&panel.isConnected&&version===bookingChauffeurVersion&&activeUser?.id===ownerId;
       if(!current())return;
       try{
         if(!contactRequests.has(bookingId))contactRequests.set(bookingId,client.functions.invoke('myovr-booking-chauffeurs',{body:{booking_ids:[bookingId],assigned_driver_contact:true}}));
@@ -532,7 +618,8 @@
         const shownPhoto=new URL(visibleDriver.portrait_url);
         if(url.protocol!=='https:'||url.origin!==expectedOrigin||url.pathname!==shownPhoto.pathname||!url.pathname.startsWith('/storage/v1/object/sign/ovr-driver-portraits/')||!url.searchParams.has('token'))throw Error('unavailable');
         present(row);
-        if(typeof row.phone==='string'&&/^(?:\+[1-9][0-9]{7,14}|0[1-9][0-9]{8})$/.test(row.phone)){
+        if(!phoneEligible(slot))clearSlotPhone(slot);
+        if(phoneEligible(slot)&&typeof row.phone==='string'&&/^(?:\+[1-9][0-9]{7,14}|0[1-9][0-9]{8})$/.test(row.phone)){
           const phone=document.createElement('a');phone.className='myovr-assigned-driver-phone';
           phone.href='tel:'+row.phone;
           const local=/^\+33[1-9][0-9]{8}$/.test(row.phone)?'0'+row.phone.slice(3):row.phone;
@@ -546,11 +633,13 @@
 
   async function loadCustomerBookings() {
     const chauffeurVersion=++bookingChauffeurVersion, ownerId=activeUser?.id, chauffeurCards=new Map();
+    const monitor=startBookingStatusMonitor(ownerId);
+    if(!monitor)return;
     const containers = [get('#myovr-bookings-list'), get('#myovr-history-list')].filter(Boolean);
     try {
       const { data, error } = await client.from('customer_bookings')
         .select('id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,preferred_valet,additional_info,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference')
-        .eq('user_id', activeUser.id).order('pickup_at', { ascending: false }).limit(50);
+        .eq('user_id', ownerId).order('pickup_at', { ascending: false }).limit(50);
       if (error) throw error;
       const rows = data || [];
       const checkout = window.MyOVRStripeCheckout;
@@ -562,6 +651,8 @@
       if (historyResult.error) throw historyResult.error;
       const paymentHistoryResult = rows.length ? await client.from('customer_booking_payment_history').select('booking_id,payment_method,amount_cents,payment_status,reference,created_at').in('booking_id', rows.map((row) => row.id)).order('created_at', { ascending: true }) : { data: [], error: null };
       if (paymentHistoryResult.error && !['42P01','PGRST205'].includes(paymentHistoryResult.error.code)) throw paymentHistoryResult.error;
+      if(activeUser?.id!==ownerId||chauffeurVersion!==bookingChauffeurVersion||bookingStatusMonitor!==monitor)return;
+      monitor.statuses=new Map(rows.map(row=>[row.id,row.status]));
       const paymentHistory = new Map();
       (paymentHistoryResult.data || []).forEach((item) => { if (!paymentHistory.has(item.booking_id)) paymentHistory.set(item.booking_id, []); paymentHistory.get(item.booking_id).push(item); });
       const history = new Map();
@@ -622,11 +713,14 @@
         }else{
           card.append(id,route,details,status,payment,message);
         }
-        if(['accepted','in_progress'].includes(row.status)){
+        if(['accepted','in_progress','completed'].includes(row.status)){
           const chauffeur=document.createElement('div');
           chauffeur.className='myovr-booked-chauffeur';
           chauffeur.hidden=true;
-          if(row.status==='accepted')chauffeur.dataset.assignedDriverBooking=row.id;
+          chauffeur.dataset.assignedDriverBooking=row.id;
+          chauffeur.dataset.contactStatus=row.status;
+          const end=Date.parse(row.pickup_at)+Math.ceil(Number(row.duration_seconds)/60)*60000;
+          chauffeur.dataset.contactExpires=Number.isFinite(end)&&Number(row.duration_seconds)>0?String(end):'0';
           if(!chauffeurCards.has(row.id))chauffeurCards.set(row.id,[]);
           chauffeurCards.get(row.id).push(chauffeur);
           card.append(chauffeur);
@@ -723,8 +817,10 @@
       const sentRows=rows.filter(row=>row.status!=='pending_payment').slice(0,50);
       if(!sentRows.length)empty(get('#myovr-history-list'),'Votre historique est vide.');
       sentRows.forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
+      enforceBookingPhoneExpiry(monitor);
       void renderBookingChauffeurs(chauffeurCards,ownerId,chauffeurVersion);
     } catch (error) {
+      if(activeUser?.id!==ownerId||chauffeurVersion!==bookingChauffeurVersion||bookingStatusMonitor!==monitor)return;
       containers.forEach((container) => {
         const node = document.createElement('p');
         node.className = 'myovr-empty-note';

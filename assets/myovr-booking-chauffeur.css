@@ -82,3 +82,23 @@
  .myovr-booked-chauffeur.myovr-driver-with-contact {grid-template-columns:minmax(0,1fr);}
  .myovr-driver-contact-center{text-align:left;}
 }
+
+/* Explicitly override the portal-wide coloured span rules in every interaction state. */
+.myovr-booked-chauffeur.myovr-driver-with-contact button.myovr-assigned-driver-open {
+ color:#fff !important;background:#4b207f !important;border-color:#4b207f !important;
+}
+.myovr-booked-chauffeur.myovr-driver-with-contact button.myovr-assigned-driver-open > span {
+ color:#fff !important;opacity:1 !important;font-weight:750;
+}
+.myovr-booked-chauffeur.myovr-driver-with-contact button.myovr-assigned-driver-open:hover,
+.myovr-booked-chauffeur.myovr-driver-with-contact button.myovr-assigned-driver-open:focus-visible,
+.myovr-booked-chauffeur.myovr-driver-with-contact button.myovr-assigned-driver-open:active {
+ color:#fff !important;background:#361357 !important;border-color:#361357 !important;
+}
+.myovr-booked-chauffeur.myovr-driver-with-contact button.myovr-assigned-driver-open:focus-visible {outline:3px solid #8245b9;outline-offset:3px;}
+.myovr-booked-chauffeur.myovr-driver-with-contact.myovr-driver-no-contact {
+ grid-template-columns:minmax(0,1fr) auto;
+}
+@media (max-width:700px){
+ .myovr-booked-chauffeur.myovr-driver-with-contact.myovr-driver-no-contact {grid-template-columns:minmax(0,1fr);}
+}
