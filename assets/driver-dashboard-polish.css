@@ -76,3 +76,32 @@
 .driver-live-client-portrait{display:inline-grid;place-items:center;overflow:hidden;flex:none;width:50px;height:50px;border-radius:50%;background:#daece0;border:2px solid #9ec7ab;color:#30543d;font-weight:800;font-size:13px}
 .driver-live-client-portrait img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .driver-request-popup .driver-live-client-portrait{width:72px;height:72px;display:grid;margin:10px auto 16px}
+
+/* Assigned list status remains readable against the driver workspace. */
+.driver-workspace-theme .driver-myovr #driver-dash-missions-status{color:#e5f7ea;font-weight:650;font-size:15px;line-height:1.55;margin:10px 0 14px}
+.driver-workspace-theme .driver-myovr #driver-dash-missions-status:empty{display:none}
+
+/* Branded one-tap navigation, shown only at the appropriate mission stage. */
+.driver-workspace-theme .driver-myovr .driver-navigation-place{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:center;}
+.driver-workspace-theme .driver-myovr .driver-navigation-place dt{grid-column:1;align-self:end;}
+.driver-workspace-theme .driver-myovr .driver-navigation-place dd{grid-column:1;align-self:start;}
+.driver-workspace-theme .driver-myovr .driver-navigation-actions{display:flex;align-items:center;gap:4px;grid-column:2;grid-row:1/3;flex-shrink:0;}
+.driver-workspace-theme .driver-myovr .driver-navigation-app{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:transparent;transition:transform .15s,background .15s;flex:0 0 44px;}
+.driver-workspace-theme .driver-myovr .driver-navigation-app img{display:block;width:34px;height:34px;border-radius:8px;object-fit:contain;}
+.driver-workspace-theme .driver-myovr .driver-navigation-app:hover{transform:translateY(-2px);background:#dcece3;}
+.driver-workspace-theme .driver-myovr .driver-navigation-app:focus-visible{outline:2px solid #18583d;outline-offset:2px;}
+@media(max-width:480px){.driver-workspace-theme .driver-myovr .driver-navigation-place{grid-template-columns:1fr;}.driver-workspace-theme .driver-myovr .driver-navigation-actions{grid-column:1;grid-row:3;gap:4px;justify-content:flex-start;}}
+
+.driver-workspace-theme .driver-myovr .driver-client-call{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box;cursor:pointer;}
+.driver-workspace-theme .driver-myovr .driver-client-call[aria-disabled=true]{opacity:.66;}
+
+/* Mission states: immediately identifiable even at a glance. */
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status]{border:2px solid var(--mission-accent);border-inline-start-width:7px;background:var(--mission-surface);}
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status="accepted"]{--mission-accent:#7cc79a;--mission-surface:#edf9ef;--mission-chip:#a9e4b7;--mission-ink:#174b2a;}
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status="in-progress"]{--mission-accent:#eb9131;--mission-surface:#fff4e7;--mission-chip:#ffc473;--mission-ink:#663604;}
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status="completed"]{--mission-accent:#9da4ac;--mission-surface:#e6e9ec;--mission-chip:#cdd3d9;--mission-ink:#34404a;}
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status="pending"]{--mission-accent:#8da2aa;--mission-surface:#f1f5f6;--mission-chip:#dce4e7;--mission-ink:#344750;}
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status] .driver-request-chip{background:var(--mission-chip);color:var(--mission-ink);font-size:clamp(.85rem,2.1vw,.96rem);padding:7px 12px;font-weight:800;line-height:1.2;}
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status] .driver-request-route>div{border-inline-start-color:var(--mission-accent);}
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status="in-progress"] .trip-entry{background:#a44d08;color:white;border-color:#a44d08;}
+.driver-workspace-theme .driver-myovr .driver-request-card[data-mission-status="in-progress"] .trip-entry:hover{background:#833c06;}

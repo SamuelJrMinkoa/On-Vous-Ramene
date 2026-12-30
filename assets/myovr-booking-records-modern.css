@@ -22,3 +22,9 @@
 [data-myovr-panel="bookings"] .myovr-pending-booking.is-awaiting :is(h2,p,small,strong,.myovr-delivery-info){color:#17243a}
 [data-myovr-panel="bookings"] .myovr-pending-booking.is-awaiting .myovr-pending-icon,[data-myovr-panel="bookings"] .myovr-pending-dots i{background:#435268;color:#fff;box-shadow:none}
 @media(max-width:480px){#myovr-bookings-list,#myovr-history-list{padding:9px;gap:12px}.myovr-booking-list .myovr-booking-record{padding:17px 15px;gap:10px;border-left-width:5px}.myovr-booking-list .myovr-booking-record>small{font-size:14px}}
+
+.myovr-driver-contact-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+.myovr-driver-contact-actions a,.myovr-driver-contact-actions button{display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;padding:10px 12px;border:1px solid #5b825b;border-radius:10px;background:#fff;color:#174e2d!important;font:inherit;font-size:14px!important;font-weight:750!important;line-height:1.25;text-decoration:none;cursor:pointer}
+.myovr-driver-contact-actions a:first-child{background:#215c36;color:#fff!important}
+.myovr-driver-contact-help{display:block;color:#244b31!important;font-size:13px!important;line-height:1.45;margin-top:6px;max-width:320px}
+@media(max-width:600px){.myovr-driver-contact-actions{justify-content:center;gap:6px}.myovr-driver-contact-actions a,.myovr-driver-contact-actions button{font-size:13px!important;padding:9px 10px}}

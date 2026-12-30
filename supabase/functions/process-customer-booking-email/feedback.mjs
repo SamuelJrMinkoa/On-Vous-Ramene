@@ -1,0 +1,26 @@
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const base='https://onvousramene.com';
+const reviewUrl=v=>{try{const u=new URL(v);if(u.protocol!=='https:'||u.username||u.password||!['g.page','maps.app.goo.gl','search.google.com','www.google.com','maps.google.com'].includes(u.hostname))return '';return u.href;}catch{return '';}};
+export function feedbackMail(token,context,googleReviewUrl=''){
+ if(typeof token!=='string'||!/^[0-9a-f]{64}$/.test(token))throw new TypeError('Invalid feedback link');
+ const customer=String(context.customer_first_name||'').trim();
+ const driver=String(context.driver_first_name||'').trim();
+ const reference=String(context.reservation_number||'').trim();
+ const subject='Merci d’avoir voyagé avec OVR';
+ const driverLink=base+'/noter-mon-chauffeur#token='+token;
+ const google=reviewUrl(googleReviewUrl);
+ const greeting=customer?'Bonjour '+customer+',':'Bonjour,';
+ const thanks='Merci de nous avoir fait confiance pour votre accompagnement. Nous espérons que votre trajet s’est bien déroulé.';
+ const question=driver?'Comment s’est passé votre trajet avec '+driver+' ?':'Comment s’est passé votre trajet avec votre chauffeur OVR ?';
+ const text=[greeting,thanks,reference?'Réservation : '+reference:'',question,'Votre avis compte. Partagez votre expérience pour nous aider à améliorer notre service.','Noter mon chauffeur : '+driverLink,google?'Votre avis nous aide énormément à faire connaître OVR. En partageant votre expérience, vous donnez confiance à d’autres personnes qui souhaitent rentrer chez elles en toute sécurité, dans leur propre voiture, conduite par un chauffeur OVR. Ensemble, encourageons des retours plus responsables. Laisser un avis Google : '+google:'','À très bientôt,','L’équipe On Vous Ramène'].filter(Boolean).join('\n\n');
+ const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${subject}</title><style>@font-face{font-family:Poppins;src:url('${base}/assets/myovr-bienvenue-poppins-regular.woff') format('woff');font-weight:400;font-display:swap}@font-face{font-family:Poppins;src:url('${base}/assets/myovr-bienvenue-poppins-bold.woff') format('woff');font-weight:700;font-display:swap}</style></head>
+ <body style="margin:0;background:#f2eff8;color:#25173e;font-family:Poppins,Arial,sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:18px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:20px;border:1px solid #e4dcef">
+ <tr><td align="center" style="padding:20px 16px"><img width="154" alt="myOVR" src="${base}/assets/myovr_logo_grandpublic.png" style="display:block;width:154px;height:auto;max-width:100%"></td></tr>
+ <tr><td style="padding:26px 22px;background:#321361;color:#fff;text-align:center"><p style="font-size:13px;font-weight:bold;margin:0 0 8px;color:#81edf7;letter-spacing:1px">VOTRE EXPÉRIENCE OVR</p><h1 style="font-size:26px;line-height:1.3;margin:0">${subject}</h1></td></tr>
+ <tr><td style="padding:24px 20px;font-size:15px;line-height:1.65"><p style="margin:0 0 14px">${esc(greeting)}</p><p style="margin:0 0 14px">${thanks}</p>
+ ${reference?`<p style="font-size:13px;color:#5f526f;margin:0 0 20px">Réservation : <strong>${esc(reference)}</strong></p>`:''}
+ <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4effe;border:1px solid #e3d8fa;border-radius:13px"><tr><td align="center" style="padding:20px 15px"><p aria-hidden="true" style="font-size:27px;color:#aa7206;margin:0 0 10px;letter-spacing:3px">☆ ☆ ☆ ☆ ☆</p><h2 style="font-size:20px;line-height:1.4;margin:0 0 10px">${esc(question)}</h2><p style="margin:0 0 18px;font-size:14px;color:#554866">Votre avis compte. Partagez votre expérience pour nous aider à améliorer notre service.</p><a href="${esc(driverLink)}" style="display:inline-block;background:#5b21b6;color:white;font-weight:bold;text-decoration:none;padding:13px 15px;border-radius:9px">Noter mon chauffeur</a></td></tr></table>
+ ${google?`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border:1px solid #e3d8fa;border-radius:13px"><tr><td align="center" style="padding:20px 15px"><h2 style="font-size:18px;margin:0 0 9px">Et sur Google ?</h2><p style="margin:0 0 15px;color:#554866;font-size:14px">Votre avis nous aide énormément à faire connaître OVR. En partageant votre expérience, vous donnez confiance à d’autres personnes qui souhaitent rentrer chez elles en toute sécurité, dans leur propre voiture, conduite par un chauffeur OVR. Ensemble, encourageons des retours plus responsables. Chaque retour compte, quelle que soit la note.</p><a href="${esc(google)}" style="display:inline-block;color:#35205a;background:#fff;border:1px solid #7d62b0;font-weight:bold;text-decoration:none;padding:12px 14px;border-radius:9px">Laisser un avis Google sur OVR</a></td></tr></table>`:''}
+ <p style="margin:24px 0 0">À très bientôt,<br><strong>L’équipe On Vous Ramène</strong></p></td></tr></table></td></tr></table></body></html>`;
+ return {subject,html,text};
+}

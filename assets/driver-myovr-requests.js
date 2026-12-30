@@ -30,7 +30,7 @@
     if (cls) node.className = cls;
     return node;
   }
-  function liveEmpty() {
+  function liveEmpty(busy=false) {
     const box=el("div", "", "driver-live-empty");
     const art=el("div", "", "driver-live-art");
     art.setAttribute("aria-hidden", "true");
@@ -44,7 +44,7 @@
     art.append(halo,ring,mascot,dots);
     const copy=el("div", "", "driver-live-empty-copy");
     copy.append(el("p","Aucune demande en cours pour le moment.","driver-live-empty-title"),
-      el("p","Le Live reste à l’écoute des nouvelles courses.","driver-live-empty-detail"),
+      el("p",busy?"Terminez vos réservations en cours pour recevoir de nouvelles demandes.":"Le Live reste à l’écoute des nouvelles courses.","driver-live-empty-detail"),
       el("p","Vous êtes indisponible. Réactivez votre profil pour recevoir de nouvelles demandes.","driver-live-empty-paused"),
       el("p","Vérification de votre disponibilité…","driver-live-empty-checking"));
     box.append(art,copy);return box;
@@ -77,6 +77,8 @@
       cashPayment: r.payment_method==="cash_on_site" && Number.isInteger(r.estimated_price_cents)&&r.estimated_price_cents>0 ? {total:r.estimated_price_cents,paid:Number.isInteger(r.amount_paid_cents)?r.amount_paid_cents:0,status:r.payment_status} : null,
       avatarPath: typeof r.customer_avatar_path==="string"&&/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(r.customer_avatar_path)?r.customer_avatar_path:null,
       inProgress: r.booking_status === "in_progress",
+      pickupValidated: r.pickup_validated === true,
+      completed: r.booking_status === "completed",
       source: r.source === "club" || r.source === "ovr_club" ? "OVR Club" : "myOVR",
       confirmationPending: ["pending_validation", "under_review"].includes(r.booking_status)
     })).sort((a, b) => (a.pickup?.iso || "z").localeCompare(b.pickup?.iso || "z"));
@@ -93,12 +95,13 @@
     const countHome = byId("driver-dash-requests-home-count"), open = byId("driver-dash-requests-open");
     const inbox = byId("driver-dash-requests-list"), courses = byId("driver-dash-accepted-list");
     const status = byId("driver-dash-requests-status"), retry = byId("driver-dash-requests-refresh");
+    const missionsStatus=byId("driver-dash-missions-status"),missionsRefresh=byId("driver-dash-missions-refresh");
     const modal = byId("driver-myovr-new-request");
     const modalFields = byId("driver-myovr-new-request-detail"), modalStatus = byId("driver-myovr-new-request-status");
     const modalAccept = byId("driver-myovr-new-request-accept"), modalReject = byId("driver-myovr-new-request-reject"), modalLater = byId("driver-myovr-new-request-later");
     const heading = byId("driver-myovr-new-request-title");
     const modalViewAssigned = byId("driver-myovr-assigned-open");
-    const manual = row => row?.state === "accepted" && row.assignedByAdmin && !row.inProgress;
+    const manual = row => row?.state === "accepted" && row.assignedByAdmin && !row.inProgress && !row.completed;
     const assignmentStorageKey = UUID.test(driverId || "") ? "ovr-driver-manual-alert-v1:" + driverId.toLowerCase() : null;
     const acknowledged = new Set();
     if (assignmentStorageKey) {
@@ -114,13 +117,14 @@
       }
     }
     let active = false, rows = [], pending = null, loading = false, ready = false, message = "", rejectedRefresh = false, interval = null;
+    let assignedReady=false,assignedError=false,focusAssignedId=null,missionMessage="";
     let life = 0, decisions = 0, queued = false, channel = null, modalId = null, modalSignature = "", modalFeedback = null, followupObserver = null;
     const dismissed = new Set(), decided = new Set();
     let assignmentReading = null;
     const distanceFormat = new Intl.NumberFormat("fr-FR", {maximumFractionDigits:1});
     const ownFullscreen = Boolean(modal && modalViewAssigned && typeof modal.showModal === "function");
     function travelFacts(row) {
-      const duration = row.durationSeconds ? Math.max(1, Math.round(row.durationSeconds / 60)) : null;
+      const duration = row.durationSeconds ? Math.max(1, Math.ceil(row.durationSeconds / 60)) : null;
       const facts=el("dl","","driver-request-route driver-request-trip-facts");
       const distance=row.distanceMeters
         ? (row.distanceMeters < 1000 ? distanceFormat.format(row.distanceMeters) + " m" : distanceFormat.format(row.distanceMeters/1000) + " km")
@@ -133,11 +137,32 @@
       }
       return facts;
     }
-    function routeFor(row) {
+    function navigationFor(address, title) {
+      const actions=el("span","","driver-navigation-actions");
+      actions.setAttribute("role","group"); actions.setAttribute("aria-label","Navigation vers le point "+(title==="Départ"?"de départ":"d’arrivée"));
+      const url=(base,params)=>{const u=new URL(base);for(const [key,value] of Object.entries(params))u.searchParams.set(key,value);return u.href;};
+      const apps=[
+        ["Waze","waze",url("https://waze.com/ul",{q:address,navigate:"yes"})],
+        ["Google Maps","google-maps",url("https://www.google.com/maps/dir/",{api:"1",destination:address,travelmode:"driving",dir_action:"navigate"})],
+        ["Apple Plans","apple-maps",url("https://maps.apple.com/",{daddr:address,dirflg:"d"})]
+      ];
+      for(const [name,icon,href] of apps){
+        if(href.length>2048)continue;
+        const link=el("a","","driver-navigation-app");link.href=href;link.target="_blank";link.rel="noopener noreferrer";
+        link.title=name+" · "+title;link.setAttribute("aria-label","Ouvrir "+name+" vers "+(title==="Départ"?"le départ":"l’arrivée"));
+        const image=el("img");image.src="/assets/navigation-"+icon+".png";image.alt="";image.width=32;image.height=32;
+        link.append(image);actions.append(link);
+      }
+      return actions;
+    }
+    function routeFor(row, withNavigation=false) {
       const route = el("dl", "", "driver-request-route");
       for (const [title, address] of [["Départ", row.origin], ["Arrivée", row.destination]]) {
         const place = el("div");
         place.append(el("dt", title), el("dd", address || "Adresse non renseignée"));
+        if(withNavigation&&row.state==="accepted"&&row.confirmed&&!row.completed&&address&&(title==="Départ"||(row.inProgress&&row.pickupValidated))) {
+          place.classList.add("driver-navigation-place");place.append(navigationFor(address,title));
+        }
         route.append(place);
       }
       return route;
@@ -166,16 +191,18 @@
     }
     function syncPopup() {
       if (!ownFullscreen || !active) return;
-      if (document.querySelector('[data-driver-panel="inspection"]')?.hidden===false || followupOpen() || assignmentReading !== null || document.visibilityState === "hidden") { closePopup(); return; }
+      if (document.getElementById('driver-trip-inspection')?.open===true || document.querySelector('[data-driver-panel="inspection"]')?.hidden===false || followupOpen() || assignmentReading !== null || document.visibilityState === "hidden") { closePopup(); return; }
       const homeFeedVisible=Boolean(liveFeed&&!liveFeed.hidden&&!liveFeed.closest("[data-driver-panel]")?.hidden);
+      const missionsReading=document.querySelector('[data-driver-panel="missions"]')?.hidden===false||document.querySelector('[data-driver-panel="history"]')?.hidden===false;
+      const mayShowOffer=!homeFeedVisible&&!missionsReading;
       let current = rows.find(row => row.id === modalId && (
-        (!homeFeedVisible && row.state === "available" && !decided.has(row.id)) || (manual(row) && !acknowledged.has(row.id) && !decided.has(row.id))
+        (mayShowOffer && row.state === "available" && !decided.has(row.id)) || (manual(row) && !acknowledged.has(row.id) && !decided.has(row.id))
       ));
       const newAssignment = !pending && rows.find(row => manual(row) && !acknowledged.has(row.id) && !decided.has(row.id));
       if (newAssignment && !manual(current)) current = newAssignment;
       if (!current) {
         closePopup();
-        if(!homeFeedVisible)current = rows.find(row => row.state === "available" && !dismissed.has(row.id) && !decided.has(row.id));
+        if(mayShowOffer)current = rows.find(row => row.state === "available" && !dismissed.has(row.id) && !decided.has(row.id));
       }
       if (!current) return;
       const sig = JSON.stringify(current);
@@ -236,50 +263,45 @@
     const contactTimers=new Map();
     function clearContact(card){
       const timeout=contactTimers.get(card);if(timeout)clearTimeout(timeout);contactTimers.delete(card);
-      card.querySelector(".driver-client-contact")?.replaceChildren();
-      const panel=card.querySelector(".driver-client-contact");if(panel)panel.hidden=true;
-      const button=card.querySelector("[data-driver-client-contact]");if(button){button.disabled=false;button.textContent="Contacter mon client";}
+      const link=card.querySelector("[data-driver-client-contact]");if(link){link.removeAttribute("href");link.setAttribute("aria-disabled","true");link.title="Contact indisponible pour cette course";}
     }
     function clearContacts(){for(const card of contactTimers.keys())clearContact(card);}
     function addContact(card,row){
-      const button=action("Contacter mon client","driver-request-button driver-request-primary");
-      button.dataset.driverClientContact="";
-      const panel=el("div",null,"driver-client-contact");panel.hidden=true;panel.setAttribute("role","status");
-      button.addEventListener("click",async()=>{
-        if(!active||!card.isConnected||button.disabled||rejectedRefresh)return;
-        if(!panel.hidden){clearContact(card);return;}
-        const current=life;button.disabled=true;button.textContent="Chargement…";
+      const link=el("a","Contacter mon client","driver-request-button driver-request-primary driver-client-call");
+      link.dataset.driverClientContact="";link.setAttribute("role","link");link.setAttribute("aria-disabled","true");link.title="Vérification du numéro pour l’appel";
+      let expiry=0,loadingContact=false;
+      const eligible=()=>active&&!assignedError&&rows.some(r=>r.id===row.id&&r.state==="accepted"&&r.confirmed&&!r.completed);
+      async function prepareContact(openAfter=false){
+        if(!eligible()||loadingContact)return;
+        loadingContact=true;const current=life;
         try{
           const {data,error}=await client.rpc("ovr_driver_myovr_customer_contact",{p_booking_id:row.id});
-          if(!active||life!==current||!card.isConnected||rejectedRefresh||!rows.some(r=>r.id===row.id&&r.state==="accepted"&&r.confirmed))return;
-          const expiry=Date.parse(data?.expires_at);
-          if(error||data?.status!=="available"||!Number.isFinite(expiry)||expiry<=Date.now())throw Error();
-          const name=str(data.first_name,100),phone=str(data.phone,20);
-          panel.replaceChildren(el("p",name?"Votre client : "+name:"Votre client"));
-          if(/^\+[1-9]\d{6,14}$/.test(phone)){
-            panel.append(el("p",phone));
-            const call=el("a","Appeler");call.href="tel:"+phone;
-            const sms=el("a","Envoyer un SMS");sms.href="sms:"+phone;
-            panel.append(call,sms);
-          }else panel.append(el("p","Aucun numéro renseigné."));
-          panel.hidden=false;button.textContent="Masquer les coordonnées";
+          if(!eligible()||life!==current||!card.isConnected)return;
+          expiry=Date.parse(data?.expires_at);const phone=str(data?.phone,20);
+          if(error||data?.status!=="available"||!Number.isFinite(expiry)||expiry<=Date.now()||!/^\+[1-9]\d{6,14}$/.test(phone))throw Error();
+          link.href="tel:"+phone;link.removeAttribute("aria-disabled");link.title="Appeler mon client";
           contactTimers.set(card,setTimeout(()=>clearContact(card),Math.min(expiry-Date.now()+10,2147483647)));
-        }catch{
-          if(active&&card.isConnected){panel.replaceChildren(el("p","Coordonnées indisponibles pour cette mission."));panel.hidden=false;button.textContent="Masquer";}
-        }finally{if(active&&card.isConnected)button.disabled=false;}
+          if(openAfter)window.location.href=link.href;
+        }catch{if(eligible()&&card.isConnected){clearContact(card);link.title="Numéro indisponible. Réessayer";}}
+        finally{loadingContact=false;}
+      }
+      link.addEventListener("click",event=>{
+        if(!eligible()){event.preventDefault();clearContact(card);return;}
+        if(link.hasAttribute("href")&&Date.now()<expiry)return; // A native tel: link preserves the click gesture on mobile.
+        event.preventDefault();void prepareContact(true);
       });
-      card.append(button,panel);
+      card.append(link);queueMicrotask(()=>{if(card.isConnected)void prepareContact();});
     }
-    function openInspection(row){if(!active||rejectedRefresh||!row.confirmed||row.source!=="myOVR")return;window.OVRDriverTripInspection?.open(row.id,client,driverId,()=>{void refresh();});}
-    function inspectionButton(row){const b=action(row.inProgress?"Terminer le processus de course":"Commencer le processus de prise en charge","driver-request-button driver-request-primary trip-entry");b.addEventListener("click",()=>openInspection(row));return b;}
+    function openInspection(row){if(!active||assignedError||!row.confirmed||row.source!=="myOVR"||!rows.some(r=>r.id===row.id&&r.state==="accepted"&&r.confirmed))return;closePopup();window.OVRDriverTripInspection?.open(row.id,client,driverId,()=>{void refresh();});}
+    function inspectionButton(row){const b=action(row.inProgress?"Terminer le processus de prise en charge":"Commencer le processus de prise en charge","driver-request-button driver-request-primary trip-entry");b.addEventListener("click",()=>openInspection(row));return b;}
     function cashNote(row){if(!row.cashPayment)return null;const p=row.cashPayment,due=Math.max(0,p.total-p.paid),amount=(due/100).toLocaleString("fr-FR",{style:"currency",currency:"EUR"});return el("p",due>0?"Paiement en espèces à la prise en charge : "+amount+" à encaisser.":"Paiement en espèces enregistré.","driver-request-confirmation driver-cash-note");}
     function card(row, compact=false) {
       const result = el("article", "", "myovr-card driver-request-card");
-      if (row.state === "accepted") { result.dataset.driverBookingId = row.id; result.tabIndex = -1; }
+      if (row.state === "accepted") { result.dataset.driverBookingId = row.id; result.dataset.missionStatus=row.completed?"completed":row.inProgress?"in-progress":row.confirmationPending?"pending":"accepted";result.tabIndex = -1; }
       const header = el("div", "", "driver-request-card-header");
-      const identity=el("div","","driver-live-client-identity");identity.append(clientPortrait(row),el("h3", row.reference || "Course "+row.source));header.append(identity);
-      header.append(el("span", row.inProgress ? "Course en cours" : row.assignedByAdmin ? "Attribuée par OVR" : row.state === "accepted" ? "Acceptée" : "Nouvelle demande", "driver-request-chip"));
-      if (row.state === "accepted") header.lastElementChild.dataset.state = "accepted";
+      const identity=el("div","","driver-live-client-identity");if(!row.completed)identity.append(clientPortrait(row));identity.append(el("h3", row.reference || "Course "+row.source));header.append(identity);
+      header.append(el("span", row.completed ? "Course terminée" : row.inProgress ? "Course en cours" : row.assignedByAdmin ? "Attribuée par OVR" : row.state === "accepted" ? "Acceptée" : "Nouvelle demande", "driver-request-chip"));
+      if (row.state === "accepted") header.lastElementChild.dataset.state = result.dataset.missionStatus;
       result.append(header);
       if(compact)result.append(el("p", row.source, "driver-feed-source"));
       const schedule = el("p", "", "driver-request-schedule");
@@ -288,10 +310,11 @@
       } else schedule.textContent = "Heure de prise en charge non renseignée";
       if (row.service) schedule.append(" · " + row.service);
       result.append(schedule);
+      if(row.completed){result.append(travelFacts(row));return result;} // Read-only, no customer details, links or process actions.
       if (row.confirmationPending) result.append(el("p", "Confirmation client en attente", "driver-request-confirmation"));
-      result.append(routeFor(row),travelFacts(row));const cash=cashNote(row);if(cash)result.append(cash);
+      result.append(routeFor(row,!compact),travelFacts(row));const cash=cashNote(row);if(cash)result.append(cash);
       const links = routeUrls(row.origin, row.destination);
-      if (links.length && !compact) {
+      if (links.length && !compact && row.state!=="accepted") {
         const maps = el("details", "", "driver-request-maps");
         maps.append(el("summary", "Aperçu du trajet"));
         if (openedMaps.has(row.id)) maps.open = true;
@@ -328,13 +351,13 @@
     const nextDateFormat=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Paris"});
     function renderNext(){
       if(!nextCard)return;
-      const upcoming=ready&&!rejectedRefresh?(rows.find(row=>row.state==="accepted"&&row.inProgress)||rows.find(row=>row.state==="accepted"&&row.confirmed&&row.pickup)):null;
-      const signature=JSON.stringify(upcoming||{loading:!ready&&loading,error:rejectedRefresh,ready});
+      const upcoming=assignedReady&&!assignedError?(rows.find(row=>row.state==="accepted"&&row.inProgress&&row.pickup)||rows.find(row=>row.state==="accepted"&&row.confirmed&&row.pickup)):null;
+      const signature=JSON.stringify(upcoming||{loading:!assignedReady&&loading,error:assignedError,ready:assignedReady});
       if(signature===nextSignature)return;
       nextSignature=signature;nextMissionId=upcoming?.id||null;
       nextConfirmed.hidden=!upcoming;nextOpen.hidden=!upcoming;
       if(!upcoming){
-        nextBody.replaceChildren(el("p",rejectedRefresh?"Impossible d’actualiser vos missions. Consultez les demandes pour réessayer.":!ready?"Chargement de votre prochaine mission…":"Aucune mission confirmée à venir pour le moment.","driver-next-empty"));return;
+        nextBody.replaceChildren(el("p",assignedError?"Impossible d’actualiser vos missions. Ouvrez Mes réservations pour réessayer.":!assignedReady?"Chargement de votre prochaine mission…":"Aucune mission confirmée à venir pour le moment.","driver-next-empty"));return;
       }
       const date=nextDateFormat.format(new Date(upcoming.pickup.iso));
       const time=el("time",date.charAt(0).toUpperCase()+date.slice(1),"driver-next-date");
@@ -351,44 +374,53 @@
       const selected=courses.querySelector('[data-driver-booking-id="'+id+'"]');
       selected?.focus({preventScroll:true});selected?.scrollIntoView({block:"nearest"});
     });
-    function renderFeed(available){
+    function renderFeed(available,busy){
       if(!liveFeed)return;
       liveRefresh.disabled=loading||Boolean(pending);
       const text=message|| (rejectedRefresh?"Actualisation indisponible. Réessayez.":ready?(available.length>0?available.length+" demande"+(available.length===1?"":"s")+" en cours":""): "Chargement des demandes…");
       if(liveStatus.textContent!==text)liveStatus.textContent=text;
-      const signature=JSON.stringify({available,ready,pending,rejectedRefresh});
+      const signature=JSON.stringify({available,ready,pending,rejectedRefresh,busy});
       if(signature===feedSignature)return;
       feedSignature=signature;
       // Do not allow acting on a stale offer after a failed refresh.
       if(rejectedRefresh){liveList.replaceChildren(el("p","Les demandes vont réapparaître après actualisation.","driver-feed-empty"));return;}
       liveList.replaceChildren(...available.map(row=>card(row,true)));
-      if(ready&&!available.length)liveList.append(liveEmpty());
+      if(ready&&!available.length)liveList.append(liveEmpty(busy));
     }
     function render() {
       if (!active) return;
       renderNext();
-      const available = rows.filter(r => r.state === "available" && !decided.has(r.id));
       const accepted = rows.filter(r => r.state === "accepted");
-      renderFeed(available);
-      const count = ready ? String(available.length) : "—";
+      const busy=accepted.some(row=>!row.completed);
+      const available = busy||assignedError?[]:rows.filter(r => r.state === "available" && !decided.has(r.id));
+      renderFeed(available,busy);
+      const count = ready && !rejectedRefresh ? String(available.length) : "—";
       countNav.textContent = countPanel.textContent = count;
       const display = available.length === 0 ? "Aucune demande en cours pour le moment." : available.length === 1 ? "1 demande en cours" : available.length + " demandes en cours";
-      nav.setAttribute("aria-label", ready ? "Live, " + display : "Live");
-      countHome.textContent = ready ? display : loading ? "Chargement des demandes…" : "Compteur indisponible.";
-      const aSig=JSON.stringify({available,ready,pending,rejectedRefresh});
+      nav.setAttribute("aria-label", ready&&!rejectedRefresh ? "Live, " + display : "Live");
+      countHome.textContent = ready&&!rejectedRefresh ? display : loading ? "Chargement des demandes…" : "Compteur indisponible.";
+      const aSig=JSON.stringify({available,ready,pending,rejectedRefresh,busy});
       if(aSig!==availableSignature){
         availableSignature=aSig;inbox.replaceChildren(...(rejectedRefresh?[]:available.map(row=>card(row))));
         if(rejectedRefresh)inbox.append(el("p","Actualisation indisponible. Réessayez.","driver-request-empty"));
-        else if(ready&&!available.length)inbox.append(liveEmpty());
+        else if(ready&&!available.length)inbox.append(liveEmpty(busy));
       }
-      const cSig=JSON.stringify({accepted,ready,rejectedRefresh});
+      const cSig=JSON.stringify({accepted,assignedReady,assignedError});
       if(cSig!==acceptedSignature){
         acceptedSignature=cSig;
         const focusedAssignment = courses.contains(document.activeElement) ? document.activeElement?.dataset.driverBookingId : null;
         clearContacts();
-        courses.replaceChildren(...accepted.map(row=>card(row)));
+        courses.replaceChildren(...(assignedError?[]:accepted.map(row=>card(row))));
         if (UUID.test(focusedAssignment || "")) courses.querySelector('[data-driver-booking-id="' + focusedAssignment + '"]')?.focus({preventScroll:true});
-        if(ready&&!accepted.length)courses.append(el("p","Aucune course attribuée pour le moment.","driver-request-empty"));
+        if(assignedError)courses.append(el("p","Impossible de charger vos réservations. Actualisez pour réessayer.","driver-request-empty"));
+        else if(!assignedReady)courses.append(el("p","Chargement de vos réservations…","driver-request-empty"));
+        else if(!accepted.length)courses.append(el("p","Aucune course attribuée pour le moment.","driver-request-empty"));
+      }
+      if(missionsRefresh)missionsRefresh.disabled=loading||Boolean(pending);
+      if(missionsStatus)missionsStatus.textContent=assignedError?"Les réservations n’ont pas pu être actualisées.":focusAssignedId&&assignedReady&&!accepted.some(r=>r.id===focusAssignedId)?"La course a été acceptée. Son attribution reste à actualiser.":missionMessage;
+      if(focusAssignedId&&!assignedError&&assignedReady&&!document.querySelector('[data-driver-panel="missions"]')?.hidden){
+        const selected=courses.querySelector('[data-driver-booking-id="'+focusAssignedId+'"]');
+        if(selected){focusAssignedId=null;selected.focus({preventScroll:true});selected.scrollIntoView({block:"nearest"});}
       }
       retry.disabled = loading || Boolean(pending);
       if (loading&&!ready) setStatus(message || "Chargement des demandes…");
@@ -401,22 +433,33 @@
       if (loading || pending) {queued = true;return;}
       const current = life, snapshot = decisions;
       loading = true;
-      rejectedRefresh = false;
       render();
       try {
-        const { data, error } = await client.rpc("ovr_driver_myovr_requests");
+        const [offersResult,assignedResult]=await Promise.allSettled([
+          Promise.resolve().then(()=>client.rpc("ovr_driver_myovr_requests")),
+          Promise.resolve().then(()=>client.rpc("ovr_driver_myovr_assigned_missions"))
+        ]);
         if (!active || current !== life) return;
-        if (error?.code === "42501") { lostAccess(); return; }
-        if (error) throw error;
+        if ([offersResult,assignedResult].some(r=>r.status==="fulfilled"&&r.value?.error?.code==="42501")){lostAccess();return;}
         if (pending || decisions!==snapshot){queued=true;return;}
-        rows = parse(data);
+        let offers=[],assigned=[];
+        try{
+          if(offersResult.status!=="fulfilled"||offersResult.value.error)throw Error();
+          offers=parse(offersResult.value.data).filter(r=>r.state==="available");
+          ready=true;rejectedRefresh=false;
+        }catch{ready=false;rejectedRefresh=true;}
+        try{
+          if(assignedResult.status!=="fulfilled"||assignedResult.value.error)throw Error();
+          assigned=parse(assignedResult.value.data).filter(r=>r.state==="accepted").sort((a,b)=>Number(a.completed)-Number(b.completed)||Number(b.inProgress)-Number(a.inProgress)||(a.completed?(b.pickup?.iso||"").localeCompare(a.pickup?.iso||""):(a.pickup?.iso||"z").localeCompare(b.pickup?.iso||"z")));
+          assignedReady=true;assignedError=false;
+        }catch{assignedReady=false;assignedError=true;}
+        const realAssignments=new Set(assigned.map(r=>r.id));
+        rows=[...assigned,...(assigned.some(r=>!r.completed)||assignedError?[]:offers.filter(r=>!realAssignments.has(r.id)))];
         const visibleIds = new Set(rows.map(r => r.id));
         for (const id of openedMaps) if (!visibleIds.has(id)) openedMaps.delete(id);
-        ready = true;
       } catch {
         if (!active || current !== life) return;
-        // A network error is not a decision or proof that an open request vanished.
-        rejectedRefresh = true;
+        rows=[];ready=assignedReady=false;rejectedRefresh=assignedError=true;
       } finally {
         if (active && current === life) {
           loading = false;
@@ -426,7 +469,7 @@
       }
     }
     async function respond(id, decision, button) {
-      if (!active || pending || !id || decided.has(id) || !rows.some(r => r.id === id && r.state === "available")) return;
+      if (!active || rejectedRefresh || pending || !id || decided.has(id) || !rows.some(r => r.id === id && r.state === "available")) return;
       const current = life;
       pending = id;
       decisions++;
@@ -434,7 +477,7 @@
       modalFeedback = {id, text: message};
       if (document.activeElement === button && button !== modalAccept && button !== modalReject) status.focus({ preventScroll: true });
       render();
-      let resolved = false;
+      let resolved = false,navigateAssigned=false;
       try {
         const { data, error } = await client.rpc("ovr_driver_respond_myovr_request", { p_booking_id: id, p_decision: decision });
         if (!active || current !== life) return;
@@ -444,8 +487,11 @@
         modalFeedback = null;
         resolved = true;
         if (data.state === "accepted") {
-          rows = rows.map(row => row.id === id ? {...row,state:"accepted",confirmed:data.booking_status==="accepted"||row.confirmed,confirmationPending:data.booking_status==="accepted"?false:row.confirmationPending} : row);
-          message = data.booking_status==="accepted"?"Course validée et attribuée. Le client va recevoir sa confirmation.":"Cette course vous est attribuée.";
+          // Server acceptance is authoritative, but never synthesize an assigned
+          // card using stale data from the offer. Reload the owner-only list.
+          rows = rows.filter(row=>row.id!==id);navigateAssigned=true;focusAssignedId=id;
+          assignedReady=false;assignedError=false;
+          message = data.booking_status==="accepted"?"Course validée et attribuée. Le client va recevoir sa confirmation.":"Cette course vous est attribuée.";missionMessage=message;
         } else {
           rows = rows.filter(row => row.id !== id);
           message = data.state === "rejected" ? "Vous avez refusé cette demande." : "Cette course est déjà prise ou n’est plus disponible.";
@@ -459,6 +505,11 @@
         if (active && current === life) {
           pending = null;
           if (resolved && modalId === id) closePopup();
+          if(navigateAssigned){
+            if(assignmentReading!==null)clearTimeout(assignmentReading);
+            assignmentReading=setTimeout(()=>{assignmentReading=null;syncPopup();},8000);
+            const target=byId("driver-dash-missions-nav");if(target)target.click();else void refresh();
+          }
           render();
           if (resolved || queued) { queued = false;void refresh(); }
         }
@@ -477,6 +528,7 @@
       closePopup();
       clearContacts();releasePortraits(true);openedMaps.clear();dismissed.clear();decided.clear();
       pending=null;loading=false;queued=false;message="";modalFeedback=null;rejectedRefresh=false;
+      assignedReady=assignedError=false;focusAssignedId=null;missionMessage="";if(missionsStatus)missionsStatus.textContent="";
       rows = [];
       ready = false;
       nav.hidden = home.hidden = true;
@@ -496,6 +548,7 @@
     }
     liveRefresh?.addEventListener("click",()=>{message="";refresh();});
     retry.addEventListener("click", () => { message = ""; refresh(); });
+    missionsRefresh?.addEventListener("click",()=>{missionMessage="";void refresh();});
     open.addEventListener("click", () => nav.click());
     return {
       start() {
@@ -511,8 +564,9 @@
           if(document.visibilityState!=="visible")return;
           const homeVisible=!document.querySelector('[data-driver-panel="home"]')?.hidden;
           const liveVisible=!document.querySelector('[data-driver-panel="requests"]')?.hidden;
+          const missionsVisible=!document.querySelector('[data-driver-panel="missions"]')?.hidden;
           const availableNow=liveFeed?.dataset.online!=="false";
-          if((availableNow&&(homeVisible||liveVisible))||++tick%4===0)foreground();
+          if(missionsVisible||(availableNow&&(homeVisible||liveVisible))||++tick%4===0)foreground();
         },3000);
         if(ownFullscreen&&typeof MutationObserver==="function"){
           followupObserver=new MutationObserver(mutations=>{

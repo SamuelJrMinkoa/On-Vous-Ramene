@@ -621,10 +621,22 @@
         if(!phoneEligible(slot))clearSlotPhone(slot);
         if(phoneEligible(slot)&&typeof row.phone==='string'&&/^(?:\+[1-9][0-9]{7,14}|0[1-9][0-9]{8})$/.test(row.phone)){
           const phone=document.createElement('a');phone.className='myovr-assigned-driver-phone';
-          phone.href='tel:'+row.phone;
-          const local=/^\+33[1-9][0-9]{8}$/.test(row.phone)?'0'+row.phone.slice(3):row.phone;
+          const canonical=/^0[1-9][0-9]{8}$/.test(row.phone)?'+33'+row.phone.slice(1):row.phone;
+          const local=/^\+33[1-9][0-9]{8}$/.test(canonical)?'0'+canonical.slice(3):canonical;
+          phone.href='tel:'+canonical;
           phone.textContent=/^0[1-9][0-9]{8}$/.test(local)?local.match(/../g).join(' '):local;
+          const canContact=()=>current()&&phoneEligible(slot);
+          const guard=event=>{if(!canContact()){event.preventDefault();clearSlotPhone(slot);}};
+          phone.addEventListener('click',guard);
           phoneValue.replaceWith(phone);
+          const actions=document.createElement('div');actions.className='myovr-driver-contact-actions';
+          const makeLink=(label,href)=>{const a=document.createElement('a');a.textContent=label;a.href=href;a.addEventListener('click',guard);return a;};
+          const call=makeLink('Appeler','tel:'+canonical);call.setAttribute('aria-label','Appeler '+row.first_name.trim());
+          const sms=makeLink('Envoyer un SMS','sms:'+canonical);sms.setAttribute('aria-label','Envoyer un SMS à '+row.first_name.trim());
+          const copy=document.createElement('button');copy.type='button';copy.textContent='Copier le numéro';
+          copy.addEventListener('click',async()=>{if(!canContact()){clearSlotPhone(slot);return;}try{await navigator.clipboard.writeText(canonical);if(canContact())copy.textContent='Numéro copié ✓';}catch{if(canContact())copy.textContent='Sélectionnez le numéro ci-dessus';}});
+          actions.append(call,sms,copy);center.append(actions);
+          const help=document.createElement('small');help.className='myovr-driver-contact-help';help.textContent='Sur ordinateur, vous pouvez copier le numéro si votre application de téléphone ou de SMS ne s’ouvre pas.';center.append(help);
         }
       }catch{if(current()){panel.replaceChildren();paragraph('Informations sur le chauffeur indisponibles.');}}
     });

@@ -20,13 +20,14 @@
  function openView(view){
    const button=views.find(el=>el.dataset.driverView===view)||(view.startsWith("tip-")?views.find(el=>el.dataset.driverView==="home"):byId(view==="attestation"?"driver-documents-nav":view==="inspection"?"driver-dash-missions-nav":"driver-dash-settings-nav"));
    if(view==="requests"&&!myovrRequests)return;
-   if(["missions","history"].includes(view)&&!driverHistory)return;
+   if(view==="missions"&&!myovrRequests)return;
+   if(view==="history"&&!driverHistory)return;
    document.querySelectorAll("[data-driver-panel]").forEach(panel=>{panel.hidden=panel.dataset.driverPanel!==view;});
    for(const link of views){link.classList.toggle("is-active",link===button);if(link===button)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}
    toggleMenu(false);
    window.scrollTo({top:0,behavior:"instant"});
    if(view==="requests")myovrRequests.refresh();
-   if(view==="missions"||view==="history")driverHistory?.refresh();
+   if(view==="history")driverHistory?.refresh();
    if(view==="missions")myovrRequests?.refresh();
    if(view==="attestation")driverAttestation?.load();
  }
@@ -85,7 +86,7 @@
    badge.textContent="Profil actif";heading.textContent="Votre compte chauffeur est activé";status.textContent="Bienvenue dans votre espace chauffeur OVR.";
    driverMissionAlerts=window.OVRDriverMissionAlerts?.mount(client);
    driverHistory=window.OVRDriverMissionHistory?.mount(client);
-   if(driverHistory){byId("driver-dash-missions-nav").hidden=false;byId("driver-dash-history-nav").hidden=false;}
+   if(driverHistory)byId("driver-dash-history-nav").hidden=false;
    validationActive=true;validation.dataset.state="active";dismissValidation.hidden=false;
    const driverId=sessionInfo.session.user?.id;
    if(typeof driverId==="string"&&/^[0-9a-f-]{36}$/i.test(driverId))validationKey="ovr-driver-validation-v1:"+driverId;
@@ -103,6 +104,7 @@
    if(typeof window.createOvrMyovrRequests==="function"){
      myovrRequests=window.createOvrMyovrRequests(client,go,sessionInfo.session.user?.id);
      myovrRequests.start();
+     byId("driver-dash-missions-nav").hidden=false;
      driverAvailability=window.OVRDriverAvailability?.mount(client,online=>{
        const live=byId("driver-live-feed"),off=byId("driver-live-offline"),indicator=live?.querySelector(".driver-live-indicator");
        if(live)live.dataset.online=String(online);app.dataset.available=String(online);

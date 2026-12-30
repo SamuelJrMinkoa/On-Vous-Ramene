@@ -47,3 +47,37 @@
 @media(max-width:760px){.driver-myovr .trip-photos{grid-template-columns:repeat(2,minmax(0,1fr))}.driver-myovr .trip-facts{grid-template-columns:1fr}}
 @media(max-width:380px){.driver-myovr .trip-photos{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.driver-myovr .trip-spinner{animation:none}}
+
+/* Compact in-page push dialog: one decision at a time; the underlying reservations remain visible. */
+.driver-myovr .trip-dialog{box-sizing:border-box;width:min(620px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 26px);padding:0;border:1px solid #a6cbb0;border-radius:22px;background:#f5fbf6;color:#173b29;box-shadow:0 24px 70px #07160eb0;overflow:auto;text-align:center;font-family:Poppins,Arial,sans-serif}
+.driver-myovr .trip-dialog[data-wide=true]{width:min(1060px,calc(100vw - 26px))}
+.driver-myovr .trip-dialog:not([open]){display:none!important}
+.driver-myovr .trip-dialog::backdrop,.driver-myovr .trip-photo-chooser::backdrop{background:#10271fb8;backdrop-filter:blur(8px)}
+.driver-myovr .trip-dialog-close{position:absolute;z-index:2;top:10px;right:10px;width:40px;height:40px;border:1px solid #8dac95;background:#e4f2e8;border-radius:50%;font:inherit;font-size:26px;font-weight:650;color:#214d30;line-height:1;cursor:pointer}
+.driver-myovr .trip-dialog-close:disabled{opacity:.5;cursor:default}
+.driver-myovr .trip-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0}
+.driver-myovr .trip-dialog .trip-card{margin:0;padding:clamp(22px,4vw,36px);padding-top:48px;display:grid;gap:12px;background:none;border:0;border-radius:0;box-shadow:none}
+.driver-myovr .trip-dialog .trip-card h2{font-size:clamp(23px,3vw,31px);line-height:1.22;margin:0;font-weight:800;letter-spacing:-.025em}
+.driver-myovr .trip-dialog .trip-intro{font-size:16px;margin:0;line-height:1.5}
+.driver-myovr .trip-dialog .trip-photos{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.driver-myovr .trip-dialog .trip-photo-card{padding:9px;min-width:0;gap:5px;text-align:center;background:#fff}
+.driver-myovr .trip-dialog .trip-photo-card h3{min-height:0;margin:0;font-size:16px;font-weight:750}
+.driver-myovr .trip-dialog .trip-example{aspect-ratio:2/1;border-radius:8px;object-fit:contain}
+.driver-myovr .trip-dialog .trip-photo-preview{margin:2px 0 0;width:100%;aspect-ratio:1;cursor:pointer;font:inherit;color:#204b2f;min-height:65px}
+.driver-myovr .trip-dialog .trip-photo-preview:empty::after{content:"+ Votre photo";font-size:14px;color:#285d3b}
+.driver-myovr .trip-dialog .trip-photo-preview:hover{border-color:#2a7950;background:#e0f3e5}
+.driver-myovr .trip-dialog .trip-photo-status{font-size:13px;font-weight:700;line-height:1.25;min-height:0;margin:3px 0}
+.driver-myovr .trip-dialog .trip-example-label{margin:0;font-size:12px;color:#58745e;font-weight:600}
+.driver-myovr .trip-dialog .trip-count{margin:2px 0 0;font-size:17px}
+.driver-myovr .trip-dialog .trip-primary,.driver-myovr .trip-dialog .trip-secondary{width:min(100%,400px);justify-self:center;display:block;margin:4px 0 0;font-size:17px}
+.driver-myovr .trip-dialog .trip-facts{grid-template-columns:1fr;gap:7px;margin:0;text-align:left}
+.driver-myovr .trip-dialog .trip-facts>div{padding:11px 14px}
+.driver-myovr .trip-dialog .trip-facts dd{font-size:17px}
+.driver-myovr .trip-dialog .trip-identify{font-size:clamp(26px,4vw,36px);font-weight:800;color:#215936;margin:8px 0}
+.driver-myovr .trip-dialog .trip-incident-label textarea{border:1px solid #9db9a4;border-radius:12px;padding:12px;width:100%;font:inherit;font-size:16px;box-sizing:border-box;background:#fff;color:#173b29;min-height:96px}
+.driver-myovr .trip-photo-chooser{width:min(420px,calc(100vw - 34px));border:1px solid #b1ceba;border-radius:18px;background:#f5fbf6;color:#173b29;padding:22px;box-shadow:0 12px 35px #0e201f65;text-align:center}
+.driver-myovr .trip-photo-chooser h3{font-size:20px;line-height:1.35;color:#173b29;margin:0 0 14px}
+.driver-myovr .trip-photo-chooser .trip-button{margin:6px 0;width:100%}
+.driver-myovr .trip-dialog .trip-processing{justify-content:center;padding:6px;font-size:16px}
+@media(max-width:850px){.driver-myovr .trip-dialog .trip-photos{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){.driver-myovr .trip-dialog .trip-photos{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.driver-myovr .trip-dialog .trip-card{padding:44px 15px 20px;gap:10px}.driver-myovr .trip-dialog .trip-photo-card{padding:7px}}

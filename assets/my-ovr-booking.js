@@ -59,15 +59,16 @@
   const onlineState = form.querySelector('[data-myovr-online-state]');
   const onlineRefresh = form.querySelector('[data-myovr-online-refresh]');
   function hasPriceForStripe() { const cents=points?.quote?.amountCents;return serviceType()==='personal_return'&&Number.isInteger(cents)&&cents>=50; }
+  const paymentChoiceReady=()=>hasPriceForStripe()&&(selectedPayment()==='online_card'?stripeAvailable:selectedPayment()==='cash_on_site');
   function refreshOnlineOption() {
     if (!onlineOption || !onlineInput) return;
     const enabled = stripeAvailable && hasPriceForStripe();
     onlineInput.disabled = !enabled;
     if(cashInput){cashInput.disabled=!hasPriceForStripe();cashOption.setAttribute('aria-disabled',String(cashInput.disabled));}
     onlineOption.setAttribute('aria-disabled',String(!enabled));
-    if(onlineState) onlineState.textContent=!hasPriceForStripe()?'Un tarif doit être confirmé avant de pouvoir réserver et payer cette course.':!stripeChecked?'Vérification de la disponibilité du paiement sécurisé…':!stripeAvailable?'Paiement sécurisé temporairement indisponible. Réessayez avant de poursuivre.':'Paiement sécurisé disponible.';
+    if(onlineState) onlineState.textContent=!hasPriceForStripe()?'Un tarif doit être confirmé avant de pouvoir réserver et payer cette course.':!stripeChecked?'Vérification de la disponibilité du paiement sécurisé…':!stripeAvailable?'Paiement sécurisé temporairement indisponible. Réessayez avant de poursuivre.':'Paiement sécurisé par Stripe.';
     if(onlineRefresh) onlineRefresh.hidden=enabled||!hasPriceForStripe();
-    const next=form.querySelector('[data-booking-next="3"]');if(next)next.disabled=!(payingCash()?hasPriceForStripe():enabled);
+    const next=form.querySelector('[data-booking-next="3"]');if(next)next.disabled=!paymentChoiceReady();
   }
   async function checkOnlineAvailability() {
     const owner = user?.id;
@@ -247,8 +248,8 @@
         const issue = bookingIssue(false);
         if (issue) { reportBookingIssue(issue); return; }
       }
-      if (bookingStep === 2 && ((!payingCash()&&!stripeAvailable)||!hasPriceForStripe())) {
-        const issue = { field: payment, message: hasPriceForStripe()?'Paiement sécurisé temporairement indisponible. Réessayez.':'Un tarif doit être confirmé avant de réserver cette course.' }; reportBookingIssue(issue); return;
+      if (bookingStep === 2 && !paymentChoiceReady()) {
+        const issue = { field: payment, message: !hasPriceForStripe()?'Un tarif doit être confirmé avant de réserver cette course.':!selectedPayment()?'Sélectionnez la carte bancaire en ligne ou les espèces pour continuer.':'Paiement sécurisé temporairement indisponible. Réessayez ou choisissez les espèces.' }; reportBookingIssue(issue); return;
       }
       showStep(target);
     });

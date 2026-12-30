@@ -3,8 +3,8 @@
  const formatter=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Paris"});
  const labels={accepted:"Confirmée",pending_validation:"En attente de validation",under_review:"En cours de validation",in_progress:"En cours",completed:"Terminée",cancelled:"Annulée",refused:"Refusée"};
  function mount(client){
-  const upcoming=document.getElementById("driver-assigned-missions-list"),history=document.getElementById("driver-history-missions-list"),prev=document.getElementById("driver-history-prev"),next=document.getElementById("driver-history-next");
-  if(!upcoming||!history)return;
+  const history=document.getElementById("driver-history-missions-list"),prev=document.getElementById("driver-history-prev"),next=document.getElementById("driver-history-next");
+  if(!history||!prev||!next)return;
   let gone=false,seq=0,offset=0;const limit=50;
   function card(row){
    const item=el("article",null,"driver-history-card");
@@ -26,24 +26,23 @@
   }
   async function refresh(){
    if(gone)return;const epoch=++seq;
-   const panel=document.querySelector('[data-driver-panel="history"]'),past=panel&&!panel.hidden;
-   const target=past?history:upcoming;target.replaceChildren(el("p","Chargement des missions…","driver-history-empty"));
+   const panel=document.querySelector('[data-driver-panel="history"]');if(!panel||panel.hidden)return;
+   const target=history;target.replaceChildren(el("p","Chargement des missions…","driver-history-empty"));
    prev.disabled=next.disabled=true;
    try{
-    const r=await client.rpc("ovr_driver_myovr_mission_history",{p_limit:limit,p_offset:past?offset:0,p_scope:past?"history":"upcoming"});
+    const r=await client.rpc("ovr_driver_myovr_mission_history",{p_limit:limit,p_offset:offset,p_scope:"history"});
     if(gone||epoch!==seq)return;
     if(r.error||!Array.isArray(r.data?.missions)||!Number.isInteger(r.data?.total))throw Error();
-    const records=past?r.data.missions:[]; // Active courses are shown with their process button in the assigned list.
-    if(!past)document.getElementById("driver-current-missions").hidden=!records.length;
+    const records=r.data.missions.filter(row=>["completed","cancelled","refused"].includes(row.booking_status));
     target.replaceChildren(...records.map(card));
-    if(!records.length&&past)target.append(el("p",past?"Aucune mission dans votre historique pour le moment.":"Vous n’avez aucune mission à venir pour le moment.","driver-history-empty"));
-    if(past){prev.disabled=offset===0;next.disabled=offset+limit>=r.data.total;}
+    if(!records.length)target.append(el("p","Aucune mission dans votre historique pour le moment.","driver-history-empty"));
+    prev.disabled=offset===0;next.disabled=offset+limit>=r.data.total;
    }catch{if(!gone&&epoch===seq)target.replaceChildren(el("p","Impossible de charger vos missions. Actualisez pour réessayer.","driver-history-empty"));}
   }
   prev.addEventListener("click",()=>{offset=Math.max(0,offset-limit);void refresh();});
   next.addEventListener("click",()=>{offset+=limit;void refresh();});
   for(const button of document.querySelectorAll("[data-driver-history-refresh]"))button.addEventListener("click",refresh);
-  return {refresh,stop(){gone=true;seq++;upcoming.replaceChildren();history.replaceChildren();}};
+  return {refresh,stop(){gone=true;seq++;history.replaceChildren();}};
  }
  window.OVRDriverMissionHistory=Object.freeze({mount});
 })();

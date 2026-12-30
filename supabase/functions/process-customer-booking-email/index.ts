@@ -1,4 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { renderConfirmation,formatDriverRating,normalizeDriverPhone } from './template.mjs';
+import { cancellationMail } from './cancellation.mjs';
+import { receiptMail } from './receipt.mjs';
+import { feedbackMail } from './feedback.mjs';
 
 const originAllowlist = new Set(['https://onvousramene.com', 'https://www.onvousramene.com', 'http://localhost:8888', 'http://127.0.0.1:8888']);
 const cors = (request: Request) => {
@@ -21,7 +25,7 @@ const serviceLabel = (service: string) => service === 'personal_return' ? 'Retou
 const genderLabel = (value: string) => ({ man: 'Homme', woman: 'Femme', no_preference: 'Sans préférence' }[value] || value || 'Sans préférence');
 
 function shell(title: string, body: string) {
-  return `<!doctype html><html lang="fr"><body style="margin:0;background:#f2eff8;font-family:Arial,sans-serif;color:#21143b"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2eff8;padding:24px 10px"><tr><td align="center"><table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fff;border-radius:18px;overflow:hidden"><tr><td style="padding:24px;text-align:center;background:#351078"><img src="${logoUrl}" width="150" alt="OVR — On Vous Ramène" style="display:block;width:150px;max-width:100%;height:auto;margin:auto"></td></tr><tr><td style="padding:28px 30px"><h1 style="margin:0 0 18px;font-size:24px;color:#351078">${esc(title)}</h1>${body}<p style="margin:28px 0 0;color:#6b6376">À très bientôt,<br><strong>L’équipe OVR</strong></p></td></tr><tr><td style="height:6px;background:linear-gradient(90deg,#7028e8,#35e7f2)"></td></tr></table></td></tr></table></body></html>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>@media screen{@font-face{font-family:Poppins;src:url(https://onvousramene.com/assets/myovr-bienvenue-poppins-regular.woff);font-weight:400;font-display:swap}@font-face{font-family:Poppins;src:url(https://onvousramene.com/assets/myovr-bienvenue-poppins-bold.woff);font-weight:700;font-display:swap}}</style></head><body style="margin:0;background:#f2eff8;font-family:Poppins,Arial,sans-serif;color:#21143b"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2eff8;padding:24px 10px"><tr><td align="center"><table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fff;border-radius:18px;overflow:hidden"><tr><td style="padding:24px;text-align:center;background:#351078"><img src="${logoUrl}" width="150" alt="OVR — On Vous Ramène" style="display:block;width:150px;max-width:100%;height:auto;margin:auto"></td></tr><tr><td style="padding:28px 30px"><h1 style="margin:0 0 18px;font-size:24px;color:#351078">${esc(title)}</h1>${body}<p style="margin:28px 0 0;color:#6b6376">À très bientôt,<br><strong>L’équipe OVR</strong></p></td></tr><tr><td style="height:6px;background:linear-gradient(90deg,#7028e8,#35e7f2)"></td></tr></table></td></tr></table></body></html>`;
 }
 function detailRows(booking: Record<string, any>) {
   const vehicle = booking.vehicle_snapshot || {};
@@ -33,8 +37,8 @@ function detailRows(booking: Record<string, any>) {
     ['Date et heure souhaitées', formatDate(booking.pickup_at)], ['ADRESSE DE PRISE EN CHARGE', booking.origin_label], ['ADRESSE DE DESTINATION', booking.destination_label],
     ['Distance', `${(booking.distance_meters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`],
     ['Durée estimée', `${Math.ceil(booking.duration_seconds / 60)} min`], ['Tarif estimé', amount(booking.estimated_price_cents)],
-    ['Moyen de paiement', booking.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : booking.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'Non renseigné'],
-    ['Statut du paiement', booking.payment_status === 'paid_card_on_site' ? 'Réglé par carte bancaire' : booking.payment_status === 'paid_cash_on_site' ? 'Réglé en espèces' : booking.payment_status === 'partially_paid' ? 'Paiement partiel' : 'À régler sur place'],
+    ['Moyen de paiement', booking.payment_method === 'card_online' ? 'Carte bancaire en ligne' : booking.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : booking.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'Non renseigné'],
+    ['Statut du paiement', booking.payment_status === 'paid_online' ? 'Déjà réglé en ligne' : booking.payment_status === 'refund_review' ? 'Remboursement à examiner' : booking.payment_status === 'refund_partial' ? 'Remboursement partiel' : booking.payment_status === 'refunded' ? 'Remboursé' : booking.payment_status === 'checkout_open' || booking.payment_status === 'pending_online' ? 'Paiement en ligne en cours' : booking.payment_status === 'paid_card_on_site' ? 'Réglé par carte bancaire' : booking.payment_status === 'paid_cash_on_site' ? 'Réglé en espèces' : booking.payment_status === 'partially_paid' ? 'Paiement partiel' : 'À régler sur place'],
     ['Service', serviceLabel(booking.service_type)],
     ['Véhicule', [vehicle.make, vehicle.model, vehicle.year, vehicle.color].filter(Boolean).join(' · ') || vehicle.label || 'Non renseigné'],
     ['Immatriculation', vehicle.registration || 'Non renseignée'],
@@ -55,17 +59,19 @@ function imageBase64(bytes: Uint8Array) {
   for (let index=0; index<bytes.length; index+=8192) binary += String.fromCharCode(...bytes.subarray(index,index+8192));
   return btoa(binary);
 }
-function confirmationMail(reference: string, firstName: string) {
-  const subject = 'Votre réservation OVR est confirmée !';
-  const link = `${baseUrl}/espace-personnel.html#view=bookings`;
-  const body = `<p>Bonjour,</p><p>Votre course a été acceptée.</p><p><strong>Réservation ${esc(reference)}</strong></p>
-    <div style="padding:24px 16px;text-align:center;background:#f7f2ff;border-radius:18px">
-      <img src="cid:${driverPortraitContentId}" width="144" height="144" alt="Portrait de ${esc(firstName)}" style="display:block;width:144px;height:144px;margin:0 auto;object-fit:cover;border-radius:50%;border:3px solid #7028e8">
-      <p style="margin:14px 0 0;font-size:20px;color:#351078"><strong>${esc(firstName)}</strong> s’occupera de votre course.</p>
-    </div>
-    <p style="margin:24px 0;text-align:center"><a href="${link}" style="display:inline-block;padding:14px 20px;border-radius:10px;background:#542094;color:#fff;text-decoration:none;font-weight:bold">Voir ma réservation</a></p>`;
-  const text = `Bonjour,\n\nVotre course a été acceptée.\nRéservation ${reference}\n${firstName} s’occupera de votre course.\n\nVoir ma réservation : ${link}\n\nL’équipe OVR`;
-  return { subject, html: shell(subject,body), text };
+function confirmationMail(booking: Record<string,any>, driver: Record<string,any>) {
+  const subject = 'Votre réservation est confirmée, voici votre chauffeur';
+  const firstName=driver.first_name.trim();
+  const customerFirstName=typeof booking.customer_first_name==='string'?booking.customer_first_name.trim():'';
+  const pickupDate=new Intl.DateTimeFormat('fr-FR',{dateStyle:'full',timeZone:'Europe/Paris'}).format(new Date(booking.pickup_at));
+  const pickupTime=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}).format(new Date(booking.pickup_at));
+  const licenseYears=Number.isInteger(driver.license_years)&&driver.license_years>=0&&driver.license_years<=99?driver.license_years:null;
+  const driverPhone=normalizeDriverPhone(driver.driver_phone); // Service-role RPC returns only the assigned, active driver's profile contact.
+  const html=renderConfirmation({reservationNumber:booking.reservation_number,customerFirstName,driverFirstName:firstName,driverPermitYears:licenseYears,driverRatingAverage:driver.rating_average,driverRatingCount:driver.rating_count,driverPhone,driverPortraitUrl:'cid:'+driverPortraitContentId,pickupAddress:booking.origin_label,pickupDate,pickupTime,logoUrl:baseUrl+'/assets/myovr_logo_grandpublic-white.png'});
+  const rating=formatDriverRating(driver.rating_average,driver.rating_count);
+  const experience=licenseYears===null?'':'Expérience de conduite : '+licenseYears+' an'+(licenseYears>1?'s':'')+'.\n';
+  const text=`Bonjour${customerFirstName?' '+customerFirstName:''},\n\nNous avons trouvé votre chauffeur ! Votre réservation est confirmée.\nN° de réservation : ${booking.reservation_number}\n\n${firstName} s’occupera de votre course.\n${rating?rating+'\n':''}${experience}Son profil est vérifié par OVR et la sécurité au volant est une priorité pour ce chauffeur.\n\nVotre prise en charge : ${booking.origin_label}\n${pickupDate} · ${pickupTime}\nVotre chauffeur vous appellera peu avant votre prise en charge pour confirmer la course.\n${driverPhone?'Vous pouvez contacter '+firstName+' au '+driverPhone+' par SMS ou téléphone. Si les boutons ne s’ouvrent pas, recopiez ce numéro ou retrouvez votre chauffeur dans myOVR.\n':''}Vous constatez une erreur ? Vous pouvez contacter l’équipe OVR via WhatsApp : https://wa.me/message/AFZCT7KP6PD4C1\nVoir ma réservation : ${baseUrl}/espace-personnel#view=bookings\n\nÀ la fin de votre course, une navette de l’entreprise On Vous Ramène viendra récupérer ${firstName}.\n\nÀ très bientôt,\nL’équipe OVR`;
+  return {subject,html,text};
 }
 
 Deno.serve(async (request) => {
@@ -124,18 +130,48 @@ Deno.serve(async (request) => {
   if (!booking) return json(request, { error: 'Réservation introuvable.' }, 404);
   const isOwner = Boolean(authUserId && booking.user_id === authUserId);
   const isAdmin = role?.role === 'admin';
-  if (systemWebhook && !['booking_created', 'status_changed'].includes(outbox.event_type)) return json(request, { error: 'System action not allowed.' }, 403);
-  if (!systemWebhook && ((outbox.event_type === 'booking_created' && !isOwner && !isAdmin) || (outbox.event_type === 'status_changed' && !isAdmin))) return json(request, { error: 'Acc\u00e8s refus\u00e9.' }, 403);
+  if (systemWebhook && !['booking_created', 'status_changed', 'booking_received', 'booking_feedback'].includes(outbox.event_type)) return json(request, { error: 'System action not allowed.' }, 403);
+  if (!systemWebhook && ((outbox.event_type === 'booking_created' && !isOwner && !isAdmin) || (['status_changed','booking_received','booking_feedback'].includes(outbox.event_type) && !isAdmin))) return json(request, { error: 'Acc\u00e8s refus\u00e9.' }, 403);
   if (outbox.delivery_status === 'sent') return json(request, { sent: true, duplicate: true });
 
   if (outbox.delivery_status === 'skipped') return json(request, { sent:false, skipped:true, duplicate:true });
 
   const { data: historyEvent, error: historyError } = await adminClient.from('customer_booking_status_history')
     .select('status,reason,created_at').eq('id', outbox.event_id).eq('booking_id', booking.id).maybeSingle();
+  // Feedback follows the estimated arrival, not a manual completion event.
+  if (outbox.event_type === 'status_changed' && (historyEvent?.status === 'completed' || booking.status === 'completed' && (historyError || !historyEvent))) {
+    if (historyError || !historyEvent) return json(request,{error:'Le type de notification n’a pas pu être vérifié. Réessayez.'},503);
+    const { error: skipError } = await adminClient.from('customer_booking_email_outbox')
+      .update({delivery_status:'skipped',last_error:''}).eq('id',outbox.id).eq('booking_id',booking.id)
+      .in('delivery_status',['pending','failed']);
+    if (skipError) return json(request,{error:'La notification n’a pas pu être vérifiée. Réessayez.'},503);
+    return json(request,{sent:false,skipped:true});
+  }
+  let feedbackContext: Record<string,any> | null = null;
+  if (outbox.event_type === 'booking_feedback') {
+    const {data: context,error: contextError} = await adminClient.rpc('ovr_booking_feedback_context',{
+      p_booking_id:booking.id,p_event_id:outbox.event_id,p_outbox_id:outbox.id,
+    });
+    if(contextError||!context) return json(request,{error:'La notification de fin de course n’a pas pu être vérifiée.'},503);
+    if(context.delivery_status==='sent')return json(request,{sent:true,duplicate:true});
+    if(context.delivery_status==='skipped')return json(request,{sent:false,skipped:true,duplicate:true});
+    if(!context.eligible)return json(request,{sent:false,status:'not_eligible'},409);
+    feedbackContext=context;
+  }
   if (outbox.event_type === 'status_changed' && booking.status === 'under_review' && (historyError || !historyEvent)) {
     return json(request, { error:'Le type de notification n’a pas pu être vérifié. Réessayez.' }, 503);
   }
   if (outbox.event_type === 'status_changed' && historyEvent?.status === 'under_review') {
+    const {data: receipt, error: receiptError} = await adminClient.from('customer_booking_email_outbox')
+      .select('id').eq('booking_id',booking.id).eq('event_type','booking_received').limit(1).maybeSingle();
+    if (receiptError) return json(request,{error:'La notification n’a pas pu être vérifiée. Réessayez.'},503);
+    if (receipt) {
+      const {error:skipError}=await adminClient.from('customer_booking_email_outbox')
+        .update({delivery_status:'skipped',last_error:''}).eq('id',outbox.id).eq('booking_id',booking.id).in('delivery_status',['pending','failed']);
+      if(skipError)return json(request,{error:'La notification n’a pas pu être vérifiée. Réessayez.'},503);
+      return json(request,{sent:false,skipped:true});
+    }
+
     // Read the live outbox so retrying the original immutable webhook cannot undo a skip.
     const { data: current, error: currentError } = await adminClient.from('customer_booking_email_outbox')
       .select('delivery_status').eq('id',outbox.id).eq('booking_id',booking.id).eq('event_id',outbox.event_id).maybeSingle();
@@ -172,12 +208,24 @@ Deno.serve(async (request) => {
     ].map(([action, label, color]) => `<a href="${baseUrl}/administration.html?booking_id=${encodeURIComponent(booking.id)}&booking_action=${action}" style="display:inline-block;margin:6px 5px;padding:12px 15px;border-radius:9px;background:${color};color:#fff;text-decoration:none;font-size:12px;font-weight:bold">${label}</a>`).join('');
     const intro = `<p>Une nouvelle demande a été transmise depuis My OVR. Connectez-vous à l’administration pour confirmer toute action.</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${bodyRows}</table><div style="margin:24px 0;text-align:center">${actions}</div><p style="font-size:12px;color:#786e84">Les liens ouvrent l’interface d’administration. Aucune action n’est appliquée avant connexion et confirmation explicite.</p>`;
     html = shell('Nouvelle demande de réservation', intro);
-    text = `Nouvelle demande ${booking.reservation_number}\n${booking.customer_first_name} ${booking.customer_last_name}\n${booking.customer_email} · ${booking.customer_phone}\nDépart : ${booking.origin_label}\nDestination : ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\nPaiement : ${booking.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : booking.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'Non renseigné'}\n\nTraiter dans l’interface sécurisée : ${baseUrl}/administration.html?booking_id=${booking.id}`;
+    text = `Nouvelle demande ${booking.reservation_number}\n${booking.customer_first_name} ${booking.customer_last_name}\n${booking.customer_email} · ${booking.customer_phone}\nDépart : ${booking.origin_label}\nDestination : ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\nPaiement : ${booking.payment_method === 'card_online' ? 'Carte bancaire en ligne' : booking.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : booking.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'Non renseigné'}${booking.payment_status === 'paid_online' ? ' · Déjà réglé en ligne' : ''}\n\nTraiter dans l’interface sécurisée : ${baseUrl}/administration.html?booking_id=${booking.id}`;
+  } else if (outbox.event_type === 'booking_feedback' && feedbackContext) {
+    const {data: feedbackToken,error: tokenError} = await adminClient.rpc('ovr_booking_feedback_token_issue',{
+      p_booking_id:booking.id,p_event_id:outbox.event_id,p_outbox_id:outbox.id,
+    });
+    if(tokenError||typeof feedbackToken!=='string'||!/^[0-9a-f]{64}$/.test(feedbackToken))
+      return json(request,{error:'Le lien d’évaluation n’a pas pu être préparé. Réessayez.'},503);
+    to=[feedbackContext.customer_email];
+    ({subject,html,text}=feedbackMail(feedbackToken,feedbackContext,Deno.env.get('OVR_GOOGLE_REVIEW_URL')||'https://g.page/r/CTDLWynVlmyCECE/review'));
   } else {
     if (!booking.customer_email) return json(request, { error: 'Adresse e-mail du client absente.' }, 422);
     to = [booking.customer_email];
     const status = historyEvent?.status || booking.status;
-    if (status === 'accepted') {
+    if (outbox.event_type === 'booking_received' || status === 'under_review' || status === 'pending_validation') {
+      ({subject, html, text} = receiptMail(booking));
+    } else if (status === 'cancelled') {
+      ({subject, html, text} = cancellationMail(booking));
+    } else if (status === 'accepted') {
       const {data: driver, error: driverError} = await adminClient.rpc('ovr_booking_confirmation_portrait', {
         p_booking_id: booking.id, p_event_id: outbox.event_id,
       });
@@ -198,18 +246,16 @@ Deno.serve(async (request) => {
         return json(request,{error:'Le portrait validé du chauffeur n’a pas pu être joint, ou cette confirmation n’est plus valable.'},409);
       }
       attachments = [{ filename:'chauffeur-ovr.jpg',content:imageBase64(jpeg),content_type:'image/jpeg',content_id:driverPortraitContentId }];
-      ({subject, html, text} = confirmationMail(booking.reservation_number,firstName));
+      ({subject, html, text} = confirmationMail(booking,driver));
     } else {
     const greeting = booking.customer_first_name ? `Bonjour ${esc(booking.customer_first_name)},` : 'Bonjour,';
-    const message = status === 'under_review'
-        ? 'Notre équipe étudie actuellement votre demande. Nous vous tiendrons informé de la suite.'
-        : status === 'refused'
+    const message = status === 'refused'
           ? `Nous ne pouvons malheureusement pas donner suite à votre demande.${historyEvent?.reason ? `<br><strong>Motif :</strong> ${esc(historyEvent.reason)}` : ''}`
           : `Le statut de votre demande est désormais : ${esc(status)}.`;
-    subject = status === 'refused' ? 'Mise à jour de votre demande OVR' : 'Votre demande OVR est en cours d’étude';
+    subject = 'Mise à jour de votre demande OVR';
     const customerBody = `<p>${greeting}</p><p>${message}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">${bodyRows}</table><p style="margin:24px 0;text-align:center"><a href="${baseUrl}/espace-personnel.html#view=bookings" style="display:inline-block;padding:14px 20px;border-radius:10px;background:linear-gradient(100deg,#7028e8,#35cfe1);color:#fff;text-decoration:none;font-weight:bold">Consulter ma réservation</a></p>`;
     html = shell(subject, customerBody);
-    text = `${booking.customer_first_name ? `Bonjour ${booking.customer_first_name},\n\n` : 'Bonjour,\n\n'}${status === 'refused' ? `Nous ne pouvons malheureusement pas donner suite à votre demande. Motif : ${historyEvent?.reason || booking.decline_reason}` : 'Notre équipe étudie actuellement votre demande.'}\n\nRéservation ${booking.reservation_number}\n${booking.origin_label} → ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\nMoyen de paiement : ${booking.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : booking.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'Non renseigné'}\nRèglement à l’arrivée du voiturier.\n\nConsulter ma réservation : ${baseUrl}/espace-personnel.html#view=bookings\n\nL’équipe OVR`;
+    text = `${booking.customer_first_name ? `Bonjour ${booking.customer_first_name},\n\n` : 'Bonjour,\n\n'}${status === 'refused' ? `Nous ne pouvons malheureusement pas donner suite à votre demande. Motif : ${historyEvent?.reason || booking.decline_reason}` : 'Le statut de votre demande a été mis à jour.'}\n\nRéservation ${booking.reservation_number}\n${booking.origin_label} → ${booking.destination_label}\n${formatDate(booking.pickup_at)} · ${amount(booking.estimated_price_cents)}\nMoyen de paiement : ${booking.payment_method === 'card_online' ? 'Carte bancaire en ligne' : booking.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : booking.payment_method === 'cash_on_site' ? 'Espèces sur place' : 'Non renseigné'}\n${booking.payment_status === 'paid_online' ? 'Déjà réglé en ligne.' : booking.payment_method === 'card_online' ? 'Paiement en ligne.' : 'Règlement à l’arrivée du voiturier.'}\n\nConsulter ma réservation : ${baseUrl}/espace-personnel.html#view=bookings\n\nL’équipe OVR`;
     }
   }
 
@@ -221,7 +267,7 @@ Deno.serve(async (request) => {
     try {
       delivery = await fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `ovr-booking-${outbox.id}` },
-        body: JSON.stringify({ from, to, subject, html, text, ...(attachments ? { attachments } : {}) }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ from: outbox.event_type!=='booking_created' ? ('myOVR <'+(from.match(/<([^<>\s]+@[^<>\s]+)>\s*$/)?.[1]||from.trim())+'>') : from, to, subject, html, text, ...(attachments ? { attachments } : {}) }), signal: AbortSignal.timeout(15000),
       });
       networkFailure = false;
       if (delivery.ok || ![408, 429, 500, 502, 503, 504].includes(delivery.status) || attempt === 3) break;
@@ -241,3 +287,4 @@ Deno.serve(async (request) => {
   await adminClient.from('customer_booking_email_outbox').update({ delivery_status: 'sent', resend_email_id: providerResult.id || null, attempt_count: outbox.attempt_count + attemptsMade, last_error: '', sent_at: new Date().toISOString() }).eq('id', outbox.id);
   return json(request, { sent: true, recipientType: outbox.event_type === 'booking_created' ? 'ovr' : 'customer' });
 });
+
