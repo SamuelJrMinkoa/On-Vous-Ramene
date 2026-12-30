@@ -39,8 +39,8 @@
     const controls = node("div","chat-verbatims-controls");
     const label = node("label","","Période");
     const select = node("select");
-    for (const days of [7,30,90]) {
-      const option = node("option","",days+" derniers jours");
+    for (const days of [7,30,90,180,366]) {
+      const option = node("option","",days===366?"1 an (366 jours)":days+" derniers jours");
       option.value = String(days);
       select.append(option);
     }
@@ -51,7 +51,7 @@
     header.append(title,controls);
     const notice = node("p","chat-verbatims-status"); notice.setAttribute("role","status"); notice.setAttribute("aria-live","polite");
     const content = node("div","chat-verbatims-content");
-    const privacy = node("p","chat-verbatims-privacy","Questions reformulées ou anonymisées et regroupées par fréquence, sans coordonnées ni identité des visiteurs. Conservation : 90 jours maximum.");
+    const privacy = node("p","chat-verbatims-privacy","Questions reformulées ou anonymisées et regroupées par fréquence, sans coordonnées ni identité des visiteurs. Conservation des statistiques anonymes : 366 jours (au moins un an).");
     section.append(header,notice,content,privacy); pane.append(section);
     let version = 0;
     let active = !workspace.hidden && !pane.hidden;
