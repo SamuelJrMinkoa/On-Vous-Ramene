@@ -6,14 +6,14 @@
  const submit=form.querySelector('button[type="submit"]');
  form.addEventListener('submit',async event=>{
    event.preventDefault();if(submit.disabled)return;
-   const email=form.elements.email.value.trim().toLowerCase(), confirm_email=form.elements.confirm_email.value.trim().toLowerCase();
-   if(email!==confirm_email){error.textContent='Les deux adresses e-mail ne correspondent pas.';form.elements.confirm_email.focus();return;}
+   const email=form.elements.email.value.trim().toLowerCase();
    if(!form.reportValidity())return;
    submit.disabled=true;error.textContent='Validation en cours…';
    try{
     const response=await fetch(cfg.url.replace(/\/$/,'')+'/functions/v1/marketing-unsubscribe',{
       method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.anonKey,'apikey':cfg.anonKey},
-      body:JSON.stringify({email,confirm_email}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)
+      // Existing API contract: submit the single address without a second UI field.
+      body:JSON.stringify({email,confirm_email:email}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)
     });
     const data=await response.json().catch(()=>({}));
     if(response.ok&&data.ok===true){form.reset();form.hidden=true;error.textContent='';success.hidden=false;success.focus();return;}
