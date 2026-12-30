@@ -256,6 +256,28 @@
       if(!event.target.closest?.(".ovr-driver-action-menu"))
         list.querySelectorAll("details.ovr-driver-action-menu[open]").forEach(menu=>{menu.open=false;});
     });
+    function showDriverRating(slot,result){
+      const label=node('span','Note','ovr-driver-rating-label');
+      slot.replaceChildren(label);
+      if(!result||!Number.isInteger(result.count)||result.count<0){
+        slot.append(node('span','— · Note indisponible','ovr-driver-rating-empty'));return;
+      }
+      if(result.count===0){slot.append(node('span','— · Aucun avis','ovr-driver-rating-empty'));return;}
+      const average=Number(result.average);
+      if(result.average===null||!Number.isFinite(average)||average<1||average>5){
+        slot.append(node('span','— · Note indisponible','ovr-driver-rating-empty'));return;
+      }
+      const stars=node('span',null,'ovr-driver-rating-stars');stars.setAttribute('aria-hidden','true');
+      const rounded=Math.round(average*2)/2;
+      for(let i=0;i<5;i++){
+        const star=node('span','★','ovr-driver-rating-star');
+        const fill=node('span','★','ovr-driver-rating-fill');
+        fill.style.width=(Math.max(0,Math.min(1,rounded-i))*100)+'%';star.append(fill);stars.append(star);
+      }
+      const display=(Math.round(average*10)/10).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
+      const text=node('span',display+'/5 · '+result.count.toLocaleString('fr-FR')+(result.count===1?' avis':' avis'),'ovr-driver-rating-score');
+      slot.append(stars,text);
+    }
     function render(){
       const id=++renderId;if(!rows)return;
       const filtered=rows.filter(row=>{
@@ -268,7 +290,7 @@
       prev.hidden=page===0;next.hidden=(page+1)*limit>=filtered.length;
       if(!filtered.length){say(rows.length?"Aucun chauffeur ne correspond à ces filtres.":"Aucun profil chauffeur.");return;}
       say(filtered.length===1?"1 chauffeur":filtered.length+" chauffeurs");
-      const avatars=new Map();
+      const avatars=new Map(),ratings=new Map();
       for(const row of filtered.slice(page*limit,(page+1)*limit)){
         const item=node("article",null,"ovr-driver-row");
         const avatar=node("div",null,"ovr-driver-avatar");avatar.setAttribute("aria-hidden","true");
@@ -280,7 +302,11 @@
           avatar.append(img);avatars.set(row.user_id+"/portrait.jpg",img);
         }
         const identity=node("div",null,"ovr-driver-identity");
-        identity.append(node("strong",name(row)),node("small",row.email||""));
+        const identityText=node("div",null,"ovr-driver-identity-text");
+        identityText.append(node("strong",name(row)),node("small",row.email||""));
+        const rating=node("div",null,"ovr-driver-rating");rating.setAttribute('aria-live','polite');
+        rating.append(node('span','Note','ovr-driver-rating-label'),node('span','Chargement…','ovr-driver-rating-empty'));
+        ratings.set(row.user_id,rating);identity.append(identityText,rating);
         const status=node("span",stateName(row),"ovr-driver-badge ovr-driver-badge-"+state(row));
         const actions=node("details",null,"ovr-driver-actions ovr-driver-action-menu");
         const summary=node("summary","Actions","ovr-driver-actions-toggle");
@@ -312,11 +338,19 @@
         actions.addEventListener("keydown",event=>{if(event.key==="Escape"&&actions.open){event.preventDefault();actions.open=false;summary.focus();}});
         item.append(avatar,identity,status,actions);list.append(item);
       }
+      if(ratings.size)client.rpc("ovr_admin_driver_rating_summary",{p_driver_ids:[...ratings.keys()]}).then(({data,error})=>{
+        if(id!==renderId)return;
+        const summaries=new Map(!error&&Array.isArray(data)?data.map(item=>[item.driver_id,item]):[]);
+        for(const [driverId,slot] of ratings)if(slot.isConnected)showDriverRating(slot,summaries.get(driverId));
+      }).catch(()=>{if(id===renderId)for(const slot of ratings.values())if(slot.isConnected)showDriverRating(slot,null);});
       if(avatars.size)client.storage.from("ovr-driver-portraits").createSignedUrls([...avatars.keys()],120).then(({data,error})=>{
         if(id!==renderId||error||!Array.isArray(data))return;
         for(const row of data){const img=avatars.get(row.path);if(img&&row.signedUrl&&!row.error)img.src=row.signedUrl;}
       }).catch(()=>{});
     }
+    client.auth.onAuthStateChange((event)=>{
+      if(event==='SIGNED_OUT'){++renderId;list.querySelectorAll('.ovr-driver-rating').forEach(slot=>slot.remove());}
+    });
     for(const filter of [day,moment,filterStatus])filter.addEventListener("change",()=>{page=0;render();});
     prev.addEventListener("click",()=>{page=Math.max(0,page-1);render();});
     next.addEventListener("click",()=>{page++;render();});

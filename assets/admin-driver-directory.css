@@ -26,3 +26,37 @@
 .ovr-driver-row:has(.ovr-driver-badge-awaiting) .ovr-driver-avatar {
   box-shadow:0 0 0 2px #f38295;
 }
+
+/* Score aggregate, visible next to name / email without opening the profile. */
+.ovr-driver-identity {grid-template-columns:minmax(0,1fr) max-content;gap:8px 1rem;align-items:center;}
+.ovr-driver-identity-text {display:grid;gap:3px;min-width:0;}
+.ovr-driver-identity-text strong {overflow-wrap:anywhere;}
+.ovr-driver-rating {
+ display:grid;grid-template-columns:max-content auto;gap:2px .55rem;
+ align-items:center;min-width:0;padding:.48rem .7rem;
+ border:1px solid #876caf;border-radius:.9rem;background:#291a45;
+ color:#f4eaff;font-family:inherit;text-align:left;
+}
+.ovr-driver-rating-label {font-size:.77rem;font-weight:700;color:#e3d3ff;grid-column:1/-1;}
+.ovr-driver-rating-stars {display:flex;gap:.12rem;white-space:nowrap;line-height:1;font-size:1.04rem;}
+.ovr-driver-rating-star {display:inline-block;position:relative;color:#8773a5;}
+.ovr-driver-rating-fill {position:absolute;inset:0 auto 0 0;overflow:hidden;color:#ffd16b;white-space:nowrap;}
+.ovr-driver-rating-score {font-size:.82rem;font-weight:750;color:#fff;white-space:nowrap;}
+.ovr-driver-rating-empty {grid-column:1/-1;font-size:.81rem;color:#efe5ff;white-space:nowrap;}
+@media(max-width:980px){
+ .ovr-driver-identity {grid-template-columns:minmax(0,1fr);}
+ .ovr-driver-rating {justify-self:start;max-width:100%;}
+}
+@media(max-width:400px){
+ .ovr-driver-rating {grid-template-columns:minmax(0,1fr);}
+ .ovr-driver-rating-score {grid-column:1/-1;}
+}
+/* La note est un indicateur principal, pas un détail de légende. */
+.ovr-driver-rating-label {font-size:14px;font-weight:750;}
+.ovr-driver-rating-stars {font-size:18px;}
+.ovr-driver-rating-score {font-size:16px;font-weight:800;}
+.ovr-driver-rating-empty {font-size:14px;font-weight:700;white-space:normal;}
+@media(max-width:1120px){
+ .ovr-driver-identity {grid-template-columns:minmax(0,1fr);}
+ .ovr-driver-rating {justify-self:start;max-width:100%;}
+}

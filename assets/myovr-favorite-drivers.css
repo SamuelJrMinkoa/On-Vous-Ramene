@@ -1,0 +1,32 @@
+.myovr-favorite-drivers{border:1px solid var(--line,#e0d1ef);border-radius:1rem;padding:1rem;display:grid;gap:.65rem}
+.myovr-favorite-drivers h3,.myovr-favorite-drivers p{margin:0}
+.myovr-favorite-driver-row,.myovr-favorite-driver-choice{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.myovr-favorite-driver-row{justify-content:space-between}
+.myovr-favorite-driver-choice select{flex:1;min-width:12rem;max-width:100%;min-height:44px}
+.myovr-favorite-summary{background:#eee5fb;color:#31174e;border-radius:.65rem;padding:.8rem;margin:.5rem 0;line-height:1.55}
+.myovr-driver-review-dialog{width:min(92vw,460px);max-height:90vh;overflow:auto;box-sizing:border-box;padding:1.5rem;border-radius:1rem;border:1px solid #d6c6ef;color:#291846;background:#fff;box-shadow:0 12px 45px #25134655;font-family:inherit}
+.myovr-driver-review-dialog::backdrop{background:#180e2cb8}
+.myovr-driver-review-dialog h2{color:#351078;font-size:1.45rem;margin:0 0 .8rem}
+.myovr-review-stars{display:flex;gap:.2rem;justify-content:center;flex-wrap:nowrap;margin:1.1rem 0}
+.myovr-review-star{font-size:clamp(2rem,7vw,2.7rem);background:transparent;color:#9b6c09;border:none;cursor:pointer;min-height:44px;min-width:44px;line-height:1}
+.myovr-review-favorite{display:flex;gap:.6rem;align-items:flex-start;margin:1rem 0}
+.myovr-review-favorite input{width:20px;height:20px;flex-shrink:0;accent-color:#5b2ab2}
+.myovr-review-actions{display:grid;gap:.5rem}
+.myovr-review-actions button{min-height:44px}
+.myovr-review-star-shape{position:relative;display:block;width:52px;height:53px;line-height:1;font-size:clamp(2rem,7vw,2.7rem);--fill:0%}
+.myovr-review-star-back,.myovr-review-star-fill{position:absolute;inset:0;display:block;pointer-events:none;color:#bfae86;overflow:hidden;text-align:center}
+.myovr-review-star-fill{color:#d39a10;clip-path:inset(0 calc(100% - var(--fill)) 0 0)}
+.myovr-review-hit{position:absolute;top:0;bottom:0;width:50%;border:0;background:transparent;cursor:pointer;padding:0;z-index:2}
+.myovr-review-hit.half{left:0}.myovr-review-hit.full{right:0}.myovr-review-hit:focus-visible{outline:2px solid #5b2ab2;border-radius:4px}
+@font-face{font-family:Poppins;src:url('myovr-bienvenue-poppins-regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:Poppins;src:url('myovr-bienvenue-poppins-bold.woff') format('woff');font-weight:700;font-display:swap}
+.myovr-driver-review-dialog{font-family:Poppins,Arial,sans-serif;line-height:1.55;font-size:1.05rem;width:min(94vw,520px);padding:clamp(18px,5vw,32px)}
+.myovr-driver-review-dialog h2{font-size:clamp(1.6rem,6vw,2.1rem);line-height:1.18;font-weight:700;color:#321253}
+.myovr-driver-review-dialog p{font-size:1.05rem;color:#493953}
+.myovr-review-star-shape{width:clamp(48px,12vw,70px);height:clamp(50px,13vw,74px);font-size:clamp(2.5rem,10vw,3.8rem)}
+.myovr-review-star-back{color:#8f7958}.myovr-review-star-fill{color:#c88906}
+.myovr-review-actions button{font-family:inherit;font-weight:700;font-size:1rem;min-height:54px}
+.myovr-review-actions .myovr-button:not(.myovr-button-secondary){background:#54239b;color:#fff}
+.myovr-review-actions .myovr-button-secondary{background:#fff;color:#3e1a75;border:1px solid #bba8da}
+.myovr-review-favorite{font-weight:700;font-size:1rem;color:#321253}
+.myovr-favorite-drivers{font-size:1rem;line-height:1.5}.myovr-favorite-drivers h3{font-size:1.3rem}.myovr-favorite-drivers button{min-height:44px;font-weight:700}
