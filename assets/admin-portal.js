@@ -25,16 +25,101 @@
       message("Votre session administrateur a expiré après dix minutes d’inactivité. Reconnectez-vous.", true);
     }, 10 * 60 * 1000);
   }
-  document.getElementById("ovr-driver-invite-admin")?.addEventListener("submit",async (event) => {
-    event.preventDefault();
-    const form=event.currentTarget, button=form.querySelector("button"), output=document.getElementById("ovr-driver-invite-result");
-    button.disabled=true; output.textContent="Création du code…";
-    try {
-      const {data,error}=await client.rpc("ovr_driver_invite",{p_email:form.elements.email.value.trim()});
-      output.textContent=error || !data ? (error?.code === "42501" ? "Reconnectez-vous à OVR Admin." : "Code non créé. Vérifiez l’adresse ou si un profil existe déjà.") : "Code à remettre au chauffeur : " + data;
-    } catch { output.textContent="Impossible de générer le code. Réessayez."; }
-    finally {button.disabled=false;}
-  });
+  (() => {
+    const id = name => document.getElementById("ovr-driver-invite-" + name);
+    const form = id("admin");
+    if (!form) return;
+    const generation = id("create"), generated = id("generated"), output = id("result"), codeNode = id("code");
+    const addressStep = id("address-step"), emailForm = id("email-form"), confirmation = id("confirm-step");
+    const status = id("send-status"), confirm = id("confirm"), edit = id("edit"), done = id("done");
+    const normalize = value => String(value || "").trim().toLowerCase();
+    let invitation = null, recipient = null, sending = false, delivered = false, blocked = false;
+    function page(next) {
+      generation.hidden = next !== "create";
+      addressStep.hidden = next !== "address";
+      confirmation.hidden = next !== "confirm";
+    }
+    function clear() {
+      invitation = null; recipient = null; delivered = false; blocked = false;
+      codeNode.textContent = ""; generated.hidden = true;
+      status.textContent = ""; id("recipient").textContent = "";
+      emailForm.reset(); confirm.hidden = false; edit.hidden = false; done.hidden = true;
+      page("create");
+    }
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (sending) return;
+      const button = form.querySelector("button"), email = normalize(form.elements.email.value);
+      clear(); button.disabled = true; output.textContent = "Création du code…";
+      try {
+        const {data,error} = await client.rpc("ovr_driver_invite", {p_email:email});
+        if (error || typeof data !== "string" || !data.trim()) {
+          output.textContent = error?.code === "42501" ? "Reconnectez-vous à OVR Admin." : "Code non créé. Vérifiez l’adresse ou si un profil existe déjà.";
+          return;
+        }
+        invitation = {code:data.trim(), email};
+        codeNode.textContent = invitation.code; generated.hidden = false;
+        output.textContent = "Code généré avec succès.";
+      } catch { output.textContent = "Impossible de générer le code. Réessayez."; }
+      finally {button.disabled = false;}
+    });
+    id("copy").addEventListener("click", async () => {
+      if (!invitation) return;
+      try {
+        await navigator.clipboard.writeText(invitation.code);
+        output.textContent = "Code copié.";
+      } catch {
+        const range = document.createRange(); range.selectNodeContents(codeNode);
+        const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+        output.textContent = "Code sélectionné. Copiez-le avec Ctrl+C ou Cmd+C.";
+      }
+    });
+    id("send-open").addEventListener("click", () => {
+      if (!invitation) return;
+      emailForm.elements.recipient.value = invitation.email;
+      id("address-error").textContent = "";
+      page("address"); emailForm.elements.recipient.focus();
+    });
+    id("back").addEventListener("click", () => page("create"));
+    emailForm.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!invitation || sending) return;
+      const email = normalize(emailForm.elements.recipient.value);
+      if (email !== invitation.email) {
+        id("address-error").textContent = "Ce code est lié à une autre adresse. Pour un autre chauffeur, générez un nouveau code.";
+        return;
+      }
+      recipient = email; id("recipient").textContent = email;
+      status.textContent = ""; page("confirm"); confirm.focus();
+    });
+    edit.addEventListener("click", () => {
+      if (sending || delivered) return;
+      page("address"); emailForm.elements.recipient.focus();
+    });
+    done.addEventListener("click", () => {
+      if (sending) return;
+      const wasDelivered = delivered; clear();
+      output.textContent = wasDelivered ? "Invitation envoyée." : "";
+    });
+    confirm.addEventListener("click", async () => {
+      if (!invitation || !recipient || recipient !== invitation.email || sending || delivered || blocked) return;
+      sending = true; confirm.disabled = true; edit.disabled = true; status.textContent = "Envoi de l’invitation…";
+      try {
+        const {data,error} = await client.functions.invoke("send-driver-invitation", {body:{code:invitation.code,email:recipient}});
+        if (!error && data?.sent === true) {
+          delivered = true; status.textContent = data.already_sent ? "Cette invitation a déjà été envoyée." : "Invitation envoyée avec succès à " + recipient + ".";
+          confirm.hidden = true; edit.hidden = true; done.hidden = false; return;
+        }
+        if (!error && ["manual_review","ineligible"].includes(data?.status)) {
+          blocked = true;
+          status.textContent = data.status === "manual_review" ? "L’envoi doit être vérifié avant de générer un nouveau code." : "Code non valide, expiré ou déjà utilisé. Générez un nouveau code si nécessaire.";
+          confirm.hidden = true; edit.hidden = true; done.hidden = false; return;
+        }
+        status.textContent = !error && data?.status === "in_progress" ? "Un envoi est déjà en cours. Patientez avant de réessayer." : "L’envoi n’est pas confirmé. Vérifiez puis réessayez.";
+      } catch {status.textContent = "L’envoi n’est pas confirmé. Réessayez.";}
+      finally {sending = false; confirm.disabled = false; edit.disabled = false;}
+    });
+  })();
   (() => {
     const byId=id=>document.getElementById(id);
     const refresh=byId("ovr-driver-review-refresh");
@@ -256,7 +341,7 @@
         ["club-pricing","Tarifs professionnels",["#admin-ovrclub-tariffs"]]
       ]},
       drivers:{name:"OVR Chauffeur",description:"Profils, disponibilités et invitations des chauffeurs.",pages:[
-        ["overview-drivers","Tableau de bord",[]],["driver-profiles","Profils et invitations",["#ovr-driver-invite-admin"]]
+        ["overview-drivers","Tableau de bord",[]],["driver-profiles","Profils",["#ovr-driver-review-list"]],["driver-invitations","Invitations",["#ovr-driver-invite-admin"]]
       ]},
       shared:{name:"Accès et notifications",description:"Réglages communs aux trois univers.",pages:[
         ["notifications","Notifications",["#admin-notification-list"]],["security","Accès et rôles",["#admin-role-list"]],
