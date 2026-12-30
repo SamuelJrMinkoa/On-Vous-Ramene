@@ -26,9 +26,10 @@
     const r=await client.rpc("ovr_driver_myovr_mission_history",{p_limit:limit,p_offset:past?offset:0,p_scope:past?"history":"upcoming"});
     if(gone||epoch!==seq)return;
     if(r.error||!Array.isArray(r.data?.missions)||!Number.isInteger(r.data?.total))throw Error();
-    const records=r.data.missions;
+    const records=past?r.data.missions:r.data.missions.filter(row=>row.booking_status==="in_progress");
+    if(!past)document.getElementById("driver-current-missions").hidden=!records.length;
     target.replaceChildren(...records.map(card));
-    if(!records.length)target.append(el("p",past?"Aucune mission dans votre historique pour le moment.":"Vous n’avez aucune mission à venir pour le moment.","driver-history-empty"));
+    if(!records.length&&past)target.append(el("p",past?"Aucune mission dans votre historique pour le moment.":"Vous n’avez aucune mission à venir pour le moment.","driver-history-empty"));
     if(past){prev.disabled=offset===0;next.disabled=offset+limit>=r.data.total;}
    }catch{if(!gone&&epoch===seq)target.replaceChildren(el("p","Impossible de charger vos missions. Actualisez pour réessayer.","driver-history-empty"));}
   }

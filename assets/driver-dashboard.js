@@ -16,7 +16,7 @@
  menu.addEventListener("click",()=>toggleMenu(!app.classList.contains("sidebar-open")));backdrop.addEventListener("click",()=>toggleMenu(false));
  document.addEventListener("keydown",event=>{if(event.key==="Escape")toggleMenu(false);});
  const views=Array.from(document.querySelectorAll("[data-driver-view]"));
- let myovrRequests=null, driverDossier=null, driverDocuments=null, driverMissionAlerts=null,driverSecurity=null,driverHistory=null,driverAccountSettings=null,driverAttestation=null;
+ let myovrRequests=null, driverDossier=null, driverDocuments=null, driverMissionAlerts=null,driverSecurity=null,driverHistory=null,driverAccountSettings=null,driverAttestation=null,driverAvailability=null;
  function openView(view){
    const button=views.find(el=>el.dataset.driverView===view)||byId(view==="attestation"?"driver-documents-nav":"driver-dash-settings-nav");
    if(view==="requests"&&!myovrRequests)return;
@@ -26,6 +26,7 @@
    toggleMenu(false);
    if(view==="requests")myovrRequests.refresh();
    if(view==="missions"||view==="history")driverHistory?.refresh();
+   if(view==="missions")myovrRequests?.refresh();
    if(view==="attestation")driverAttestation?.load();
  }
  for(const button of views)button.addEventListener("click",()=>openView(button.dataset.driverView));
@@ -37,7 +38,7 @@
  function unavailable(){heading.textContent="Accès indisponible";status.textContent="Votre profil n’a pas pu être vérifié. Réessayez depuis la connexion chauffeur.";back.hidden=false;}
  if(!cfg?.url||!cfg?.anonKey||!window.supabase){unavailable();return;}
  const client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{storageKey:"ovr-driver-"+new URL(cfg.url).hostname+"-auth",detectSessionInUrl:false}});
- const go=()=>{driverAttestation?.stop();driverAccountSettings?.stop();driverHistory?.stop();driverSecurity?.stop();driverMissionAlerts?.stop();driverDocuments?.stop();driverDossier?.stop();myovrRequests?.stop();myovrRequests=null;location.replace("/espace-chauffeur");};
+ const go=()=>{driverAvailability?.stop();driverAttestation?.stop();driverAccountSettings?.stop();driverHistory?.stop();driverSecurity?.stop();driverMissionAlerts?.stop();driverDocuments?.stop();driverDossier?.stop();myovrRequests?.stop();myovrRequests=null;location.replace("/espace-chauffeur");};
  client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")go();});
  logout.addEventListener("click",async()=>{
  if(logout.disabled||!await (window.OVRConfirmLogout?.ask({scope:"driver",trigger:logout}) ?? window.confirm("Confirmer la déconnexion de votre espace chauffeur ?")))return;
@@ -100,6 +101,14 @@
    if(typeof window.createOvrMyovrRequests==="function"){
      myovrRequests=window.createOvrMyovrRequests(client,go,sessionInfo.session.user?.id);
      myovrRequests.start();
+     driverAvailability=window.OVRDriverAvailability?.mount(client,online=>{
+       const live=byId("driver-live-feed"),off=byId("driver-live-offline"),indicator=live?.querySelector(".driver-live-indicator");
+       if(live)live.dataset.online=String(online);app.dataset.available=String(online);
+       const subtitle=byId("driver-live-page-subtitle");if(subtitle)subtitle.textContent=online?"Demandes myOVR · actualisation toutes les 3 secondes":"Profil indisponible · aucune nouvelle demande";
+       if(off)off.hidden=online;
+       if(indicator)indicator.textContent=online?"En direct":"En pause";
+       myovrRequests?.refresh();
+     });
    }
   }catch{unavailable();}
  })();

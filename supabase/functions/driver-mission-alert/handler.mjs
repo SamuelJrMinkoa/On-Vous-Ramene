@@ -5,6 +5,12 @@ const link="https://onvousramene.com/espace-chauffeur";
 const logo="https://onvousramene.com/assets/logo-ovr-transparent.png";
 const time=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full",timeStyle:"short",timeZone:"Europe/Paris"});
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
+async function missionOffCapability(secret,id){
+ const key=await crypto.subtle.importKey("raw",utf8.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const token=hex(await crypto.subtle.sign("HMAC",key,utf8.encode("ovr-driver-mission-off-v1:"+id.toLowerCase())));
+ return {token,digest:hex(await crypto.subtle.digest("SHA-256",utf8.encode(token)))};
+}
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function matches(a,b){
   if(!a||!b||b.length>512)return false;
@@ -13,7 +19,8 @@ async function matches(a,b){
   let difference=0;for(let i=0;i<left.length;i++)difference|=left[i]^right[i];return difference===0;
 }
 function json(status,body){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});}
-export function renderMissionAlert(job){
+export function renderMissionAlert(job,offToken=null){
+  const offLink=offToken&&/^[0-9a-f]{64}$/.test(offToken)?"https://onvousramene.com/indisponible-chauffeur#token="+offToken:null;
   const pickup=new Date(job.pickup_at);
   if(!job.pickup_at||!Number.isFinite(pickup.getTime()))throw new Error("invalid pickup");
   const label=time.format(pickup);
@@ -24,6 +31,7 @@ export function renderMissionAlert(job){
     "Connectez-vous à votre espace OVR Chauffeurs pour consulter la demande et, si vous êtes disponible, l’accepter.",
     "La course peut avoir été attribuée entre-temps. Consultez votre espace uniquement lorsque vous êtes à l’arrêt, en sécurité.",
     "Accéder à mon espace chauffeur : "+link,
+    ...(offLink?["Vous recevez cet e-mail parce que votre profil chauffeur est actuellement en mode disponible.","Je ne suis pas disponible : désactiver mon profil pour les prochaines courses : "+offLink]:[]),
     "Vous pouvez modifier vos alertes de mission dans les paramètres de votre espace chauffeur.",
     "L’équipe On Vous Ramène"
   ].join("\n\n");
@@ -35,7 +43,8 @@ export function renderMissionAlert(job){
   <p style="margin:20px 0">Vous êtes disponible ? Connectez-vous pour découvrir la mission et l’accepter si elle est toujours proposée.</p>
   <table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;margin:0 0 16px"><tr><td align="center" bgcolor="#1c593e" style="border-radius:11px"><a href="${link}" style="display:block;padding:15px 9px;color:#fff;text-decoration:none;font:700 16px/1.4 Poppins,Arial,sans-serif">Accéder à mon espace chauffeur</a></td></tr></table>
   <p style="font-size:13px;color:#4b6555;line-height:1.55;margin:0">La course peut avoir été attribuée entre-temps. Consultez votre espace uniquement lorsque vous êtes à l’arrêt, en sécurité.</p><p style="margin:21px 0 0">L’équipe On Vous Ramène</p></td></tr>
-  <tr><td style="background:#edf5ef;padding:17px 26px;font:400 12px/1.5 Poppins,Arial,sans-serif;color:#42634e;text-align:center">Vous pouvez modifier vos alertes de mission dans les paramètres de votre espace chauffeur.</td></tr>
+  ${offLink?`<tr><td style="background:#e8f4eb;padding:19px 26px;font:400 14px/1.6 Poppins,Arial,sans-serif;color:#285d42;text-align:center;border-top:1px solid #cfe2d4"><p style="margin:0 0 12px">Vous recevez cet e-mail parce que votre profil chauffeur est actuellement en mode disponible.</p><a href="${offLink}" style="display:inline-block;padding:11px 15px;border:1px solid #285d42;border-radius:8px;color:#153d30;font:700 14px/1.45 Poppins,Arial,sans-serif;text-decoration:underline">Je ne suis pas disponible : désactiver mon profil pour les prochaines courses</a></td></tr>
+  `:''}<tr><td style="background:#edf5ef;padding:17px 26px;font:400 12px/1.5 Poppins,Arial,sans-serif;color:#42634e;text-align:center">Vous pouvez modifier vos alertes de mission dans les paramètres de votre espace chauffeur.</td></tr>
   </table></td></tr></table></body></html>`;
   return {subject,text,html};
 }
@@ -69,7 +78,15 @@ export function createMissionAlertHandler({environment,makeServer,send=fetch,sle
     if(job.status==="empty"||job.status==="throttled")return json(200,{status:job.status,processed});
     if(job.status!=="claimed"||!uuid.test(job.id)||!uuid.test(job.lease_id)||typeof job.recipient!=="string"||job.recipient.length>254||!email.test(job.recipient))return json(503,{status:"retryable",processed});
     let mail;
-    try{mail=renderMissionAlert(job);}catch{return json(503,{status:"retryable",processed});}
+    try{
+      const capability=await missionOffCapability(environment("OVR_BOOKING_WEBHOOK_SECRET"),job.id);
+      const registered=await server.rpc("ovr_driver_mission_offlink_register",{p_id:job.id,p_lease_id:job.lease_id,p_digest:capability.digest});
+      if(registered.error||!registered.data)return json(503,{status:"retryable",processed});
+      if(["unavailable","manual_review"].includes(registered.data.state)){await sleep(1000);continue;}
+      if(!["ready","legacy"].includes(registered.data.state))return json(503,{status:"retryable",processed});
+      // Preserve exact provider body for already-attempted pre-rollout alerts.
+      mail=renderMissionAlert(job,registered.data.state==="ready"?capability.token:null);
+    }catch{return json(503,{status:"retryable",processed});}
     // Check latest eligibility and preference immediately before Resend.
     const verified=await server.rpc("ovr_driver_mission_alert_verify",{p_id:job.id,p_lease_id:job.lease_id});
     if(verified.error)return json(503,{status:"retryable",processed});

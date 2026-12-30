@@ -115,3 +115,14 @@
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
+
+/indisponible-chauffeur
+  Cache-Control: private, no-store, max-age=0, must-revalidate
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://wipiaowobcylrqqcpmlt.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+/indisponible-chauffeur.html
+  Cache-Control: private, no-store, max-age=0, must-revalidate
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://wipiaowobcylrqqcpmlt.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

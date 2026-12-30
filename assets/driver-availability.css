@@ -1,0 +1,30 @@
+.driver-myovr .driver-availability {display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;width:min(100%,560px);margin:16px 0 0;padding:17px 20px;background:#102e24e8;color:#fff;border:1px solid #87b29b;border-radius:16px;box-shadow:0 7px 25px #0e241c55;}
+.driver-availability[hidden]{display:none!important;}
+.driver-availability-kicker{color:#b9e8c8!important;font-size:12px!important;font-weight:750;letter-spacing:.1em;margin:0 0 3px!important;}
+.driver-myovr .driver-availability h2{color:#fff;font-size:23px;line-height:1.2;letter-spacing:-.02em;margin:0 0 5px;}
+.driver-myovr #driver-availability-status {color:#dcf4e5;font-size:15px;font-weight:650;line-height:1.45;margin:0;max-width:330px;}
+.driver-availability-switch {display:flex;align-items:center;position:relative;width:106px;height:53px;flex-shrink:0;border:2px solid #aeb9b3;border-radius:33px;padding:0 12px;color:white;background:#566660;cursor:pointer;font:800 17px/1 Poppins,sans-serif;transition:background .15s ease;}
+.driver-availability-switch[aria-checked=true]{background:#168349;border-color:#76df9d;}
+.driver-availability-switch-label{position:absolute;right:13px;top:17px;}
+.driver-availability-switch[aria-checked=true] .driver-availability-switch-label{left:15px;right:auto;}
+.driver-availability-knob{width:37px;height:37px;position:absolute;left:6px;top:6px;background:#fff;border-radius:50%;box-shadow:0 2px 6px #0005;transition:transform .15s ease;}
+.driver-availability-switch[aria-checked=true] .driver-availability-knob{transform:translateX(53px);}
+.driver-availability-switch:disabled{opacity:.6;cursor:default;}
+.driver-availability-retry{border:1px solid #9ed5b0;color:#173c28;background:#e8f7ed;border-radius:8px;padding:10px 16px;font-weight:750;cursor:pointer;}
+@media(max-width:680px){.driver-myovr .driver-availability{padding:14px;gap:12px;}.driver-myovr .driver-availability h2{font-size:20px;}.driver-availability-switch{width:100px;height:51px;}.driver-availability-switch[aria-checked=true] .driver-availability-knob{transform:translateX(47px);}}
+@media(prefers-reduced-motion:reduce){.driver-availability-switch,.driver-availability-knob{transition:none;}}
+#driver-live-feed[data-online="false"] #driver-live-feed-list,#driver-live-feed[data-online="false"] #driver-live-feed-status,#driver-live-feed[data-online="false"] #driver-live-feed-refresh {display:none!important;}
+#driver-live-feed[data-online="false"] .driver-live-indicator {background:#e5ebe8;color:#52675a;}
+#driver-live-offline {color:#315b43;background:#eef5f0;padding:16px;border-radius:12px;font-size:16px;font-weight:650;}
+.driver-myovr [data-driver-panel="missions"] .driver-request-group >h2,.driver-myovr #driver-current-missions-title {color:#f5fff7;}
+.driver-myovr [data-driver-panel="missions"] .driver-request-empty {color:#f5fff7;background:#27523d;border:1px solid #6c987d;padding:16px;border-radius:12px;font-size:16px;font-weight:650;}
+.driver-myovr .driver-own-requests{margin-top:20px;}
+@keyframes driverLiveSpin{to{transform:rotate(360deg);}}
+.driver-live-nav-ring,.driver-live-title-ring,.driver-live-feed .driver-live-indicator::before {display:inline-block;width:16px;height:16px;flex-shrink:0;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:driverLiveSpin 1s linear infinite;}
+.driver-live-nav-ring {color:#bce6c8;margin-left:2px;}
+.driver-live-title-ring {width:27px;height:27px;border-width:3px;color:#bce6c8;vertical-align:middle;}
+.driver-live-feed .driver-live-indicator {display:inline-flex;align-items:center;gap:6px;}
+.driver-live-feed .driver-live-indicator::before {content:"";width:13px;height:13px;border-width:2px;}
+.driver-myovr[data-available="false"] .driver-live-nav-ring,.driver-myovr[data-available="false"] .driver-live-title-ring,.driver-live-feed[data-online="false"] .driver-live-indicator::before {animation:none;border-inline-end-color:currentColor;opacity:.5;}
+.driver-live-page-subtitle {color:#d5f1df;font-size:16px;font-weight:650;}
+@media(prefers-reduced-motion:reduce){.driver-live-nav-ring,.driver-live-title-ring,.driver-live-feed .driver-live-indicator::before{animation:none;}}

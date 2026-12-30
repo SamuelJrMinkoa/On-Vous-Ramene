@@ -26,3 +26,7 @@ verify_jwt = false
 [functions.driver-mission-alert]
 # Only trusted database webhook; verifies the existing secret inside the handler.
 verify_jwt = false
+
+[functions.driver-mission-unavailable]
+# Scoped one-use public token verified inside the handler.
+verify_jwt = false

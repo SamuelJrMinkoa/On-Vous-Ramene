@@ -65,7 +65,7 @@
     const nextCard=byId("driver-next-mission"),nextBody=byId("driver-next-mission-body"),nextOpen=byId("driver-next-mission-open"),nextConfirmed=byId("driver-next-confirmed");
     let nextMissionId=null,nextSignature="";
     const liveFeed=byId("driver-live-feed"),liveList=byId("driver-live-feed-list"),liveStatus=byId("driver-live-feed-status"),liveRefresh=byId("driver-live-feed-refresh");
-    let feedSignature="";
+    let feedSignature="",availableSignature="",acceptedSignature="";
 
     const countNav = byId("driver-dash-requests-nav-count"), countPanel = byId("driver-dash-requests-panel-count");
     const countHome = byId("driver-dash-requests-home-count"), open = byId("driver-dash-requests-open");
@@ -183,7 +183,7 @@
       if (openCourse) {
         // Let the driver read the selected card before presenting a queued alert.
         assignmentReading = setTimeout(() => { assignmentReading = null; syncPopup(); }, 8000);
-        nav.click();
+        (byId("driver-dash-missions-nav")||nav).click();
         const card = courses.querySelector('[data-driver-booking-id="' + row.id + '"]');
         card?.focus({preventScroll:true});
         card?.scrollIntoView({block:"nearest"});
@@ -241,7 +241,7 @@
         const controls = el("div", "", "driver-request-actions");
         for (const [label, decision, style] of [["Accepter", "accept", "driver-request-primary"], [compact?"Passer":"Refuser", "reject", "driver-request-secondary"]]) {
           const button = action(label, "driver-request-button " + style);
-          button.disabled = Boolean(pending) || loading;
+          button.disabled = Boolean(pending);
           if (row.reference) button.setAttribute("aria-label", label + " la course " + row.reference);
           button.addEventListener("click", () => respond(row.id, decision, button));
           controls.append(button);
@@ -271,7 +271,7 @@
     }
     nextOpen?.addEventListener("click",()=>{
       if(!active||!nextMissionId)return;
-      const id=nextMissionId;nav.click();
+      const id=nextMissionId;(byId("driver-dash-missions-nav")||nav).click();
       const selected=courses.querySelector('[data-driver-booking-id="'+id+'"]');
       selected?.focus({preventScroll:true});selected?.scrollIntoView({block:"nearest"});
     });
@@ -280,7 +280,7 @@
       liveRefresh.disabled=loading||Boolean(pending);
       const text=message|| (rejectedRefresh?"Actualisation indisponible. Réessayez.":ready?available.length+" demande"+(available.length===1?"":"s")+" disponible"+(available.length===1?"":"s"): "Chargement des demandes…");
       if(liveStatus.textContent!==text)liveStatus.textContent=text;
-      const signature=JSON.stringify({available,ready,pending,loading,rejectedRefresh});
+      const signature=JSON.stringify({available,ready,pending,rejectedRefresh});
       if(signature===feedSignature)return;
       feedSignature=signature;
       // Do not allow acting on a stale offer after a failed refresh.
@@ -297,16 +297,24 @@
       const count = ready ? String(available.length) : "—";
       countNav.textContent = countPanel.textContent = count;
       const display = available.length === 1 ? "1 demande à traiter" : available.length + " demandes à traiter";
-      nav.setAttribute("aria-label", ready ? "Demandes myOVR, " + display : "Demandes myOVR");
+      nav.setAttribute("aria-label", ready ? "Live, " + display : "Live");
       countHome.textContent = ready ? display : loading ? "Chargement des demandes…" : "Compteur indisponible.";
-      inbox.replaceChildren(...available.map(card));
-      const focusedAssignment = courses.contains(document.activeElement) ? document.activeElement?.dataset.driverBookingId : null;
-      courses.replaceChildren(...accepted.map(card));
-      if (UUID.test(focusedAssignment || "")) courses.querySelector('[data-driver-booking-id="' + focusedAssignment + '"]')?.focus({preventScroll:true});
-      if (ready && !available.length) inbox.append(el("p", "Aucune demande à traiter pour le moment.", "driver-request-empty"));
-      if (ready && !accepted.length) courses.append(el("p", "Aucune course acceptée pour le moment.", "driver-request-empty"));
+      const aSig=JSON.stringify({available,ready,pending,rejectedRefresh});
+      if(aSig!==availableSignature){
+        availableSignature=aSig;inbox.replaceChildren(...(rejectedRefresh?[]:available.map(row=>card(row))));
+        if(rejectedRefresh)inbox.append(el("p","Actualisation indisponible. Réessayez.","driver-request-empty"));
+        else if(ready&&!available.length)inbox.append(el("p","Aucune demande à traiter pour le moment.","driver-request-empty"));
+      }
+      const cSig=JSON.stringify({accepted,ready});
+      if(cSig!==acceptedSignature){
+        acceptedSignature=cSig;
+        const focusedAssignment = courses.contains(document.activeElement) ? document.activeElement?.dataset.driverBookingId : null;
+        courses.replaceChildren(...accepted.map(row=>card(row)));
+        if (UUID.test(focusedAssignment || "")) courses.querySelector('[data-driver-booking-id="' + focusedAssignment + '"]')?.focus({preventScroll:true});
+        if(ready&&!accepted.length)courses.append(el("p","Aucune course attribuée pour le moment.","driver-request-empty"));
+      }
       retry.disabled = loading || Boolean(pending);
-      if (loading) setStatus(message || "Chargement des demandes…");
+      if (loading&&!ready) setStatus(message || "Chargement des demandes…");
       else if (rejectedRefresh) setStatus(message ? message + " L’actualisation n’a pas abouti. Réessayez." : "Chargement impossible. Actualisez pour réessayer.");
       else setStatus(message);
       syncPopup();
@@ -400,6 +408,7 @@
       document.querySelector('[data-driver-panel="requests"]').hidden = true;
       inbox.replaceChildren();
       courses.replaceChildren();
+      availableSignature=acceptedSignature="";
       setStatus("");
       document.removeEventListener("visibilitychange", foreground);
       window.removeEventListener("focus", foreground);
@@ -420,7 +429,14 @@
         if(liveFeed)liveFeed.hidden=false;
         document.addEventListener("visibilitychange", foreground);
         window.addEventListener("focus", foreground);
-        interval = setInterval(foreground, 12000);
+        let tick=0;
+        interval=setInterval(()=>{
+          if(document.visibilityState!=="visible")return;
+          const homeVisible=!document.querySelector('[data-driver-panel="home"]')?.hidden;
+          const liveVisible=!document.querySelector('[data-driver-panel="requests"]')?.hidden;
+          const availableNow=liveFeed?.dataset.online!=="false";
+          if((availableNow&&(homeVisible||liveVisible))||++tick%4===0)foreground();
+        },3000);
         if(ownFullscreen&&typeof MutationObserver==="function"){
           followupObserver=new MutationObserver(mutations=>{
             if(mutations.some(mutation=>mutation.target instanceof HTMLDialogElement&&mutation.target.classList.contains("ovr-member-followup") ||
