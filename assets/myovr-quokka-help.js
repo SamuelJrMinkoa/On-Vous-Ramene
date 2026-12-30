@@ -68,6 +68,27 @@
   const normalizedFaq=faq.map(item=>({item, keys:item[2].map(clean)}));
   const pickupLocationQuestion = /\b(?:me|nous) (?:recuper(?:e|er|ez|era)|chercher|prendre en charge|retrouver)\b.{0,60}\b(?:n importe ou|ou je suis|ou nous sommes|ou on est|bar|restaurant|domicile|chez|adresse|endroit|partout|lieu)\b|\b(?:ou|a quel endroit|a quelle adresse)\b.{0,50}\b(?:me|nous) (?:recuper(?:e|er|ez|era)|chercher|prendre en charge|retrouver)\b|\b(?:venez|venez vous|peut venir|pouvez venir|chauffeur vient)\b.{0,25}\b(?:me|nous) (?:chercher|recuperer|retrouver)\b|\b(?:recuper(?:e|er|ez|era)|chercher|prise en charge)\b.{0,20}\b(?:n importe ou|au bar|au restaurant|a domicile|chez un ami)\b/;
   const pickupLocationAnswer = 'OVR peut venir vous chercher à l’adresse de votre choix (bar, restaurant, chez un ami ou à domicile), à condition que le départ et l’arrivée soient situés en Auvergne-Rhône-Alpes et que le trajet estimé dure moins de 50 minutes. Vérifiez votre trajet sur la carte myOVR.';
+  const contactPhone = '06 38 02 18 38';
+  const contactEmail = 'contact@onvousramene.fr';
+  const contactWhatsApp = 'https://wa.me/message/AFZCT7KP6PD4C1';
+  function contactChannel(plain) {
+    if (/\b(?:numero(?: de telephone)?|telephone|coordonnees|contact|(?:adresse )?(?:e ?mail|mail|courriel)) (?:du|de|de mon|de ma|de votre|de notre|d un|d une|mon|ma|le) (?:chauf{1,2}eurs?|chauf{1,2}euses?|voituriers?|voiturieres?)\b|\b(?:chauf{1,2}eurs?|chauf{1,2}euses?|voituriers?|voiturieres?)\b.{0,18}\b(?:son|sa) (?:numero|telephone|mail|email)\b|\b(?:contacter|appeler|joindre) (?:mon|ma|le|la) (?:chauffeur|chauffeuse|voiturier|voituriere)\b/.test(plain)) return null;
+    if (/\b(?:changer|modifier|mettre a jour|verifier|confirmer)\b.{0,30}\b(?:mon|ma|mes) (?:numero|telephone|adresse|email|mail|coordonnees)\b|\b(?:mon numero de telephone|mon telephone|mon email|mon e mail|mon mail|mon adresse e mail|mon adresse email)\b/.test(plain)) return null;
+    if (/\b(?:numero (?:de telephone|pour (?:vous |les |le )?(?:contacter|appeler|joindre))|quel(?: est (?:le|votre))? numero|votre numero|telephone|telephoner)\b/.test(plain) && !/\bnumero (?:de|d) (?:reservation|commande|course)\b/.test(plain)) return 'phone';
+    if (/\b(?:adresse (?:e ?mail|mail|courriel)|quel(?:le)? (?:est )?(?:votre|l )?(?:e ?mail|mail|courriel)|(?:e ?mail|mail|courriel) (?:de contact|contact|d ovr)|(?:votre|un) (?:e ?mail|mail|courriel))\b/.test(plain) || /^(?:e ?mail|mail|courriel)$/.test(plain)) return 'email';
+    if (/^(?:sur )?(?:whats?\s?app|whatsap|watsapp)$/.test(plain)|| /\b(?:contacter|ecrire|joindre|envoyer)\b.{0,35}\b(?:whats?\s?app|whatsap|watsapp)\b/.test(plain)) return 'whatsapp';
+    if (/\b(?:comment|ou|pour)\b.{0,35}\b(?:contacter|joindre|appeler|ecrire a|parler a|prendre contact)\b.{0,25}\b(?:ovr|on vous ramene|l equipe|votre equipe|vous|les|le service client)\b|\b(?:coordonnees|contact|service client) (?:d |de )?(?:ovr|on vous ramene)\b/.test(plain)) return 'general';
+    return null;
+  }
+  const contactAnswers = {
+    phone: 'Vous pouvez contacter l’équipe OVR au ' + contactPhone + '.',
+    email: 'Vous pouvez écrire à l’équipe OVR à l’adresse ' + contactEmail + '.',
+    whatsapp: 'Retrouvez l’équipe OVR sur WhatsApp : ' + contactWhatsApp + '.',
+    general: 'Vous pouvez contacter l’équipe OVR par téléphone au ' + contactPhone + ', par e-mail à ' + contactEmail + ' ou sur WhatsApp : ' + contactWhatsApp + '.'
+  };
+  const whatsappOperatorQuestion = /^(?=.*\b(?:whats?\s?app|whatsap|watsapp)\b)(?=.*\b(?:qui|robot|automatique|automatise|humain|personne|quelqu un|operateur|conseiller|repond|repondre|repondez|disponib\w*|dispo|quand|jours?|horaires?|heures?|ouvert|joignable)\b).+$/;
+  const whatsappFollowupQuestion = /^(?:et )?(?:quand (?:dispo|disponible|joignable|ouvert)|quels? (?:jours?|horaires?)|(?:dispo|disponible|joignable) quand|a quelle heure|7 jours sur 7|tous les jours)$/;
+  const whatsappOperatorAnswer = 'Vous échangez avec un opérateur de l’équipe OVR, disponible 7 jours sur 7.';
   const coverageAreaQuestion = /^(?!.*\b(?:as{1,2}ur\w*|sinistres?)\b)(?=.*\b(?:couvert(?:e|es|s)?|couverture)\b)(?=.*\b(?:zones?|communes?|secteurs?|regions?|villes?|clermont|lyon|departements?|alentours?|distance|adresses?)\b).+$/;
   const driverRecoveryQuestion = /\b(?:chauf{1,2}eurs?|chauf{1,2}euses?|voitu(?:ri|r)ers?|voiturieres?)\b(?: (?:il|elle|va|vont|fait|pour|son|apres|la|ma|votre|course|trajet|comment|de|du|un|une|d|l|estre)){0,8} (?:rentr(?:e|er|era|ent)|repar(?:t|tir|tira|tent)|retour|se fait recuperer|se fait ramener|est recupere|est ramene|navet{1,2}es?)\b|\b(?:rentr(?:e|er|era|ent)|repar(?:t|tir|tira|tent)|retour|recuper(?:e|er|era|ent)|ramener|navet{1,2}es?)\b(?: (?:t|il|elle|le|la|les|du|de|d|l|mon|ma|mes|son|sa|ses|votre|notre|un|une|pour)){0,6} (?:chauf{1,2}eurs?|chauf{1,2}euses?|voitu(?:ri|r)ers?|voiturieres?)\b|\bqui (?:le|la) recuper(?:e|era|ent)\b|\b(?:navet{1,2}es?)\b.{0,25}\bapres (?:la|ma|une|notre|votre) course\b|^(?:la )?navet{1,2}es?$/;
   const driverRecoveryAnswer = 'À la fin de votre course, une navette de l’entreprise On Vous Ramène vient récupérer votre chauffeur. Vous n’avez rien à organiser.';
@@ -136,10 +157,16 @@
       const [,id,answer,label,target,operator]=situation;
       return [id,'',[],answer,label,target,operator];
     }
+    if (whatsappOperatorQuestion.test(plain) || (lastTopic === 'whatsapp-operator' && whatsappFollowupQuestion.test(plain))) return ['whatsapp-operator','',[],whatsappOperatorAnswer,null,null];
     const topic = (naturalRoutes[0][0].test(plain) ? changeChauffeur : null)
       || (naturalRoutes[1][0].test(plain) ? lateChauffeur : null)
       || (asksAboutChauffeurProfile(plain) ? chauffeurProfile : null);
     if (topic) return topic;
+    const channel = contactChannel(plain);
+    if (channel) {
+      const shortcut = channel === 'phone' ? ['Appeler OVR','tel:+33638021838'] : channel === 'email' ? ['Écrire à OVR','mailto:'+contactEmail] : ['Écrire à OVR sur WhatsApp',contactWhatsApp];
+      return ['ovr-contact','',[],contactAnswers[channel],shortcut[0],shortcut[1]];
+    }
     if (driverRecoveryQuestion.test(plain)) return ['driver-recovery','',[],driverRecoveryAnswer,null,null];
     if (pickupLocationQuestion.test(plain) && !/\b(?:sans moi|sans passager|voiture uniquement|ma voiture seule|recuperer ma voiture)\b/.test(plain)) return ['pickup-location','',[],pickupLocationAnswer,null,null];
     if (lastTopic === 'chauffeur-profile' && /^(?:et )?(?:sa photo|son prenom|son profil|quelles (?:infos|informations)|par mail|quand exactement|ou le voir)$/.test(plain)) return chauffeurProfile;
@@ -152,7 +179,11 @@
     const row = document.createElement('div');
     row.className='myovr-quokka-message'+(mine?' is-mine':'');
     const words=document.createElement('p'); words.textContent=text; row.append(words);
-    if (action) {
+    if (action && ['tel:+33638021838', 'mailto:'+contactEmail,contactWhatsApp].includes(action[1])) {
+      const shortcut=document.createElement('a'); shortcut.className='myovr-quokka-shortcut'; shortcut.textContent=action[0]; shortcut.href=action[1];
+      if(action[1]===contactWhatsApp){shortcut.target='_blank';shortcut.rel='noopener noreferrer';}
+      row.append(shortcut);
+    } else if (action) {
       const shortcut=document.createElement('button'); shortcut.type='button'; shortcut.textContent=action[0];
       shortcut.className='myovr-quokka-shortcut';
       shortcut.addEventListener('click', () => {
