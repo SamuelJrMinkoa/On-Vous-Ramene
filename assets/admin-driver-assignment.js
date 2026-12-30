@@ -71,7 +71,7 @@
           if(typeof onAssigned==="function") onAssigned(driverName);
           return;
         }
-        const failures={conflict:"Un autre chauffeur a déjà cette course.",unavailable:"Cette réservation ne peut plus être attribuée.",driver_ineligible:"Ce profil n’est plus éligible.",driver_declined:"Ce chauffeur avait refusé cette demande."};
+        const failures={conflict:"Un autre chauffeur a déjà cette course.",unavailable:"Cette réservation ne peut plus être attribuée.",driver_ineligible:"Ce profil n’est plus éligible.",driver_declined:"Ce chauffeur avait refusé cette demande.",driver_unavailable:"Ce chauffeur n’est pas disponible sur ce créneau ou le règlement n’est pas confirmé."};
         message.textContent=failures[data.state]||"Attribution non confirmée. Actualisez avant de réessayer.";
         form.hidden=true;refresh.hidden=false;
       }catch{if(live()){message.textContent="Attribution non confirmée. Actualisez avant de réessayer.";form.hidden=true;refresh.hidden=false;}}

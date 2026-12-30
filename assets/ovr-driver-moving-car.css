@@ -1,0 +1,36 @@
+/* A line-art car crosses only the green sign-in panel, never the controls. */
+.driver-login-layout { position:relative; isolation:isolate; }
+.driver-login-layout:has(#driver-login:not([hidden])) .myovr-login-content { padding-top: 68px; }
+.driver-login-layout .ovr-driver-car-track {
+  position:absolute; inset:0 0 auto; height:62px;
+  overflow:hidden; pointer-events:none; user-select:none;
+  z-index:2; display:none;
+}
+.driver-login-layout:has(#driver-login:not([hidden])) .ovr-driver-car-track { display:block; }
+.driver-login-layout .ovr-driver-moving-car {
+  display:block; position:absolute; left:-142px; bottom:5px;
+  width:122px; height:auto; opacity:.92;
+  filter:drop-shadow(0 1px 3px #081e17b0);
+  animation:ovr-driver-car-cross 10s linear infinite;
+}
+.driver-login-layout .ovr-driver-wheel {
+  transform-box:fill-box; transform-origin:center;
+  animation:ovr-driver-wheel-turn .65s linear infinite;
+}
+@keyframes ovr-driver-car-cross {
+  0% { left:-142px; transform:translateY(0); }
+  25% { transform:translateY(-2px); }
+  50% { transform:translateY(0); }
+  75% { transform:translateY(-2px); }
+  100% { left:100%; transform:translateY(0); }
+}
+@keyframes ovr-driver-wheel-turn { to { transform:rotate(360deg); } }
+@media(max-width:680px) {
+  .driver-login-layout:has(#driver-login:not([hidden])) .myovr-login-content { padding-top:54px; }
+  .driver-login-layout .ovr-driver-car-track { height:47px; }
+  .driver-login-layout .ovr-driver-moving-car { width:92px; bottom:6px; animation-duration:6s; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .driver-login-layout .ovr-driver-moving-car { animation:none; left:auto; right:16px; }
+  .driver-login-layout .ovr-driver-wheel { animation:none; }
+}

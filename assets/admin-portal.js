@@ -245,10 +245,11 @@
           panel.append(retry);
         }).catch(()=>{});
       }
+      const documents=window.OVRAdminDriverDocuments?.attach({client,row,onActivated:async()=>{render();await sendApproval(row,status,panel);},onChanged:render});
       if(row.photo_status){
         const img=node("img",null,"ovr-driver-portrait-large");img.alt="Portrait du chauffeur";img.referrerPolicy="no-referrer";img.hidden=true;
         panel.append(img);
-        const approve=button("Valider le profil","button button-primary"),reject=button("Refuser la photo");
+        const approve=button("Valider la photo","button button-primary"),reject=button("Refuser la photo");
         if(canReview(row)){approve.disabled=true;reject.disabled=true;panel.append(approve,reject);}
         img.addEventListener("load",()=>{img.hidden=false;approve.disabled=false;reject.disabled=false;});
         img.addEventListener("error",()=>{status.textContent="Aperçu de la photo indisponible.";approve.disabled=true;reject.disabled=true;});
@@ -259,28 +260,29 @@
         };
         portrait();
         const decide=async accepted=>{
-          if(accepted&&!window.confirm("Valider le profil de "+name(row)+" ?"))return;
+          if(accepted&&!window.confirm("Valider la photo de "+name(row)+" ? Le profil reste en attente jusqu’au contrôle des documents."))return;
           const reason=accepted?null:window.prompt("Motif à afficher au chauffeur (300 caractères maximum) :");
           if(!accepted && (!reason?.trim()||reason.trim().length>300))return;
           approve.disabled=true;reject.disabled=true;
           try{
             const r=await client.rpc("ovr_driver_admin_photo_review",{p_user_id:row.user_id,p_approved:accepted,p_reason:reason?.trim()??null});
             if(r.error||!r.data)throw new Error();
-            row.state=accepted?"active":"pending";row.photo_status=accepted?"approved":"rejected";row.photo_reason=reason?.trim()||null;
-            status.textContent=accepted?"Profil chauffeur validé.":"Photo refusée. Le chauffeur pourra la remplacer.";
-            approve.remove();reject.remove();render();if(accepted)await sendApproval(row,status,panel);
+            row.state="pending";row.photo_status=accepted?"approved":"rejected";row.photo_reason=reason?.trim()||null;
+            status.textContent=accepted?"Photo validée. Vérifiez les documents avant la validation définitive.":"Photo refusée. Le chauffeur pourra la remplacer.";
+            approve.remove();reject.remove();render();documents?.updatePhoto();
           }catch{status.textContent="Décision non enregistrée.";approve.disabled=false;reject.disabled=false;}
         };
         approve.addEventListener("click",()=>decide(true));reject.addEventListener("click",()=>decide(false));
       }
       const opened=modal;
-      panel.append(node("p",review?"Vérifiez la photo avant de valider le profil.":"",null));
+      panel.append(node("p",review?"Vérifiez la photo et chacun des documents avant de valider le profil.":"",null));
+      if(documents)panel.append(documents.section);
       const feedback=review?null:feedbackSection(row,opened);
       if(feedback)panel.append(feedback.section);
       opened.append(panel);document.body.append(opened);
       opened.addEventListener("close",()=>{opened.remove();if(modal===opened)modal=null;});
       opened.showModal();
-      feedback?.load();
+      feedback?.load();documents?.load();
     }
     let changingDriver=false;
     async function changeDriverState(row,action){
@@ -292,6 +294,12 @@
       if(changingDriver||!Object.hasOwn(prompts,action)||!window.confirm(name(row)+" — "+prompts[action]))return;
       changingDriver=true;say("Enregistrement de l’action…");
       try{
+        if(action==="reactivate"){
+          const docs=await client.rpc("ovr_driver_admin_documents",{p_user_id:row.user_id});
+          if(docs.error||!Array.isArray(docs.data)||docs.data.length!==3||docs.data.some(doc=>doc.state!=="approved")){
+            say("Réactivation bloquée : validez les trois documents du chauffeur dans son profil.");return;
+          }
+        }
         const {data,error}=await client.rpc("ovr_driver_admin_change_state",{p_user_id:row.user_id,p_action:action});
         if(error||data?.user_id!==row.user_id)throw new Error();
         if(data.state==="has_assignment"){say("Action bloquée : une course est en cours ou reste attribuée à ce chauffeur.");return;}
@@ -378,7 +386,7 @@
           options.append(control);
         };
         option("Ouvrir le profil",()=>open(row));
-        if(canReview(row)) option("Valider",()=>open(row,{review:true}));
+        if(row.state==="pending") option("Valider",()=>open(row,{review:true}));
         if(row.state==="active"&&row.photo_status==="approved")
           option("Suspendre",()=>changeDriverState(row,"suspend"));
         if(row.state==="suspended"&&row.photo_status==="approved")

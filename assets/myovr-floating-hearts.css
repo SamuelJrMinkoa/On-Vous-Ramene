@@ -1,0 +1,58 @@
+/* Decorative animation on the myOVR sign-in page only. */
+[data-account-type="customer"] #myovr-login-layout .myovr-login-content {
+  position: relative;
+  isolation: isolate;
+}
+#myovr-login-layout .myovr-floating-hearts {
+  position: absolute;
+  top: 24%;
+  bottom: 10%;
+  left: 9px;
+  width: max(calc(clamp(22px, 5vw, 76px) - 20px), calc((100% - 760px) / 2 - 24px));
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+#myovr-login-layout .myovr-floating-hearts span {
+  position: absolute;
+  left: var(--x);
+  top: 105%;
+  width: var(--size);
+  max-width: 53%;
+  aspect-ratio: 1;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 86 C42 79 9 57 9 34 C9 10 39 5 50 27 C61 5 91 10 91 34 C91 57 58 79 50 86Z' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  opacity: 0;
+  animation: myovr-heart-rise var(--duration) linear var(--delay) infinite;
+  will-change: top, transform, opacity;
+}
+#myovr-login-layout .myovr-floating-hearts span:nth-child(1) { --x:10%; --size:45px; --duration:12s; --delay:-10s; --tilt:-12deg; }
+#myovr-login-layout .myovr-floating-hearts span:nth-child(2) { --x:42%; --size:88px; --duration:15s; --delay:-6s; --tilt:9deg; }
+#myovr-login-layout .myovr-floating-hearts span:nth-child(3) { --x:4%; --size:32px; --duration:10s; --delay:-4s; --tilt:-16deg; }
+#myovr-login-layout .myovr-floating-hearts span:nth-child(4) { --x:27%; --size:37px; --duration:13s; --delay:-2s; --tilt:14deg; }
+#myovr-login-layout .myovr-floating-hearts span:nth-child(5) { --x:48%; --size:43px; --duration:11s; --delay:-8s; --tilt:-7deg; }
+#myovr-login-layout .myovr-floating-hearts span:nth-child(6) { --x:4%; --size:92px; --duration:16s; --delay:-1s; --tilt:-12deg; }
+#myovr-login-layout .myovr-floating-hearts span:nth-child(7) { --x:58%; --size:33px; --duration:14s; --delay:-12s; --tilt:12deg; }
+@keyframes myovr-heart-rise {
+  0% { top:105%; opacity:0; transform:translateX(-4px) scale(.65) rotate(var(--tilt)); }
+  13% { opacity:.9; }
+  25% { transform:translateX(6px) scale(1.05) rotate(var(--tilt)); }
+  50% { transform:translateX(-4px) scale(.77) rotate(var(--tilt)); }
+  75% { transform:translateX(5px) scale(1.03) rotate(var(--tilt)); opacity:.9; }
+  90% { opacity:.3; }
+  100% { top:-22%; opacity:0; transform:translateX(-3px) scale(.65) rotate(var(--tilt)); }
+}
+@media (max-width: 900px) {
+  #myovr-login-layout .myovr-floating-hearts { top:12px; bottom:auto; height:87px; width:clamp(45px,10vw,76px); left:7px; }
+  #myovr-login-layout .myovr-floating-hearts span { max-width:45%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #myovr-login-layout .myovr-floating-hearts span { animation:none; will-change:auto; opacity:.7; }
+  #myovr-login-layout .myovr-floating-hearts span:nth-child(1) { top:9%; }
+  #myovr-login-layout .myovr-floating-hearts span:nth-child(2) { top:28%; }
+  #myovr-login-layout .myovr-floating-hearts span:nth-child(3) { top:43%; }
+  #myovr-login-layout .myovr-floating-hearts span:nth-child(4) { top:56%; }
+  #myovr-login-layout .myovr-floating-hearts span:nth-child(5) { top:62%; }
+  #myovr-login-layout .myovr-floating-hearts span:nth-child(6) { top:74%; }
+  #myovr-login-layout .myovr-floating-hearts span:nth-child(7) { top:85%; }
+}

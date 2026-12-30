@@ -1,0 +1,32 @@
+/* Six separate, accessible numeric cells for the chauffeur's recovery code. */
+#driver-secret-otp-fields .driver-otp-label {
+  margin:12px 0 11px;
+  color:#232a33;
+  font-weight:750;
+}
+#driver-secret-otp-fields .driver-otp-grid {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:clamp(5px,1.3vw,10px);
+  width:100%;
+  max-width:342px;
+  margin:0 0 12px;
+}
+#driver-secret-otp-fields .driver-otp-digit {
+  box-sizing:border-box;
+  width:100%; min-width:0;
+  height:clamp(45px,10vw,56px);
+  padding:0;
+  font-size:clamp(20px,5vw,25px);
+  font-weight:750;
+  text-align:center;
+  border:1px solid #d4d4d1;
+  border-radius:9px;
+  color:#232a33;
+  background:#f9f8f6;
+}
+#driver-secret-otp-fields .driver-otp-digit:focus {
+  outline:2px solid #27513c;
+  outline-offset:2px;
+  border-color:#27513c;
+}

@@ -13,13 +13,47 @@
   const alternate=document.getElementById("driver-secret-alternate");
   const sendCode=document.getElementById("driver-secret-send-code");
   const otpFields=document.getElementById("driver-secret-otp-fields");
-  const otp=document.getElementById("driver-secret-otp");
+  const otpDigits=Array.from(otpFields.querySelectorAll(".driver-otp-digit"));
+  const otpValue=()=>otpDigits.map(input=>input.value).join("");
+  const clearOtp=()=>otpDigits.forEach(input=>{input.value="";});
+  const focusOtp=()=>{
+    const first=otpDigits.find(input=>!input.value)||otpDigits[0];
+    first?.focus();first?.select();
+  };
+  function distributeOtp(text,index){
+    const digits=String(text).replace(/[^0-9]/g,"").slice(0,6);
+    if(!digits)return;
+    const start=digits.length===6?0:index;
+    digits.split("").forEach((digit,offset)=>{if(otpDigits[start+offset])otpDigits[start+offset].value=digit;});
+    const next=otpDigits[Math.min(start+digits.length,otpDigits.length-1)];
+    next.focus();next.select();
+  }
+  otpDigits.forEach((input,index)=>{
+    input.addEventListener("input",()=>{
+      const value=input.value.replace(/[^0-9]/g,"");
+      input.value="";
+      distributeOtp(value,index);
+    });
+    input.addEventListener("paste",event=>{
+      event.preventDefault();distributeOtp(event.clipboardData?.getData("text"),index);
+    });
+    input.addEventListener("keydown",event=>{
+      if(event.key==="Backspace"&&!input.value&&index>0){
+        event.preventDefault();const previous=otpDigits[index-1];previous.value="";previous.focus();
+      }else if(event.key==="ArrowLeft"&&index>0){
+        event.preventDefault();otpDigits[index-1].focus();otpDigits[index-1].select();
+      }else if(event.key==="ArrowRight"&&index<otpDigits.length-1){
+        event.preventDefault();otpDigits[index+1].focus();otpDigits[index+1].select();
+      }
+    });
+    input.addEventListener("focus",()=>input.select());
+  });
   const verifyCode=document.getElementById("driver-secret-verify-code");
   const recoveryBack=document.getElementById("driver-secret-back");
   let recoveryEpoch=0;
   function resetRecovery(){
     recoveryEpoch++;
-    recovery.hidden=true;otpFields.hidden=true;otp.value="";
+    recovery.hidden=true;otpFields.hidden=true;clearOtp();
     sendCode.textContent="M’envoyer un code par e-mail";
     sendCode.disabled=false;verifyCode.disabled=false;recoveryBack.disabled=false;
   }
@@ -189,34 +223,34 @@
   }
   async function recoverAction(action){
     if(recovery.hidden||sendCode.disabled||verifyCode.disabled)return;
-    if(action==="verify"&&!/^\d{6}$/.test(otp.value)){
-      status.textContent="Saisissez les six chiffres de votre code.";otp.focus();return;
+    if(action==="verify"&&!/^\d{6}$/.test(otpValue())){
+      status.textContent="Saisissez les six chiffres de votre code.";focusOtp();return;
     }
     const epoch=recoveryEpoch;
-    const body=action==="send"?{action}:{action,code:otp.value};
+    const body=action==="send"?{action}:{action,code:otpValue()};
     sendCode.disabled=true;verifyCode.disabled=true;recoveryBack.disabled=true;
     status.textContent=action==="send"?"Envoi du code…":"Vérification du code…";
     try{
       const {data,error}=await client.functions.invoke("driver-secret-recovery",{body});
       if(epoch!==recoveryEpoch||recovery.hidden)return;
       if(error) {status.textContent="La vérification est momentanément indisponible. Réessayez dans quelques instants.";return;}
-      if(data?.verified===true){otp.value="";await checkRecoveryResult(epoch);return;}
+      if(data?.verified===true){clearOtp();await checkRecoveryResult(epoch);return;}
       if(action==="send"){
         if(data?.sent===true){
-          otp.value="";otpFields.hidden=false;sendCode.textContent="Renvoyer un code";
-          status.textContent="Code envoyé à votre adresse e-mail vérifiée. Consultez votre boîte de réception.";otp.focus();return;
+          clearOtp();otpFields.hidden=false;sendCode.textContent="Renvoyer un code";
+          status.textContent="Code envoyé à votre adresse e-mail vérifiée. Consultez votre boîte de réception.";focusOtp();return;
         }
         if(data?.status==="wait"){
           otpFields.hidden=false;sendCode.textContent="Renvoyer un code";
-          status.textContent="Un code a été demandé récemment. Attendez une minute avant de le renvoyer, ou saisissez le code reçu.";otp.focus();return;
+          status.textContent="Un code a été demandé récemment. Attendez une minute avant de le renvoyer, ou saisissez le code reçu.";focusOtp();return;
         }
         if(data?.status==="limited"){status.textContent="Trop de codes demandés. Réessayez plus tard, ou utilisez votre dernier code encore valide.";return;}
       }else{
-        otp.value="";
+        clearOtp();
         status.textContent=data?.status==="expired"?"Ce code est expiré. Demandez un nouveau code."
           :data?.status==="locked"?"Trop de tentatives. Demandez un nouveau code."
           :"Code incorrect. Vérifiez les six chiffres et réessayez.";
-        otp.focus();return;
+        focusOtp();return;
       }
       status.textContent="La vérification est momentanément indisponible. Réessayez.";
     }catch{if(epoch===recoveryEpoch)status.textContent="La vérification est momentanément indisponible. Réessayez.";}
