@@ -1,0 +1,63 @@
+.driver-security-form {display:grid;gap:14px;max-width:640px;margin-top:18px;padding:20px;background:#f3faf5;border:1px solid #c7dfce;border-radius:14px;}
+.driver-security-form[hidden]{display:none!important;}
+.driver-security-form label {display:grid;gap:6px;color:#234734;font-weight:650;}
+.driver-security-form :is(input,select) {width:100%;min-width:0;padding:12px;border:1px solid #b9d1c0;border-radius:9px;color:#173c28;background:#fff;font:inherit;}
+.driver-security-form :is(input,select):focus-visible{outline:2px solid #27513c;outline-offset:2px;}
+.driver-security-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.driver-security-form .driver-dash-link,.driver-myovr #driver-password-open,.driver-myovr #driver-dash-secret-change,.driver-myovr #driver-dash-secret-enable {border:0;background:#27513c;color:#fff;cursor:pointer;font:inherit;font-weight:750;}
+.driver-security-code-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-width:342px;margin:12px 0;}
+.driver-security-code-grid input {height:50px;padding:0;text-align:center;font-size:23px;font-weight:750;}
+.driver-security-form [role="status"]:empty {display:none;}
+.driver-mission-records {display:grid;gap:14px;margin:18px 0;}
+.driver-mission-records .driver-history-card {padding:20px;background:#f5fff8;color:#173c28;border:1px solid #b2d8be;border-radius:14px;}
+.driver-history-card h2 {font-size:21px;margin:0 0 7px;color:#173c28;}
+.driver-history-card p {margin:5px 0;color:#315b43;line-height:1.55;}
+.driver-history-controls {display:flex;gap:10px;flex-wrap:wrap;}
+.driver-mission-records .driver-history-empty {padding:16px;background:#27523d;border:1px solid #6c987d;color:#f5fff7;border-radius:12px;}
+.driver-myovr .driver-attestation-paper {max-width:850px;margin:20px auto;padding:clamp(22px,5vw,46px);background:#fff;color:#24392e;border:1px solid #bfd8c7;border-radius:16px;border-top:6px solid #173f30;}
+.driver-attestation-brand{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-bottom:1px solid #bfd8c7;padding-bottom:18px;margin-bottom:20px;}
+.driver-attestation-brand img{width:125px;height:auto;object-fit:contain;}
+.driver-attestation-brand div{display:grid;gap:3px;color:#173f30;font-size:13px;text-align:right;}
+.driver-attestation-paper h2{color:#173f30;font-size:clamp(26px,4vw,36px);line-height:1.2;letter-spacing:-.03em;}
+.driver-attestation-paper h3{margin:22px 0 7px;font-size:18px;color:#173f30;}
+.driver-attestation-paper p{font-size:15px;line-height:1.75;color:#24392e;}
+.driver-myovr .driver-attestation-sign {max-width:850px;margin:20px auto;background:#f4fff8;color:#173c28;padding:clamp(22px,4vw,36px);border:1px solid #9dcdb0;}
+.driver-attestation-sign h2 {font-size:clamp(24px,4vw,32px);color:#173c28;}
+.driver-security-form .driver-attestation-consent {display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.5;}
+.driver-security-form .driver-attestation-consent input {width:19px;height:19px;margin:2px 0;flex-shrink:0;accent-color:#27513c;}
+.driver-attestation-sign .driver-dash-link {border:0;background:#27513c;color:white;font:inherit;font-weight:750;cursor:pointer;}
+@media(max-width:680px){.driver-attestation-brand div{text-align:left;}.driver-attestation-paper p{font-size:14px;}}
+/* Spacious typography and full-width reading surfaces across Chauffeurs. */
+.driver-myovr [data-driver-panel] .myovr-page-heading h1 {font-size:clamp(34px,4.2vw,48px);line-height:1.13;color:#f5fff7;}
+.driver-myovr [data-driver-panel] .myovr-page-heading p {font-size:16px;line-height:1.6;color:#d9f0e2;}
+.driver-myovr .myovr-nav button {font-size:15px;font-weight:650;min-height:45px;line-height:1.32;white-space:normal;text-align:left;}
+.driver-myovr .driver-settings-group h2 {font-size:clamp(23px,3vw,30px);margin-bottom:16px;}
+.driver-myovr .driver-settings-tile {padding:17px 18px;min-height:75px;}
+.driver-myovr .driver-settings-tile strong {font-size:18px;line-height:1.35;}
+.driver-myovr .driver-settings-tile small {font-size:15px;line-height:1.45;}
+.driver-myovr .driver-dash-card p,.driver-myovr .driver-dash-card dd {font-size:16px;line-height:1.55;}
+.driver-myovr .driver-dash-card dt {font-size:15px;}
+.driver-myovr #driver-documents {padding:clamp(20px,4vw,36px);background:#f8fffa;color:#173c28;border:1px solid #b2d8be;}
+.driver-myovr #driver-documents h2 {font-size:clamp(26px,3.8vw,35px);margin:0 0 12px;}
+.driver-myovr #driver-documents-summary {font-size:17px;font-weight:700;color:#214b34;}
+.driver-myovr #driver-documents .ovr-driver-documents-note {font-size:16px;color:#315b43;}
+.driver-myovr [data-driver-panel="documents"] #driver-documents-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
+.driver-myovr #driver-documents .ovr-driver-document {padding:21px;background:white;border:1px solid #afd3ba;border-radius:16px;gap:12px;}
+.driver-myovr #driver-documents .ovr-driver-document h3 {font-size:clamp(21px,2.4vw,26px);font-weight:750;color:#173c28;line-height:1.25;}
+.driver-myovr #driver-documents .ovr-driver-document-state {font-size:14px;padding:7px 10px;}
+.driver-myovr #driver-documents .ovr-driver-document :is(p,label,select,input) {font-size:16px;line-height:1.5;}
+.driver-myovr #driver-documents .ovr-driver-document :is(button,a) {font-size:16px;min-height:44px;font-weight:750;}
+.driver-myovr #driver-documents .ovr-driver-document-state[data-state=submitted] {background:#d7f4df;color:#155e32;}
+.driver-myovr #driver-documents .ovr-driver-document-state[data-state=submitted]::before {content:"✓ ";font-weight:900;}
+.driver-myovr #driver-documents .ovr-driver-document-state[data-state=approved]::before,.driver-myovr #driver-documents .ovr-driver-document-state[data-state=signed]::before {content:"✓ ";font-weight:900;}
+@media(max-width:850px){.driver-myovr [data-driver-panel="documents"] #driver-documents-list {grid-template-columns:1fr;}.driver-myovr #driver-documents .ovr-driver-document {padding:18px;}}
+.driver-documents-actions {margin-top:24px;padding-top:20px;border-top:1px solid #b2d8be;text-align:center;}
+.driver-myovr #driver-documents-transmit,.driver-myovr #driver-documents-refresh {min-height:54px;padding:14px 28px;border-radius:12px;font-size:17px;font-weight:750;}
+.driver-myovr #driver-documents-transmit {background:#27513c;color:white;border:1px solid #27513c;}
+.driver-myovr #driver-documents-send-status {font-size:16px;font-weight:650;}
+.driver-myovr #driver-documents .ovr-driver-document-state[data-state=missing],.driver-myovr #driver-documents .ovr-driver-document-state[data-state=rejected] {background:#fee8e6;color:#9b2425;}
+.driver-myovr #driver-documents .ovr-driver-document-state[data-state=submitted],.driver-myovr #driver-documents .ovr-driver-document-state[data-state=draft] {background:#fff0d6;color:#784400;}
+.driver-myovr #driver-documents .ovr-driver-document-state[data-state=signed] {background:#d7f4df;color:#155e32;}
+.driver-myovr #driver-documents .ovr-driver-document-state::before{content:none!important;}
+.driver-myovr [data-driver-panel="documents"] #driver-documents-list {align-items:start;}
+.driver-myovr [data-driver-panel="documents"] .ovr-driver-document {align-self:start;}

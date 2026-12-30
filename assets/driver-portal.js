@@ -79,6 +79,7 @@
     draftRetry.hidden=true;
     secretCheck.hidden=true;secretSetup.hidden=true;resetRecovery();
     if (!session) {
+      if(params.get("compte")==="ferme"){status.textContent="Votre espace chauffeur OVR a été définitivement fermé.";return;}
       status.textContent = ["confirmer","verification"].includes(postSignup) ? "Merci de valider votre e-mail. Ouvrez le lien reçu, puis connectez-vous ici." : postSignup==="lien-invalide" ? "Le lien de confirmation est invalide ou expiré. Contactez OVR pour reprendre votre inscription." : postSignup==="connexion" ? "Une fois votre adresse e-mail validée, connectez-vous pour poursuivre votre inscription." : ["recue","transmise"].includes(postSignup) ? "Votre dossier a bien été reçu. Connectez-vous pour suivre sa validation par OVR." : "";
       return;
     }
@@ -95,6 +96,7 @@
       status.textContent = "L’accès chauffeur ne peut pas être vérifié pour le moment.";
       return;
     }
+    if(data?.state==="archived"){status.textContent="Votre espace chauffeur OVR est définitivement fermé.";return;}
     if(data?.state==="secret_required"){
       secretQuestion.textContent=questions[data.question_id]||"Quelle est votre réponse secrète ?";
       secretCheck.hidden=false;status.textContent="Confirmez votre identité pour accéder à l’espace chauffeur.";

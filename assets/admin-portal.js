@@ -226,6 +226,17 @@
       if(p.address&&typeof p.address==="object"){
         line("Adresse",p.address.street);line("Ville",p.address.city);line("Code postal",p.address.postal_code);
       }
+      const currentContact=row.current_contact;
+      if(currentContact&&typeof currentContact==='object'){
+        line("Téléphone chauffeur actuel",currentContact.phone);
+        line("Adresse actuelle",currentContact.address?.street);
+        line("Ville actuelle",currentContact.address?.city);
+        line("Code postal actuel",currentContact.address?.postal_code);
+        if(Number.isInteger(currentContact.license_years)&&currentContact.license_years>=0&&currentContact.license_years<=99)
+          line("Ancienneté du permis déclarée",currentContact.license_years===0?"Moins d’un an":currentContact.license_years+(currentContact.license_years===1?" an":" ans"));
+        if(currentContact.additional_info)line("Informations complémentaires",currentContact.additional_info);
+      }
+
       line("Missions choisies",format(row,"missions"));
       line("Jours disponibles",format(row,"days"));
       line("Moments disponibles",format(row,"periods"));
@@ -296,8 +307,8 @@
       try{
         if(action==="reactivate"){
           const docs=await client.rpc("ovr_driver_admin_documents",{p_user_id:row.user_id});
-          if(docs.error||!Array.isArray(docs.data)||docs.data.length!==3||docs.data.some(doc=>doc.state!=="approved")){
-            say("Réactivation bloquée : validez les trois documents du chauffeur dans son profil.");return;
+          if(docs.error||!Array.isArray(docs.data)||docs.data.length!==5||(!docs.data.some(doc=>doc.founder_exempt===true)&&(docs.data.filter(doc=>doc.kind!=="driving_rights").length!==4||docs.data.some(doc=>doc.kind!=="driving_rights"&&(doc.kind==="honor_attestation"?doc.state!=="signed":doc.state!=="approved"))))){
+            say("Réactivation bloquée : validez les quatre documents obligatoires du chauffeur dans son profil.");return;
           }
         }
         const {data,error}=await client.rpc("ovr_driver_admin_change_state",{p_user_id:row.user_id,p_action:action});

@@ -1,0 +1,20 @@
+.driver-edit-profile,.driver-close-account{line-height:1.55}
+.driver-account-form{display:grid;gap:14px;margin-top:1rem}
+.driver-account-form label{display:grid;gap:6px;color:inherit;font-weight:700;font-size:1rem}
+.driver-account-form :is(input:not([type=checkbox]),textarea){width:100%;min-height:44px;box-sizing:border-box;border:1px solid #6b8f79;border-radius:.65rem;background:var(--surface,#f6fbf7);color:var(--text,#1d3428);padding:.7rem;font:inherit}
+.driver-account-form small{font-size:.92rem;line-height:1.4}
+.driver-account-form .driver-account-confirm-contact{display:flex;align-items:flex-start;gap:.7rem;font-weight:500;line-height:1.45}
+.driver-account-confirm-contact input{width:20px;height:20px;flex-shrink:0;accent-color:#28734a}
+.driver-account-address{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.driver-account-primary,.driver-account-danger{min-height:48px;display:inline-flex;align-items:center;justify-content:center;text-align:center;border-radius:.7rem;font-size:1rem;font-weight:750;padding:.75rem 1rem;cursor:pointer}
+.driver-account-primary{background:#20664b;color:#fff;border:1px solid #20664b}
+.driver-account-danger{background:#a1253a;color:white;border:1px solid #a1253a}
+.driver-account-danger:disabled{opacity:.55;cursor:not-allowed}
+.driver-account-close-dialog{margin:auto;box-sizing:border-box;width:min(94vw,560px);max-height:90vh;overflow:auto;padding:clamp(16px,5vw,30px);border:1px solid #e8bec8;border-radius:1rem;background:#fff;color:#2e2830;box-shadow:0 12px 48px #0f2019aa}
+.driver-account-close-dialog::backdrop{background:#10231bcc}
+.driver-account-close-dialog h2{color:#8e2436;font-size:clamp(1.45rem,5vw,2rem);line-height:1.2}
+.driver-account-close-dialog .driver-account-form :is(input,textarea){background:#fff;color:#252525;border-color:#aaa}
+.driver-account-close-dialog .driver-dash-link{color:#1b5038;background:#fff;border:1px solid #1b5038}
+.driver-account-form [hidden],.driver-edit-profile [hidden],.driver-close-account [hidden]{display:none!important}
+.driver-edit-profile [data-error=true],.driver-account-close-dialog [data-error=true]{color:#cc4d5e;font-weight:700}
+@media(max-width:500px){.driver-account-address{grid-template-columns:1fr}}

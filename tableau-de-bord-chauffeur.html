@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#142f25"><title>Mon espace chauffeur | On Vous Ramène</title><link rel="icon" href="/assets/ovr-favicon-512.png"><link rel="stylesheet" href="/assets/my-ovr-dashboard.css?v=20261223-booking-action-buttons"><link rel="stylesheet" href="/assets/driver-dashboard.css?v=20261224-myovr-requests">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script defer src="/assets/driver-myovr-requests.js?v=next-mission-1"></script><link rel="stylesheet" href="/assets/ovr-member-followup.css?v=chauffeur-document-2"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=1"></script><script defer src="/assets/ovr-member-followup.js?v=chauffeur-document-2"></script><script defer src="/assets/driver-self-dossier.js?v=welcome-photo-1"></script><link rel="stylesheet" href="/assets/driver-documents.css?v=1"><script defer src="/assets/driver-documents.js?v=1"></script><link rel="stylesheet" href="/assets/driver-mission-alerts.css?v=1"><script defer src="/assets/driver-mission-alerts.js?v=1"></script><script defer src="/assets/driver-dashboard.js?v=mission-alerts-1"></script><link rel="stylesheet" href="/assets/driver-myovr-popup.css?v=2"><link rel="stylesheet" href="/assets/driver-portal-identity.css?v=self-dossier-1"><link rel="stylesheet" href="/assets/ovr-chauffeur-wordmark.css?v=1"><link rel="stylesheet" href="/assets/driver-next-mission.css?v=1"><link rel="stylesheet" href="/assets/driver-home-banner.css?v=1"></head><body class="driver-workspace-theme">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/supabase-config.runtime.js"></script><script defer src="/assets/driver-myovr-requests.js?v=next-mission-1"></script><link rel="stylesheet" href="/assets/ovr-member-followup.css?v=chauffeur-document-2"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=1"></script><script defer src="/assets/ovr-member-followup.js?v=chauffeur-document-2"></script><script defer src="/assets/driver-self-dossier.js?v=welcome-photo-1"></script><link rel="stylesheet" href="/assets/driver-documents.css?v=identity-attestation-2"><script defer src="/assets/driver-documents.js?v=identity-attestation-2"></script><link rel="stylesheet" href="/assets/driver-mission-alerts.css?v=1"><script defer src="/assets/driver-mission-alerts.js?v=1"></script><script defer src="/assets/driver-account-security.js?v=1"></script><script defer src="/assets/driver-mission-history.js?v=1"></script><link rel="stylesheet" href="/assets/driver-account-settings.css?v=1"><script defer src="/assets/driver-account-settings.js?v=1"></script><script defer src="/assets/driver-attestation.js?v=1"></script><script defer src="/assets/driver-dashboard.js?v=security-settings-2"></script><link rel="stylesheet" href="/assets/driver-myovr-popup.css?v=2"><link rel="stylesheet" href="/assets/driver-portal-identity.css?v=self-dossier-1"><link rel="stylesheet" href="/assets/ovr-chauffeur-wordmark.css?v=1"><link rel="stylesheet" href="/assets/driver-next-mission.css?v=1"><link rel="stylesheet" href="/assets/driver-home-banner.css?v=security-settings-2"><link rel="stylesheet" href="/assets/driver-account-security.css?v=1"></head><body class="driver-workspace-theme">
 <dialog class="driver-request-popup" id="driver-myovr-new-request" aria-labelledby="driver-myovr-new-request-title">
   <div class="driver-request-popup-inner">
     <p class="driver-request-popup-kicker">ESPACE CHAUFFEUR · MYOVR</p>
@@ -20,10 +20,15 @@
 <button type="button" class="myovr-user driver-sidebar-account" id="driver-sidebar-account" aria-label="Ouvrir mon profil"><span class="myovr-avatar driver-sidebar-avatar" aria-hidden="true"><img id="driver-sidebar-portrait" alt="" width="44" height="44" hidden><span id="driver-sidebar-portrait-fallback">OVR</span></span><span class="driver-sidebar-account-copy"><strong>Mon compte</strong><span id="driver-sidebar-name">Espace chauffeur</span></span></button>
 <nav class="myovr-nav" id="driver-dash-nav" aria-label="Navigation chauffeur" hidden>
 <button type="button" class="is-active" data-driver-view="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
-<button type="button" id="driver-dash-requests-nav" data-driver-view="requests" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16m-14-1 1-4 2-3h6l2 3 1 4M8 17v2m8-2v2"/><circle cx="8.5" cy="14" r=".7"/><circle cx="15.5" cy="14" r=".7"/></svg>Demandes de course <span class="driver-requests-count" id="driver-dash-requests-nav-count" aria-hidden="true">—</span></button>
+<button type="button" id="driver-dash-requests-nav" data-driver-view="requests" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16m-14-1 1-4 2-3h6l2 3 1 4M8 17v2m8-2v2"/><circle cx="8.5" cy="14" r=".7"/><circle cx="15.5" cy="14" r=".7"/></svg>Réservations en direct <span class="driver-requests-count" id="driver-dash-requests-nav-count" aria-hidden="true">—</span></button>
+<button type="button" id="driver-dash-missions-nav" data-driver-view="missions" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>Mes missions</button>
+<button type="button" id="driver-dash-history-nav" data-driver-view="history" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></svg>Historique de mes missions</button>
 <button type="button" id="driver-dash-profile-nav" data-driver-view="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Mon profil</button>
 <button type="button" id="driver-documents-nav" data-driver-view="documents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/></svg>Mes documents</button>
+<button type="button" id="driver-dash-notifications-nav" data-driver-view="notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg>Notifications</button>
+<button type="button" id="driver-dash-security-nav" data-driver-view="security"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>Sécurité</button>
 <button type="button" id="driver-dash-settings-nav" data-driver-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>Paramètres</button>
+<button type="button" id="driver-dash-support-nav" data-driver-view="support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12h-9l-5 4z"/><path d="M8 9h8m-8 4h5"/></svg>Aide et assistance</button>
 </nav>
 <button type="button" class="myovr-signout" id="driver-dash-logout" hidden>Se déconnecter</button>
 </aside>
@@ -32,14 +37,14 @@
 <header class="myovr-topbar"><button class="myovr-menu-toggle" id="driver-dash-menu" type="button" aria-label="Ouvrir le menu" aria-controls="driver-dash-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="myovr-topbar-brand driver-topbar-logo"><svg class="ovr-chauffeur-wordmark" role="img" aria-label="OVR Chauffeurs" viewBox="0 145 1665 750" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="chauffeur-topbar-mark-top"><rect x="0" y="145" width="1665" height="574"/></clipPath><filter id="chauffeur-topbar-mark-v" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 2.2 0 0 0" result="cyanMask"/><feComposite in="cyanMask" in2="SourceAlpha" operator="in" result="opaqueMask"/><feFlood flood-color="#20583b" result="green"/><feComposite in="green" in2="opaqueMask" operator="in" result="greenV"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="greenV"/></feMerge></filter></defs><image href="/assets/logo-ovr-transparent.png" width="1665" height="945" clip-path="url(#chauffeur-topbar-mark-top)" filter="url(#chauffeur-topbar-mark-v)"/><rect x="61" y="711" width="1543" height="170" rx="53" fill="#fff" stroke="#39065a" stroke-width="15"/><text x="832.5" y="840" text-anchor="middle" fill="#39065a" font-family="Poppins, Arial, sans-serif" font-weight="700" font-size="145">Chauffeurs</text></svg></span></header>
 <div class="myovr-content">
 <section class="myovr-view" data-driver-panel="home">
-<section class="myovr-home-welcome-banner driver-home-photo-banner" aria-labelledby="driver-dash-title"><p class="myovr-eyebrow">MON ESPACE CHAUFFEUR</p><h1 id="driver-dash-title"><span id="driver-home-name">Bienvenue dans votre espace chauffeur</span></h1><p class="driver-home-banner-subtitle">Retrouvez vos missions et gérez votre espace chauffeur OVR.</p>
-<div class="driver-home-identity" id="driver-home-identity" hidden><div class="driver-self-avatar"><img id="driver-home-portrait" width="100" height="100" alt="" hidden><span id="driver-home-portrait-fallback" aria-hidden="true">OVR</span></div><div><button type="button" id="driver-home-profile" class="driver-home-profile-button">Voir mon profil</button></div></div></section>
 <section class="myovr-card driver-dash-card" id="driver-dash-validation" aria-labelledby="driver-dash-heading"><button id="driver-validation-dismiss" class="driver-validation-dismiss" type="button" aria-label="Fermer le message de validation" hidden>×</button><p class="driver-badge" id="driver-dash-badge" hidden></p>
 <h2 id="driver-dash-heading">Vérification de votre accès…</h2><p id="driver-dash-status" role="status" aria-live="polite"></p>
 <a class="driver-dash-link" id="driver-dash-replace-photo" href="/remplacer-photo-chauffeur" hidden>Remplacer ma photo</a>
 <button class="driver-dash-link" type="button" id="driver-documents-complete" hidden>Compléter mes documents</button>
 <a class="driver-dash-link" id="driver-dash-return" href="/espace-chauffeur" hidden>Revenir à la connexion chauffeur</a></section>
-<button id="driver-validation-reopen" class="driver-validation-reopen" type="button" aria-controls="driver-dash-validation" hidden>Afficher la validation de mon profil</button>
+<section class="myovr-home-welcome-banner driver-home-photo-banner" aria-labelledby="driver-dash-title"><p class="myovr-eyebrow">MON ESPACE CHAUFFEUR</p><h1 id="driver-dash-title"><span id="driver-home-name">Bienvenue dans votre espace chauffeur</span></h1><p class="driver-home-banner-subtitle">Retrouvez vos missions et gérez votre espace chauffeur OVR.</p>
+<div class="driver-home-identity" id="driver-home-identity" hidden><div class="driver-self-avatar"><img id="driver-home-portrait" width="100" height="100" alt="" hidden><span id="driver-home-portrait-fallback" aria-hidden="true">OVR</span></div><div><button type="button" id="driver-home-profile" class="driver-home-profile-button">Voir mon profil</button></div></div></section>
+
 <div class="driver-home-mission-layout"><div class="driver-home-mission-main">
 <section class="myovr-card driver-next-mission" id="driver-next-mission" aria-labelledby="driver-next-mission-title" hidden>
   <div class="driver-next-mission-heading"><div><p class="myovr-eyebrow">MES MISSIONS</p><h2 id="driver-next-mission-title">Ma prochaine mission</h2></div><span class="driver-next-confirmed" id="driver-next-confirmed" hidden>Mission confirmée</span></div>
@@ -65,11 +70,24 @@
 <section class="myovr-view" data-driver-panel="documents" hidden>
 <div class="myovr-page-heading"><p class="myovr-eyebrow">DOSSIER CHAUFFEUR</p><h1>Mes documents</h1><p>Déposez vos justificatifs et suivez leur validation par OVR.</p></div>
 <section class="myovr-card driver-dash-card ovr-driver-documents" id="driver-documents" aria-labelledby="driver-documents-title" hidden>
-<div class="ovr-driver-documents-heading"><div><p class="eyebrow">DOSSIER CHAUFFEUR</p><h2 id="driver-documents-title">Mes documents</h2></div><button class="button button-secondary" id="driver-documents-refresh" type="button">Actualiser</button></div>
+<div class="ovr-driver-documents-heading"><div><p class="eyebrow">DOSSIER CHAUFFEUR</p><h2 id="driver-documents-title">Mes documents</h2></div></div>
 <p id="driver-documents-summary" aria-live="polite">Chargement…</p>
-<p class="ovr-driver-documents-note">Ces documents doivent être validés individuellement par OVR avant l’activation d’un nouveau profil. Ils sont déposés dans un espace sécurisé et réservés à l’administration.</p>
-<div id="driver-documents-list"></div></section>
+<p class="ovr-driver-documents-note">Le permis, la pièce d’identité, le CV et l’attestation sur l’honneur sont obligatoires pour valider un nouveau compte. Les documents déjà transmis sont conservés dans le dossier. L’attestation de droits à conduire sécurisée est facultative.</p>
+<div id="driver-documents-list"></div><div class="driver-documents-actions"><button type="button" class="button button-primary" id="driver-documents-transmit" disabled>Transmettre mes documents</button><button type="button" class="button button-secondary" id="driver-documents-refresh" hidden>Actualiser mes documents</button><p id="driver-documents-send-status" role="status" aria-live="polite"></p></div></section>
 </section>
+<section class="myovr-view" data-driver-panel="attestation" hidden>
+<div class="myovr-page-heading"><button class="driver-settings-back" type="button" data-driver-settings-link="documents">← Mes documents</button><h1>Attestation sur l’honneur</h1><p>Lisez les engagements OVR et validez l’attestation au bas de la page.</p></div>
+<article class="myovr-card driver-attestation-paper" id="driver-attestation-paper" data-version="ovr-chauffeur-attestation-2026-12-30-v1" data-content-sha256="ae78a5af3d4b00a9f5ac9e9b5e717c05f8c0b2b5f1053b8f4520a83a09aa88af" aria-labelledby="driver-attestation-title">
+<header class="driver-attestation-brand"><img src="/assets/logo-ovr-transparent.png" alt="On Vous Ramène" width="145"><div><strong>OVR CHAUFFEURS</strong><span>Sécurité routière • Engagement professionnel</span></div></header>
+<h2 id="driver-attestation-title">Attestation sur l’honneur et engagement du chauffeur OVR</h2><p>J’atteste sur l’honneur avoir pris connaissance des engagements ci-dessous et m’engage à les respecter lors de chaque mission réalisée pour On Vous Ramène (OVR).</p><section><h3>01  Sobriété et aptitude à la conduite</h3><p>Je m’engage à conduire sans avoir consommé d’alcool ni de stupéfiants et à ne pas prendre le volant si mon état, ma fatigue ou un traitement affecte ma vigilance. Je signale immédiatement toute incapacité à OVR et n’effectue pas la mission dans ces conditions.</p></section><section><h3>02  Sécurité routière</h3><p>Je respecte le Code de la route, les consignes et les protocoles de sécurité d’OVR. Je conduis avec prudence, veille à la sécurité des occupants et n’entreprends aucune action mettant en danger le client, les tiers ou le véhicule confié.</p></section><section><h3>03  Respect et comportement professionnel</h3><p>Je traite toute personne avec dignité, respect et sans discrimination. Je m’interdis toute violence physique, verbale ou sexuelle, menace, intimidation, harcèlement, comportement déplacé ou abus de vulnérabilité, notamment envers les femmes, les enfants et les personnes fragiles.</p></section><section><h3>04  Confidentialité et coordonnées des clients</h3><p>J’utilise les coordonnées des clients uniquement pour organiser et réaliser la mission attribuée par OVR, notamment convenir du lieu de prise en charge. Je ne les conserve, partage ni ne réutilise à des fins personnelles, commerciales, de sollicitation, de harcèlement ou pour contacter le client après la mission en dehors d’une nécessité professionnelle autorisée par OVR.</p></section><section><h3>05  Signalement et responsabilité</h3><p>Je signale sans délai tout incident, comportement inapproprié, perte de données ou difficulté susceptible de compromettre la sécurité d’une course. Je comprends que le non-respect de ces engagements peut entraîner une mesure appropriée, notamment le retrait de missions ou la suspension de mon accès chauffeur.</p></section></article>
+<section class="myovr-card driver-attestation-sign" aria-labelledby="driver-attestation-sign-title">
+<h2 id="driver-attestation-sign-title">Signer mon attestation</h2><p>Je soussigné(e), certifie avoir pris connaissance de cette attestation, j’accepte l’ensemble de ses engagements et j’atteste sur l’honneur m’engager à les respecter lors de chaque mission OVR.</p>
+<form id="driver-attestation-form" class="driver-security-form">
+<label>Prénom<input name="first_name" autocomplete="given-name" maxlength="80" required></label>
+<label>Nom<input name="last_name" autocomplete="family-name" maxlength="100" required></label>
+<label class="driver-attestation-consent"><input type="checkbox" name="accepted" required><span>J’accepte les engagements et je signe électroniquement cette attestation.</span></label>
+<p id="driver-attestation-status" role="status" aria-live="polite"></p>
+<button type="submit" class="driver-dash-link">Valider et signer mon attestation</button></form></section></section>
 <section class="myovr-view" data-driver-panel="profile" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">VOTRE ESPACE</p><h1>Mon profil</h1></div>
 <div class="myovr-card driver-dash-card"><h2>Informations du compte</h2><dl><dt>Adresse e-mail</dt><dd id="driver-dash-email">—</dd><dt>Statut</dt><dd id="driver-dash-profile-state">—</dd></dl></div>
 <section class="myovr-card driver-dash-card driver-self-dossier" id="driver-self-dossier" aria-labelledby="driver-self-title" hidden>
@@ -87,14 +105,38 @@
 <dt>Secteur de départ</dt><dd id="driver-self-area"></dd>
 <dt>Astreinte</dt><dd id="driver-self-oncall"></dd>
 <dt>Intérêt pour la location d’un vélo ou d’une trottinette</dt><dd id="driver-self-mobility"></dd>
-</dl></div></section></section>
+</dl></div></section><section class="myovr-card driver-dash-card driver-edit-profile" id="driver-current-profile" hidden aria-labelledby="driver-current-profile-heading">
+  <h2 id="driver-current-profile-heading">Informations personnelles</h2>
+  <p>Complétez ou actualisez vos coordonnées de chauffeur. Votre dossier initial, vos justificatifs et votre identité validée restent inchangés.</p>
+  <p id="driver-current-profile-status" role="status" aria-live="polite"></p>
+  <button type="button" class="driver-dash-link" id="driver-current-profile-retry" hidden>Réessayer</button>
+  <form id="driver-current-profile-form" class="driver-account-form" hidden>
+    <label>Téléphone de contact chauffeur<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="06 00 00 00 00"></label>
+    <label class="driver-account-confirm-contact"><input name="share_phone" type="checkbox"> <span>Je confirme que ce numéro est autorisé pour mes missions. Il pourra être communiqué aux clients de mes courses attribuées.</span></label>
+    <label>Adresse actuelle<input name="street" type="text" autocomplete="street-address" maxlength="180"></label>
+    <div class="driver-account-address">
+      <label>Code postal<input name="postal_code" type="text" autocomplete="postal-code" maxlength="12"></label>
+      <label>Ville<input name="city" type="text" autocomplete="address-level2" maxlength="100"></label>
+    </div>
+    <label>Depuis combien d’années possédez-vous votre permis de conduire ?<input name="license_years" type="number" min="0" max="99" step="1" inputmode="numeric" placeholder="Nombre d’années"></label>
+    <small>0 = moins d’un an. Il s’agit d’une ancienneté déclarée, distincte de la validation de votre justificatif.</small>
+    <label>Informations complémentaires<textarea name="additional_info" maxlength="1000" rows="4" placeholder="Informations utiles à OVR"></textarea></label>
+    <button class="driver-dash-link driver-account-primary" type="submit">Enregistrer mes informations</button>
+  </form>
+</section>
+</section>
 <section class="myovr-view" data-driver-panel="settings" hidden>
 <div class="myovr-page-heading"><p class="myovr-eyebrow">MON ESPACE CHAUFFEUR</p><h1>Paramètres</h1><p>Retrouvez les réglages et les informations de votre compte.</p></div>
 <div class="myovr-card driver-settings-group"><h2>Mon compte</h2>
   <button type="button" data-driver-settings-link="profile" class="driver-settings-tile"><span class="driver-settings-icon">01</span><span><strong>Informations personnelles</strong><small>Votre profil et votre dossier d’inscription.</small></span><span aria-hidden="true">→</span></button>
   <button type="button" data-driver-settings-link="security" class="driver-settings-tile"><span class="driver-settings-icon">02</span><span><strong>Connexion et sécurité</strong><small>Mot de passe, question secrète et connexion.</small></span><span aria-hidden="true">→</span></button>
+<button type="button" data-driver-settings-link="privacy" class="driver-settings-tile"><span class="driver-settings-icon">04</span><span><strong>Confidentialité et compte</strong><small>Gérer votre espace chauffeur et sa suppression.</small></span><span aria-hidden="true">→</span></button>
 </div>
-<div class="myovr-card driver-settings-group" id="driver-mission-alert-settings" hidden><h2>Notifications</h2>
+<div class="myovr-card driver-settings-group"><h2>Préférences et communication</h2><button type="button" data-driver-settings-link="notifications" class="driver-settings-tile"><span class="driver-settings-icon">03</span><span><strong>Notifications</strong><small>Gérer vos alertes de nouvelles missions.</small></span><span aria-hidden="true">→</span></button></div>
+<div class="myovr-card driver-settings-group"><h2>Aide et assistance</h2>
+  <button type="button" data-driver-settings-link="support" class="driver-settings-tile"><span class="driver-settings-icon">03</span><span><strong>Contacter OVR</strong><small>Contacter notre équipe pour une course ou votre compte.</small></span><span aria-hidden="true">→</span></button>
+</div></section>
+<section class="myovr-view" data-driver-panel="notifications" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">MES PRÉFÉRENCES</p><h1>Notifications</h1><p>Choisissez les informations que vous souhaitez recevoir d’OVR.</p></div><div class="myovr-card driver-settings-group" id="driver-mission-alert-settings" hidden><h2>Notifications</h2>
   <div class="driver-mission-alert-row">
     <div><h3 id="driver-mission-alert-label">Alertes e-mail de nouvelles missions</h3><p id="driver-mission-alert-description">Recevez un e-mail dès qu’une nouvelle course myOVR est disponible. Les confirmations de missions attribuées restent actives.</p></div>
     <button id="driver-mission-alert-switch" type="button" class="driver-mission-alert-switch" role="switch" aria-checked="false" aria-labelledby="driver-mission-alert-label" aria-describedby="driver-mission-alert-description" disabled><span class="driver-mission-alert-knob"></span></button>
@@ -102,24 +144,57 @@
   <p id="driver-mission-alert-status" role="status" aria-live="polite">Chargement de votre préférence…</p>
   <button id="driver-mission-alert-retry" type="button" class="driver-request-button driver-request-secondary" hidden>Réessayer</button>
 </div>
-<div class="myovr-card driver-settings-group"><h2>Aide et assistance</h2>
-  <button type="button" data-driver-settings-link="support" class="driver-settings-tile"><span class="driver-settings-icon">03</span><span><strong>Contacter OVR</strong><small>Contacter notre équipe pour une course ou votre compte.</small></span><span aria-hidden="true">→</span></button>
-</div></section>
+</section>
 <section class="myovr-view" data-driver-panel="security" hidden>
 <div class="myovr-page-heading"><button class="driver-settings-back" type="button" data-driver-settings-link="settings">← Tous les paramètres</button><h1>Connexion et sécurité</h1></div>
-<section class="myovr-card driver-dash-card"><h2>Adresse e-mail</h2><p id="driver-security-email">—</p><a class="driver-dash-link" href="/mot-de-passe-oublie-chauffeur">Réinitialiser mon mot de passe</a></section>
+<section class="myovr-card driver-dash-card"><h2>Adresse e-mail</h2><p id="driver-security-email">—</p><button class="driver-dash-link" type="button" id="driver-password-open">Modifier mon mot de passe</button>
+<form id="driver-password-form" class="driver-security-form" hidden>
+<p>Si votre compte myOVR est relié au même identifiant, ce mot de passe sera également modifié.</p><label>Nouveau mot de passe<input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
+<label>Confirmer le nouveau mot de passe<input name="confirm" type="password" minlength="12" autocomplete="new-password" required></label>
+<div id="driver-password-verification" hidden><p>Confirmez votre identité avec le code de vérification envoyé à votre adresse e-mail.</p><div class="driver-security-code-grid" role="group" aria-label="Code de vérification"><input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Chiffre 1 sur 6" data-password-digit><input type="text" inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 2 sur 6" data-password-digit><input type="text" inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 3 sur 6" data-password-digit><input type="text" inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 4 sur 6" data-password-digit><input type="text" inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 5 sur 6" data-password-digit><input type="text" inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 6 sur 6" data-password-digit></div><button class="driver-request-button driver-request-secondary" type="button" id="driver-password-resend">Renvoyer le code</button></div>
+<p id="driver-password-status" role="status" aria-live="polite"></p><div class="driver-security-actions"><button class="driver-dash-link" type="submit">Enregistrer mon mot de passe</button><button class="driver-request-button driver-request-secondary" type="button" id="driver-password-cancel">Annuler</button></div></form></section>
 <section class="myovr-card driver-dash-card" id="driver-dash-secret" aria-labelledby="driver-dash-secret-title" hidden>
 <h2 id="driver-dash-secret-title">Question secrète</h2>
 <p id="driver-dash-secret-status" role="status"></p>
-<a class="driver-dash-link" href="/espace-chauffeur?question=activer" id="driver-dash-secret-enable" hidden>Ajouter une question secrète</a>
-<button class="driver-dash-link" type="button" id="driver-dash-secret-disable" hidden>Désactiver ma question secrète</button>
+<button class="driver-dash-link" type="button" id="driver-dash-secret-enable" hidden>Ajouter une question secrète</button>
+<button class="driver-dash-link" id="driver-dash-secret-change" type="button" hidden>Modifier ma question secrète</button>
+<form id="driver-secret-change-form" class="driver-security-form" hidden>
+<label id="driver-secret-current-label"><span id="driver-secret-current-prompt">Réponse à votre question secrète actuelle</span><input name="current" type="password" autocomplete="off" required></label>
+<label>Nouvelle question secrète<select name="question" required><option value="">Choisir une question</option><option value="pref_equipe">Quelle est votre équipe préférée ?</option><option value="nom_jeune_fille_mere">Quel est le nom de jeune fille de votre mère ?</option><option value="voiture">Quelle était la marque de votre première voiture ?</option><option value="premiere_banque">Quel était le nom de votre première banque ?</option><option value="animal">Quel était le nom de votre premier animal de compagnie ?</option><option value="dernier_pays">Quel est le dernier pays que vous avez visité ?</option></select></label>
+<label>Nouvelle réponse<input name="answer" type="password" minlength="3" maxlength="64" autocomplete="off" required></label>
+<label>Confirmer la nouvelle réponse<input name="confirmation" type="password" minlength="3" maxlength="64" autocomplete="off" required></label>
+<p id="driver-secret-change-status" role="status" aria-live="polite"></p>
+<div class="driver-security-actions"><button class="driver-dash-link" type="submit">Enregistrer ma nouvelle question</button><button class="driver-request-button driver-request-secondary" id="driver-secret-change-cancel" type="button">Annuler</button></div></form>
 </section>
 
 <section class="myovr-card driver-dash-card"><h2>Votre connexion</h2><button type="button" id="driver-settings-signout" class="driver-dash-link">Se déconnecter de ce navigateur</button></section>
 </section>
+<section class="myovr-view" data-driver-panel="privacy" hidden>
+ <div class="myovr-page-heading"><button class="driver-settings-back" type="button" data-driver-settings-link="settings">← Tous les paramètres</button><h1>Confidentialité et compte</h1></div>
+ <section class="myovr-card driver-dash-card driver-close-account" id="driver-close-account" hidden>
+   <h2>Supprimer mon espace chauffeur</h2>
+   <p>Cette action ferme définitivement votre accès chauffeur OVR. Vous ne pourrez plus recevoir ni accepter de missions. Votre compte myOVR ou un autre espace lié, s’il existe, restera intact.</p>
+   <p>OVR conserve les éléments historiques nécessaires à la gestion des courses et aux obligations applicables. La fermeture ne constitue pas un effacement intégral des données.</p>
+   <p>Les missions qui vous sont attribuées doivent être terminées ou régularisées avant de fermer votre espace.</p>
+   <button type="button" class="driver-account-danger" id="driver-close-account-open">Supprimer mon espace chauffeur</button>
+   <p id="driver-close-account-status" role="status" aria-live="polite"></p>
+ </section>
+ <dialog id="driver-close-account-dialog" class="driver-account-close-dialog" aria-labelledby="driver-close-dialog-heading">
+   <h2 id="driver-close-dialog-heading">Confirmer la suppression de votre espace chauffeur</h2>
+   <p>La fermeture de cet espace est définitive. Votre compte myOVR lié ne sera pas supprimé.</p>
+   <form id="driver-close-account-form" class="driver-account-form">
+    <label>Pour confirmer, saisissez <strong>SUPPRIMER MON ESPACE CHAUFFEUR</strong><input name="confirmation" type="text" autocomplete="off" maxlength="40" required></label>
+    <button class="driver-account-danger" type="submit" disabled>Confirmer la suppression</button>
+    <button class="driver-dash-link" type="button" data-driver-close-cancel>Annuler</button>
+    <p id="driver-close-dialog-status" role="status" aria-live="polite"></p>
+   </form>
+ </dialog>
+</section>
 <section class="myovr-view" data-driver-panel="support" hidden>
 <div class="myovr-page-heading"><button class="driver-settings-back" type="button" data-driver-settings-link="settings">← Tous les paramètres</button><h1>Aide et assistance</h1></div>
 <div class="myovr-card driver-dash-card"><h2>Contacter OVR</h2><p>Une question concernant votre espace chauffeur, vos missions ou un problème rencontré ? Contactez un opérateur OVR.</p><div class="driver-settings-contact"><a class="driver-dash-link" href="https://wa.me/message/AFZCT7KP6PD4C1" target="_blank" rel="noopener noreferrer">WhatsApp</a><a class="driver-dash-link" href="tel:+33638021838">Appeler OVR</a><a class="driver-dash-link" href="mailto:contact@onvousramene.fr">Nous écrire</a></div></div></section>
+<section class="myovr-view" data-driver-panel="missions" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">MON ACTIVITÉ</p><h1>Mes missions</h1><p>Vos prochaines missions attribuées.</p></div><div class="driver-mission-records" id="driver-assigned-missions-list" aria-live="polite"></div><button class="driver-request-button driver-request-secondary" type="button" data-driver-history-refresh>Actualiser</button></section>
+<section class="myovr-view" data-driver-panel="history" hidden><div class="myovr-page-heading"><p class="myovr-eyebrow">MON ACTIVITÉ</p><h1>Historique de mes missions</h1><p>Retrouvez les missions qui vous ont été attribuées.</p></div><div class="driver-mission-records" id="driver-history-missions-list" aria-live="polite"></div><div class="driver-history-controls"><button class="driver-request-button driver-request-secondary" id="driver-history-prev" type="button" disabled>Précédent</button><button class="driver-request-button driver-request-secondary" id="driver-history-next" type="button" disabled>Suivant</button><button class="driver-request-button driver-request-secondary" type="button" data-driver-history-refresh>Actualiser</button></div></section>
 <section class="myovr-view" data-driver-panel="requests" hidden>
 <div class="myovr-page-heading driver-requests-heading"><div><p class="myovr-eyebrow">MYOVR</p><h1>Demandes de course</h1></div>
 <button type="button" class="driver-request-button driver-request-secondary" id="driver-dash-requests-refresh">Actualiser</button>
