@@ -18,12 +18,13 @@
  const views=Array.from(document.querySelectorAll("[data-driver-view]"));
  let myovrRequests=null, driverDossier=null, driverDocuments=null, driverMissionAlerts=null,driverSecurity=null,driverHistory=null,driverAccountSettings=null,driverAttestation=null,driverAvailability=null;
  function openView(view){
-   const button=views.find(el=>el.dataset.driverView===view)||byId(view==="attestation"?"driver-documents-nav":"driver-dash-settings-nav");
+   const button=views.find(el=>el.dataset.driverView===view)||(view.startsWith("tip-")?views.find(el=>el.dataset.driverView==="home"):byId(view==="attestation"?"driver-documents-nav":"driver-dash-settings-nav"));
    if(view==="requests"&&!myovrRequests)return;
    if(["missions","history"].includes(view)&&!driverHistory)return;
    document.querySelectorAll("[data-driver-panel]").forEach(panel=>{panel.hidden=panel.dataset.driverPanel!==view;});
    for(const link of views){link.classList.toggle("is-active",link===button);if(link===button)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}
    toggleMenu(false);
+   window.scrollTo({top:0,behavior:"instant"});
    if(view==="requests")myovrRequests.refresh();
    if(view==="missions"||view==="history")driverHistory?.refresh();
    if(view==="missions")myovrRequests?.refresh();

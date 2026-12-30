@@ -199,6 +199,43 @@
     }
     const openedMaps = new Set();
     const setStatus = s => { if (status.textContent !== s) status.textContent = s; };
+    const contactTimers=new Map();
+    function clearContact(card){
+      const timeout=contactTimers.get(card);if(timeout)clearTimeout(timeout);contactTimers.delete(card);
+      card.querySelector(".driver-client-contact")?.replaceChildren();
+      const panel=card.querySelector(".driver-client-contact");if(panel)panel.hidden=true;
+      const button=card.querySelector("[data-driver-client-contact]");if(button){button.disabled=false;button.textContent="Contacter mon client";}
+    }
+    function clearContacts(){for(const card of contactTimers.keys())clearContact(card);}
+    function addContact(card,row){
+      const button=action("Contacter mon client","driver-request-button driver-request-primary");
+      button.dataset.driverClientContact="";
+      const panel=el("div",null,"driver-client-contact");panel.hidden=true;panel.setAttribute("role","status");
+      button.addEventListener("click",async()=>{
+        if(!active||!card.isConnected||button.disabled||rejectedRefresh)return;
+        if(!panel.hidden){clearContact(card);return;}
+        const current=life;button.disabled=true;button.textContent="Chargement…";
+        try{
+          const {data,error}=await client.rpc("ovr_driver_myovr_customer_contact",{p_booking_id:row.id});
+          if(!active||life!==current||!card.isConnected||rejectedRefresh||!rows.some(r=>r.id===row.id&&r.state==="accepted"&&r.confirmed))return;
+          const expiry=Date.parse(data?.expires_at);
+          if(error||data?.status!=="available"||!Number.isFinite(expiry)||expiry<=Date.now())throw Error();
+          const name=str(data.first_name,100),phone=str(data.phone,20);
+          panel.replaceChildren(el("p",name?"Votre client : "+name:"Votre client"));
+          if(/^\+[1-9]\d{6,14}$/.test(phone)){
+            panel.append(el("p",phone));
+            const call=el("a","Appeler");call.href="tel:"+phone;
+            const sms=el("a","Envoyer un SMS");sms.href="sms:"+phone;
+            panel.append(call,sms);
+          }else panel.append(el("p","Aucun numéro renseigné."));
+          panel.hidden=false;button.textContent="Masquer les coordonnées";
+          contactTimers.set(card,setTimeout(()=>clearContact(card),Math.min(expiry-Date.now()+10,2147483647)));
+        }catch{
+          if(active&&card.isConnected){panel.replaceChildren(el("p","Coordonnées indisponibles pour cette mission."));panel.hidden=false;button.textContent="Masquer";}
+        }finally{if(active&&card.isConnected)button.disabled=false;}
+      });
+      card.append(button,panel);
+    }
     function card(row, compact=false) {
       const result = el("article", "", "myovr-card driver-request-card");
       if (row.state === "accepted") { result.dataset.driverBookingId = row.id; result.tabIndex = -1; }
@@ -237,6 +274,7 @@
         maps.append(buttons);
         result.append(maps);
       }
+      if (row.state === "accepted" && row.confirmed && !compact) addContact(result,row);
       if (row.state === "available") {
         const controls = el("div", "", "driver-request-actions");
         for (const [label, decision, style] of [["Accepter", "accept", "driver-request-primary"], [compact?"Passer":"Refuser", "reject", "driver-request-secondary"]]) {
@@ -305,10 +343,11 @@
         if(rejectedRefresh)inbox.append(el("p","Actualisation indisponible. Réessayez.","driver-request-empty"));
         else if(ready&&!available.length)inbox.append(el("p","Aucune demande à traiter pour le moment.","driver-request-empty"));
       }
-      const cSig=JSON.stringify({accepted,ready});
+      const cSig=JSON.stringify({accepted,ready,rejectedRefresh});
       if(cSig!==acceptedSignature){
         acceptedSignature=cSig;
         const focusedAssignment = courses.contains(document.activeElement) ? document.activeElement?.dataset.driverBookingId : null;
+        clearContacts();
         courses.replaceChildren(...accepted.map(row=>card(row)));
         if (UUID.test(focusedAssignment || "")) courses.querySelector('[data-driver-booking-id="' + focusedAssignment + '"]')?.focus({preventScroll:true});
         if(ready&&!accepted.length)courses.append(el("p","Aucune course attribuée pour le moment.","driver-request-empty"));
@@ -387,7 +426,7 @@
         }
       }
     }
-    const foreground = () => { if (document.visibilityState === "visible") refresh(); else closePopup(); };
+    const foreground = () => { if (document.visibilityState === "visible") refresh(); else {closePopup();clearContacts();} };
     function stop() {
       active = false;
       life++;
@@ -398,7 +437,7 @@
       if(channel){try{void client.removeChannel(channel);}catch{}channel=null;}
       followupObserver?.disconnect();followupObserver=null;
       closePopup();
-      openedMaps.clear();dismissed.clear();decided.clear();
+      clearContacts();openedMaps.clear();dismissed.clear();decided.clear();
       pending=null;loading=false;queued=false;message="";modalFeedback=null;rejectedRefresh=false;
       rows = [];
       ready = false;

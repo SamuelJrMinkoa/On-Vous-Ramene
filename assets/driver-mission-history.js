@@ -8,13 +8,20 @@
   let gone=false,seq=0,offset=0;const limit=50;
   function card(row){
    const item=el("article",null,"driver-history-card");
-   item.append(el("h2",row.reservation_number||"Mission myOVR"));
    const date=new Date(row.pickup_at);
-   const label=Number.isFinite(date.getTime())?formatter.format(date):"Date non renseignée";
+   const label=row.pickup_at&&Number.isFinite(date.getTime())?formatter.format(date):"Date non renseignée";
    const status=labels[row.booking_status]||"Statut non renseigné";
-   item.append(el("p",label.charAt(0).toUpperCase()+label.slice(1)),el("p","Statut : "+status));
-   if(Number.isFinite(row.duration_seconds)&&row.duration_seconds>0)item.append(el("p","Durée estimée : "+Math.ceil(row.duration_seconds/60)+" min"));
-   if(row.booking_status==="accepted"&&Number.isFinite(date.getTime())&&date.getTime()<Date.now())item.append(el("p","Horaire passé, fin de mission non enregistrée."));
+   const firstName=typeof row.first_name==="string"?row.first_name.trim().slice(0,100):"";
+   const main=row.booking_status==="completed"?(firstName?"Votre course avec "+firstName+" est terminée":"Votre course est terminée"):row.booking_status==="cancelled"?(firstName?"Course annulée avec "+firstName:"Course annulée"):firstName?"Mission avec "+firstName:"Votre mission";
+   const header=el("div",null,"driver-history-header"),badge=el("span",status,"driver-history-badge");
+   badge.dataset.state=row.booking_status||"unknown";header.append(el("h2",main,"driver-history-title"),badge);item.append(header);
+   const facts=el("dl",null,"driver-history-facts");
+   function fact(name,value){const group=el("div");group.append(el("dt",name),el("dd",value));facts.append(group);}
+   fact("Date et heure de prise en charge",label.charAt(0).toUpperCase()+label.slice(1));
+   fact("Durée estimée du trajet",Number.isFinite(row.duration_seconds)&&row.duration_seconds>0?Math.ceil(row.duration_seconds/60)+" min":"Non renseignée");
+   item.append(facts);
+   if(row.reservation_number)item.append(el("p","Réservation : "+row.reservation_number,"driver-history-reference"));
+   if(row.booking_status==="accepted"&&Number.isFinite(date.getTime())&&date.getTime()<Date.now())item.append(el("p","Horaire passé, fin de mission non enregistrée.","driver-history-note"));
    return item;
   }
   async function refresh(){
