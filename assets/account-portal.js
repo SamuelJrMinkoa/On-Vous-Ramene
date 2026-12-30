@@ -638,7 +638,7 @@
     const containers = [get('#myovr-bookings-list'), get('#myovr-history-list')].filter(Boolean);
     try {
       const { data, error } = await client.from('customer_bookings')
-        .select('id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,preferred_valet,additional_info,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference')
+        .select('id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,preferred_valet,additional_info,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference,cash_booking_fixed')
         .eq('user_id', ownerId).order('pickup_at', { ascending: false }).limit(50);
       if (error) throw error;
       const rows = data || [];
@@ -694,17 +694,19 @@
         const duration = Math.ceil(row.duration_seconds / 60);
         const amount = row.estimated_price_cents === null ? 'Tarif \u00e0 confirmer' : (row.estimated_price_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' \u20ac';
         details.textContent = date.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) + ' \u00b7 ' + distance + ' km \u00b7 ' + duration + ' min \u00b7 ' + amount;
+        const waitingForDriver=['pending_validation','under_review'].includes(row.status)&&(row.payment_status==='paid_online'||(row.payment_method==='cash_on_site'&&row.payment_status==='due_on_site'));
         const status = document.createElement('span');
         status.className = 'myovr-booking-status status-' + (draftRefund?'refused':(classes[row.status] || 'pending'));
-        status.textContent = draftRefund?'Course non transmise':(labels[row.status] || row.status);
+        status.textContent = draftRefund?'Course non transmise':waitingForDriver?'En attente d’un chauffeur':(labels[row.status] || row.status);
         const unpaidClosed = ['cancelled','refused'].includes(row.status) && Number(row.amount_paid_cents||0)===0 && !['checkout_open','refund_review','refund_partial','refunded'].includes(row.payment_status);
         const payment = document.createElement('span');
         payment.className = 'myovr-booking-status payment-' + (row.payment_status || 'due_on_site');
         payment.textContent = (checkout?.labels[row.payment_status] || ({ due_on_site: 'Paiement à régler sur place', paid_card_on_site: 'Réglé par carte bancaire', paid_cash_on_site: 'Réglé en espèces', partially_paid: 'Paiement partiel', failed: 'Paiement échoué', authorized: 'Autorisation bancaire', cancelled: 'Paiement annulé', refunded: 'Remboursé' })[row.payment_status] || 'Paiement à régler sur place');
+        if(row.payment_method==='cash_on_site'&&row.payment_status==='due_on_site')payment.textContent='À régler en espèces lors de la prise en charge';
         if(unpaidClosed){payment.className='myovr-booking-status payment-cancelled';payment.textContent='Aucun montant à régler';}
         const message = document.createElement('p');
         message.className = 'myovr-booking-client-message';
-        message.textContent = draftRefund?'La course n’a pas été transmise à OVR. Consultez le statut du remboursement ci-dessus ou contactez OVR.':(messages[row.status] || '');
+        message.textContent = draftRefund?'La course n’a pas été transmise à OVR. Consultez le statut du remboursement ci-dessus ou contactez OVR.':waitingForDriver?'Votre demande de réservation a bien été prise en compte. Nous recherchons votre chauffeur. Vous recevrez ses informations dès qu’il sera confirmé.':(messages[row.status] || '');
         const updated = document.createElement('small');
         updated.className = 'myovr-booking-updated';
         updated.textContent = 'Derni\u00e8re mise \u00e0 jour : ' + new Date(row.updated_at || row.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });

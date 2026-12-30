@@ -74,6 +74,7 @@
       state: r.state,
       assignedByAdmin: r.assigned_by_admin === true,
       confirmed: ["accepted","in_progress"].includes(r.booking_status),
+      cashPayment: r.payment_method==="cash_on_site" && Number.isInteger(r.estimated_price_cents)&&r.estimated_price_cents>0 ? {total:r.estimated_price_cents,paid:Number.isInteger(r.amount_paid_cents)?r.amount_paid_cents:0,status:r.payment_status} : null,
       avatarPath: typeof r.customer_avatar_path==="string"&&/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(r.customer_avatar_path)?r.customer_avatar_path:null,
       inProgress: r.booking_status === "in_progress",
       source: r.source === "club" || r.source === "ovr_club" ? "OVR Club" : "myOVR",
@@ -180,7 +181,7 @@
       const sig = JSON.stringify(current);
       if (modalSignature !== sig) {
         const when = current.pickup ? "Prise en charge : " + current.pickup.label : "Horaire de prise en charge non renseigné";
-        modalFields.replaceChildren(clientPortrait(current),el("p",when,"driver-request-popup-time"),routeFor(current),travelFacts(current));releasePortraits();
+        modalFields.replaceChildren(clientPortrait(current),el("p",when,"driver-request-popup-time"),routeFor(current),travelFacts(current));const cash=cashNote(current);if(cash)modalFields.append(cash);releasePortraits();
         if (current.assignedByAdmin) modalFields.prepend(el("p","Attribuée par OVR","driver-request-popup-assign"));
         if (current.confirmationPending) modalFields.append(el("p","Confirmation client en attente","driver-request-confirmation"));
         modalSignature = sig;
@@ -271,6 +272,7 @@
     }
     function openInspection(row){if(!active||rejectedRefresh||!row.confirmed||row.source!=="myOVR")return;window.OVRDriverTripInspection?.open(row.id,client,driverId,()=>{void refresh();});}
     function inspectionButton(row){const b=action(row.inProgress?"Terminer le processus de course":"Commencer le processus de prise en charge","driver-request-button driver-request-primary trip-entry");b.addEventListener("click",()=>openInspection(row));return b;}
+    function cashNote(row){if(!row.cashPayment)return null;const p=row.cashPayment,due=Math.max(0,p.total-p.paid),amount=(due/100).toLocaleString("fr-FR",{style:"currency",currency:"EUR"});return el("p",due>0?"Paiement en espèces à la prise en charge : "+amount+" à encaisser.":"Paiement en espèces enregistré.","driver-request-confirmation driver-cash-note");}
     function card(row, compact=false) {
       const result = el("article", "", "myovr-card driver-request-card");
       if (row.state === "accepted") { result.dataset.driverBookingId = row.id; result.tabIndex = -1; }
@@ -287,7 +289,7 @@
       if (row.service) schedule.append(" · " + row.service);
       result.append(schedule);
       if (row.confirmationPending) result.append(el("p", "Confirmation client en attente", "driver-request-confirmation"));
-      result.append(routeFor(row),travelFacts(row));
+      result.append(routeFor(row),travelFacts(row));const cash=cashNote(row);if(cash)result.append(cash);
       const links = routeUrls(row.origin, row.destination);
       if (links.length && !compact) {
         const maps = el("details", "", "driver-request-maps");
@@ -340,7 +342,7 @@
       const details=el("div","","driver-next-route");
       details.append(routeFor(upcoming),travelFacts(upcoming));
       nextBody.replaceChildren(el("p","Date et heure de prise en charge","driver-next-label"),time,details);
-      if(upcoming.service)nextBody.append(el("p",upcoming.service,"driver-next-service"));
+      if(upcoming.service)nextBody.append(el("p",upcoming.service,"driver-next-service"));const cash=cashNote(upcoming);if(cash)nextBody.append(cash);
       if(upcoming.source==="myOVR"){nextBody.append(el("p",upcoming.inProgress?"Finalisez le processus à votre arrivée.":"Avant le départ, complétez le processus obligatoire de prise en charge.","trip-reminder"),inspectionButton(upcoming));}
     }
     nextOpen?.addEventListener("click",()=>{

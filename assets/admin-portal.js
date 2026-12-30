@@ -600,7 +600,7 @@
     };
     panel.querySelector("[data-close-booking-detail]")?.addEventListener("click", closeBookingDetail);
     try {
-      const { data: row, error } = await client.from("customer_bookings").select("id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,customer_first_name,customer_last_name,customer_email,customer_phone,preferred_valet,additional_info,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference").eq("id", id).maybeSingle();
+      const { data: row, error } = await client.from("customer_bookings").select("id,reservation_number,service_type,status,origin_label,destination_label,distance_meters,duration_seconds,estimated_price_cents,pickup_at,created_at,updated_at,decline_reason,vehicle_snapshot,allow_foldable_transport,customer_first_name,customer_last_name,customer_email,customer_phone,preferred_valet,additional_info,payment_method,payment_status,amount_paid_cents,payment_received_at,payment_reference,cash_booking_fixed").eq("id", id).maybeSingle();
       if (error) throw error;
       if (!row) throw new Error("Réservation introuvable ou accès refusé.");
       panel.hidden = false;
@@ -662,6 +662,18 @@
           dd.textContent = "Ne pas encaisser sur place tant que la session Stripe est ouverte.";
         }
         detailsNode.append(dt,dd);
+      }
+      if(row.cash_booking_fixed===true&&row.payment_method==="cash_on_site"&&["accepted","in_progress","completed"].includes(row.status)){
+        const due=Math.max(0,Number(row.estimated_price_cents||0)-Number(row.amount_paid_cents||0));
+        if(due>0){
+          const make=(tag,text,style)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(style)n.className=style;return n;};
+          const area=make("section",null,"admin-booking-driver-attribution"),label=make("h3","Encaissement en espèces"),info=make("p","À encaisser : "+money(due)+". Enregistrez uniquement les espèces effectivement reçues."),button=make("button","Confirmer l’encaissement de "+money(due),"button button-primary");button.type="button";area.append(label,info,button);detailsNode.after(area);
+          button.addEventListener("click",async()=>{if(button.disabled||!window.confirm("Confirmez-vous avoir effectivement reçu "+money(due)+" en espèces pour cette réservation ?"))return;button.disabled=true;
+            const r=await client.rpc("admin_record_customer_booking_payment",{p_booking_id:row.id,p_amount_cents:due,p_payment_method:"cash_on_site",p_reference:"Encaissement en espèces confirmé par OVR Admin"});
+            if(r.error){info.textContent="L’encaissement n’a pas pu être enregistré. Actualisez le dossier avant de réessayer.";button.disabled=false;return;}
+            info.textContent="Encaissement enregistré.";await loadData().catch(()=>{});panel.remove();await openBookingFromLink();
+          });
+        }
       }
       renderDriverResponses(panel, row.id);
       const reasonWrap = panel.querySelector("[data-booking-reason-wrap]");

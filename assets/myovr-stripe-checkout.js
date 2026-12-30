@@ -10,7 +10,7 @@
     refund_review:'Remboursement à examiner par OVR', refund_partial:'Remboursement partiel', refunded:'Remboursé'
   };
   const messages = {
-    paid_online:'Votre paiement est confirmé. La demande reste soumise à la validation d’OVR.',
+    paid_online:'Votre paiement est confirmé. Votre demande de réservation a bien été prise en compte.',
     expired:'La session Stripe est fermée. Vous pouvez reprendre le paiement en ligne.',
     processing:'Paiement en cours de vérification. Ne payez pas une seconde fois.',
     ineligible:'Le paiement en ligne n’est plus disponible pour cette demande.',
@@ -45,20 +45,40 @@
     try { return openCheckout(await invoke(client,'start',bookingId),owner,bookingId,draft); }
     catch { return false; }
   }
+  function showReservationConfirmation(row,method='online') {
+    if(document.getElementById('myovr-reservation-success'))return;
+    const isCash=method==='cash', assigned=['accepted','in_progress','completed'].includes(row?.status);
+    const dialog=document.createElement('dialog');dialog.id='myovr-reservation-success';dialog.className='myovr-reservation-success';dialog.setAttribute('aria-labelledby','myovr-reservation-success-title');
+    const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
+    const content=el('div',null,'myovr-reservation-success-content');
+    const close=el('button','×','myovr-reservation-success-close');close.type='button';close.setAttribute('aria-label','Fermer la confirmation');close.addEventListener('click',()=>dialog.close());
+    const logo=el('img',null,'myovr-reservation-success-logo');logo.src='/assets/myovr_logo_grandpublic-white.png';logo.alt='myOVR';
+    const art=el('img',null,'myovr-reservation-success-mascot');art.src='/assets/quokka-ovr-costume.png';art.alt='';
+    const tag=el('p',isCash?'DEMANDE TRANSMISE':'PAIEMENT CONFIRMÉ','myovr-reservation-success-kicker');
+    const title=el('h1',assigned?'Votre réservation est confirmée !':'Votre demande de réservation a bien été prise en compte !');title.id='myovr-reservation-success-title';
+    const lead=el('p',assigned?'Vous retrouverez les informations de votre chauffeur dans Mes réservations.':'Nous recherchons votre chauffeur. Vous recevrez ses informations dès qu’il sera confirmé.','myovr-reservation-success-lead');
+    const payment=el('p',isCash?'Le montant de votre course sera à régler en espèces lors de la prise en charge.':'Votre paiement par carte bancaire est confirmé.','myovr-reservation-success-payment');
+    const ref=el('p',row?.reservation_number?'Réservation '+row.reservation_number:'','myovr-reservation-success-reference');ref.hidden=!row?.reservation_number;
+    const action=el('button','Voir mes réservations','myovr-reservation-success-action');action.type='button';action.addEventListener('click',()=>{dialog.close();document.querySelector('[data-myovr-view="bookings"]')?.click();});
+    content.append(close,logo,art,tag,title,lead,payment,ref,action);dialog.append(content);document.body.append(dialog);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    try{dialog.showModal();close.focus({preventScroll:true});}catch{dialog.remove();}
+  }
   function returnStatus(client,owner) {
     if (returned) return;
     const url = new URL(location.href);
     const reason = url.searchParams.get('stripe_checkout');
-    if (!['return','cancel'].includes(reason)) return;
+    let entry;
+    try {entry=JSON.parse(sessionStorage.getItem(storageKey));} catch {}
+    if (!['return','cancel'].includes(reason) && !(entry?.owner===owner&&entry?.returnPending===true)) return;
     returned = true;
     url.searchParams.delete('stripe_checkout');
     history.replaceState(null,'',url);
-    let entry;
-    try {entry=JSON.parse(sessionStorage.getItem(storageKey));} catch {}
     if (!entry || entry.owner !== owner || !valid(entry.id)) {
       notice('Consultez le statut du paiement dans Mes réservations.');
       return;
     }
+    try{entry.returnPending=reason==='cancel'?false:true;sessionStorage.setItem(storageKey,JSON.stringify(entry));}catch{}
     const globalNotice=document.getElementById('myovr-notice');
     const banner=document.createElement('section');banner.id='myovr-payment-draft-notice';
     const feedback=document.createElement('p');feedback.setAttribute('role','status');
@@ -68,14 +88,22 @@
     resume.addEventListener('click',async()=>{resume.disabled=true;const ok=await startBooking(client,owner,entry.id,entry.draft===true);if(!ok){show(messages.unavailable);resume.disabled=false;}});
     show('Vérification de votre paiement par Stripe…');
     void (async () => {
-      for (let i=0;i<4;i++) {
+      for (let i=0;i<10;i++) {
         const response=await invoke(client,'status',entry.id);
-        if (response.status !== 'processing' || i===3) {
+        if (response.status !== 'processing' || i===9) {
           if (response.status === 'paid_online') {
             try {sessionStorage.removeItem(storageKey);localStorage.removeItem('myovr.payment.draft.'+owner);if(entry.draft) localStorage.removeItem('ovr-pending-trip');} catch {}
+            // The payment status comes from Stripe via the authenticated server.
+            // Read the same owner-scoped booking to distinguish an awaiting vs assigned chauffeur.
+            try{
+              const check=await client.from('customer_bookings').select('id,user_id,status,payment_status,reservation_number').eq('id',entry.id).eq('user_id',owner).maybeSingle();
+              if(!check.error&&check.data?.payment_status==='paid_online'&&['pending_validation','under_review','accepted','in_progress','completed'].includes(check.data.status))showReservationConfirmation(check.data,'online');
+              else if(check.error&&entry.draft===true)showReservationConfirmation({status:'pending_validation'},'online');
+            }catch{if(entry.draft===true)showReservationConfirmation({status:'pending_validation'},'online');}
             await window.MyOVRRefreshBookings?.();
           } else if (['open','expired','pending_online','checkout_open'].includes(response.status)) {
             resume.hidden=false;
+            try{entry.returnPending=false;sessionStorage.setItem(storageKey,JSON.stringify(entry));}catch{}
             await window.MyOVRRefreshBookings?.();
           }
           show(response.status==='open'?'Paiement non terminé. Votre nouvelle demande de course n’a pas été transmise à OVR. Vous pouvez reprendre le paiement.':messages[response.status] || labels[response.status] || messages.processing);
@@ -87,7 +115,7 @@
     })();
   }
   function addControls(card,row,client,owner,enabled) {
-    if (!valid(row.id) || !['pending_payment','pending_validation','under_review'].includes(row.status)) return;
+    if (row.cash_booking_fixed === true || !valid(row.id) || !['pending_payment','pending_validation','under_review'].includes(row.status)) return;
     const draft=row.status==='pending_payment';
     const ongoing=row.payment_status==='checkout_open';
     const eligible=enabled && row.service_type==='personal_return' &&
@@ -132,5 +160,5 @@
     wrapper.append(feedback);
     card.append(wrapper);
   }
-  window.MyOVRStripeCheckout={available,startBooking,returnStatus,addControls,labels};
+  window.MyOVRStripeCheckout={available,startBooking,returnStatus,addControls,labels,showReservationConfirmation};
 })();

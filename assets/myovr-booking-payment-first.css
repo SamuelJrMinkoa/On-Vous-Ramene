@@ -6,3 +6,27 @@
 [data-myovr-online-refresh][hidden],#myovr-payment-draft-notice[hidden]{display:none!important}
 #myovr-payment-draft-notice{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:1rem;margin:0 0 1rem;border-radius:.75rem;background:var(--surface,#fff);color:var(--text,#25183e);border:1px solid var(--line,#ded3ee)}
 #myovr-payment-draft-notice p{margin:0;flex-basis:100%}
+
+/* Only the authenticated, server-confirmed payment/request result. */
+.myovr-reservation-success{padding:0;width:min(760px,calc(100vw - 28px));max-height:calc(100dvh - 26px);border:1px solid #8e6aca;border-radius:26px;color:#fff;background:radial-gradient(ellipse at 60% 8%,#56318c 0%,#2d1a56 44%,#170e2f 100%);box-shadow:0 24px 75px #100729a6;font-family:Poppins,Arial,sans-serif;text-align:center;overflow:auto}
+.myovr-reservation-success::backdrop{background:#160c2ac7;backdrop-filter:blur(8px)}
+.myovr-reservation-success-content{position:relative;padding:clamp(23px,5vw,46px);display:flex;flex-direction:column;align-items:center;gap:14px}
+.myovr-reservation-success-close{position:absolute;top:13px;right:13px;display:grid;place-items:center;width:45px;height:45px;border:1px solid #a48bc5;background:#3c245d;border-radius:50%;font:inherit;font-size:30px;line-height:1;color:#fff;cursor:pointer}
+.myovr-reservation-success-logo{width:clamp(130px,26vw,196px);height:auto;max-height:70px;object-fit:contain}
+.myovr-reservation-success-mascot{width:clamp(90px,18vw,148px);height:clamp(105px,19vw,170px);object-fit:contain;filter:drop-shadow(0 10px 24px #d099ff32)}
+.myovr-reservation-success-kicker{display:flex;align-items:center;gap:8px;margin:0;color:#a6f1d0;font-size:15px;font-weight:800;letter-spacing:.08em}
+.myovr-reservation-success-kicker::before{content:"";height:12px;width:12px;background:#a6f1d0;box-shadow:0 0 0 5px #a6f1d025;border-radius:50%}
+.myovr-reservation-success h1{font-size:clamp(28px,5vw,42px);letter-spacing:-.035em;font-weight:800;line-height:1.13;color:#fff;margin:3px 0}
+.myovr-reservation-success-lead{font-size:clamp(18px,2.4vw,23px);line-height:1.45;font-weight:650;color:#ede4fb;margin:0}
+.myovr-reservation-success-payment,.myovr-reservation-success-reference{font-size:16px;line-height:1.45;color:#d7c6ec;margin:0;font-weight:550}
+.myovr-reservation-success-action{width:min(100%,360px);min-height:54px;padding:14px 18px;font:inherit;font-size:18px;font-weight:800;border:0;border-radius:14px;background:linear-gradient(115deg,#c7f7ff,#e1c4ff);color:#28174c;cursor:pointer;margin-top:8px}
+.myovr-reservation-success [hidden]{display:none!important}
+@media(max-width:600px){.myovr-reservation-success-content{padding-top:37px;gap:12px}.myovr-reservation-success-close{top:9px;right:9px;width:40px;height:40px}.myovr-payment-networks{display:flex;flex-wrap:nowrap;gap:5px;max-width:100%;min-width:0}.myovr-payment-networks svg{width:clamp(34px,11vw,49px);height:auto;aspect-ratio:64/38;flex-shrink:1;min-width:0}}
+.myovr-cash-symbol{display:block;width:82px;height:auto;margin-top:8px}
+.myovr-cash-symbol svg{display:block;width:100%;height:auto}
+[data-myovr-cash-option]{margin-top:12px}
+.myovr-payment-networks{max-width:100%;min-width:0;flex-wrap:nowrap}
+.myovr-payment-networks svg{flex-shrink:1;min-width:0}
+.myovr-payment-options .myovr-payment-option .myovr-payment-networks{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center;gap:6px;min-width:0;max-width:100%}
+.myovr-payment-options .myovr-payment-option .myovr-cash-symbol{display:block!important}
+@media(max-width:600px){.myovr-payment-options .myovr-payment-option .myovr-payment-networks svg{width:clamp(34px,11vw,49px)!important;height:auto!important;flex:0 1 auto;min-width:0}}
