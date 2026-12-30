@@ -439,7 +439,7 @@
       ]},
       shared:{name:"Accès et notifications",description:"Réglages communs aux trois univers.",pages:[
         ["notifications","Notifications",["#admin-notification-list"]],["security","Accès et rôles",["#admin-role-list"]],
-        ["stats","Vue d’ensemble",["#admin-account-stats"]]
+        ["stats","Vue d’ensemble",["#admin-account-stats"]],["chat-verbatims","Verbatims du chat",[]]
       ]}
     };
     const E=(tag,cls,label)=>{
@@ -476,6 +476,7 @@
           if(section){pane.append(section);section.hidden=false;}
         }
         if(id.startsWith("overview-"))overviews.set(id,window.ovrAdminOverview?.mount(pane,key,client));
+        if(id==="chat-verbatims")overviews.set(id,window.ovrAdminChatVerbatims?.mount(pane,workspace,client));
         pages.set(id,pane);content.append(pane);
       }
     }

@@ -86,6 +86,10 @@
     whatsapp: 'Retrouvez l’équipe OVR sur WhatsApp : ' + contactWhatsApp + '.',
     general: 'Vous pouvez contacter l’équipe OVR par téléphone au ' + contactPhone + ', par e-mail à ' + contactEmail + ' ou sur WhatsApp : ' + contactWhatsApp + '.'
   };
+  const accountRequiredQuestion = /\b(?:reserv\w*|command\w*|demander|prendre)\b.{0,65}\b(?:sans (?:passer par |avoir |creer |ouvrir |utiliser |un |de |mon |compte |espace ){0,5}(?:my\s?ovr|compte|connexion|inscription)|(?:par|sur|via|en|au|avec) (?:un |une |l |le |la |mon |ma |votre |appel |appelant |appeler ){0,4}(?:sms|whats?\s?app|whatsap|watsapp|e ?mail|mail|courriel|telephone|appel)|en appelant(?: ovr)?)\b|\b(?:sans (?:un |de |avoir |creer |ouvrir ){0,4}(?:my\s?ovr|compte|connexion|inscription)|(?:sms|whats?\s?app|whatsap|watsapp|e ?mail|mail|courriel|telephone|appel))\b.{0,45}\b(?:reserv\w*|command\w*)\b/;
+  const accountRequiredAnswer = 'Non, vous ne pouvez pas réserver sans passer par l’espace myOVR.';
+  const whatsappPurposeQuestion = /^(?=.*\b(?:whats?\s?app|whatsap|watsapp|e ?mail|mail|courriel)\b)(?=.*\b(?:a quoi|sert|servent|utilite|usage|fonction|role|pourquoi|pour quoi|quoi faire|informations?|litiges?|reclamations?|suivi|plainte)\b).+$/;
+  const whatsappPurposeAnswer = 'WhatsApp et l’e-mail servent à vos demandes d’informations, au suivi d’une course existante, aux informations supplémentaires sur votre chauffeur et aux problèmes ou litiges rencontrés lors d’une course. Les réservations se font uniquement dans myOVR.';
   const whatsappOperatorQuestion = /^(?=.*\b(?:whats?\s?app|whatsap|watsapp)\b)(?=.*\b(?:qui|robot|automatique|automatise|humain|personne|quelqu un|operateur|conseiller|repond|repondre|repondez|disponib\w*|dispo|quand|jours?|horaires?|heures?|ouvert|joignable)\b).+$/;
   const whatsappFollowupQuestion = /^(?:et )?(?:quand (?:dispo|disponible|joignable|ouvert)|quels? (?:jours?|horaires?)|(?:dispo|disponible|joignable) quand|a quelle heure|7 jours sur 7|tous les jours)$/;
   const whatsappOperatorAnswer = 'Vous échangez avec un opérateur de l’équipe OVR, disponible 7 jours sur 7.';
@@ -151,6 +155,7 @@
   ];
   let lastTopic = '';
   function matchNaturalQuestion(plain) {
+    if (accountRequiredQuestion.test(plain)) return ['signin-required','',[],accountRequiredAnswer,'Ouvrir myOVR','overview'];
     if (coverageAreaQuestion.test(plain)) return faq.find(item=>item[0]==='zone');
     const situation = customerSituations.find(([pattern])=>pattern.test(plain));
     if(situation){
@@ -158,6 +163,7 @@
       return [id,'',[],answer,label,target,operator];
     }
     if (whatsappOperatorQuestion.test(plain) || (lastTopic === 'whatsapp-operator' && whatsappFollowupQuestion.test(plain))) return ['whatsapp-operator','',[],whatsappOperatorAnswer,null,null];
+    if (whatsappPurposeQuestion.test(plain)) return ['whatsapp-purpose','',[],whatsappPurposeAnswer,'Écrire à OVR sur WhatsApp',contactWhatsApp];
     const topic = (naturalRoutes[0][0].test(plain) ? changeChauffeur : null)
       || (naturalRoutes[1][0].test(plain) ? lateChauffeur : null)
       || (asksAboutChauffeurProfile(plain) ? chauffeurProfile : null);
@@ -237,12 +243,14 @@
     send.disabled=true;
     responseTimer=setTimeout(()=>{
       clearThinking();
-      if(repeated) message('On a peut-être mal compris votre question. Vous pouvez la reformuler ici ou écrire à l’équipe OVR sur WhatsApp.',false,null,true);
-      else reply(plain,chosen);
+      if(repeated) {
+        message('On a peut-être mal compris votre question. Vous pouvez la reformuler ici ou écrire à l’équipe OVR sur WhatsApp.',false,null,true);
+        window.OVR_QUOKKA_ANALYTICS?.record('unknown', question, false);
+      } else reply(plain,chosen,question);
     },1000+Math.floor(Math.random()*2001));
     return true;
   }
-  function reply(plain, chosen) {
+  function reply(plain, chosen, question) {
     let entry=chosen || matchNaturalQuestion(plain);
     if (!entry) {
       let best=0;
@@ -254,6 +262,9 @@
       }
     }
     lastTopic = entry?.[0] || '';
+    const canonicalIds = {'réserver':'booking','tarif':'price','suivi':'booking-status','paiement':'payment','annulation':'cancellation','délai':'booking-delay','préférences':'preferences','profil':'profile','notifications':'notifications','entreprise':'enterprise','facture':'invoice','chauffeur-profile':'driver-profile','change-chauffeur':'driver-change','late-chauffeur':'driver-late','another-person':'different-passenger','nobody-at-arrival':'keys'};
+    if(entry) window.OVR_QUOKKA_ANALYTICS?.record(canonicalIds[entry[0]] || entry[0],null,true);
+    else if (!/^(bonjour|salut|bonsoir|coucou|merci(?: beaucoup)?)$/.test(plain)) window.OVR_QUOKKA_ANALYTICS?.record('unknown',question,false);
     if(entry)message(entry[3],false,entry[4]&&entry[0]!=='assistance'?[entry[4],entry[5]]:null,entry[6]===true||['assistance','change-chauffeur','late-chauffeur'].includes(entry[0]));
     else if (/^(bonjour|salut|bonsoir|coucou)$/.test(plain)) message('Bonjour ! Je peux vous guider pour une réservation, un tarif, un paiement ou votre compte myOVR.');
     else if (/^merci(?: beaucoup)?$/.test(plain)) message('Avec plaisir !');

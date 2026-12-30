@@ -41,6 +41,10 @@
     whatsapp: 'Retrouvez l’équipe OVR sur WhatsApp : ' + contactWhatsApp + '.',
     general: 'Vous pouvez contacter l’équipe OVR par téléphone au ' + contactPhone + ', par e-mail à ' + contactEmail + ' ou sur WhatsApp : ' + contactWhatsApp + '.'
   };
+  const accountRequiredQuestion = /\b(?:reserv\w*|command\w*|demander|prendre)\b.{0,65}\b(?:sans (?:passer par |avoir |creer |ouvrir |utiliser |un |de |mon |compte |espace ){0,5}(?:my\s?ovr|compte|connexion|inscription)|(?:par|sur|via|en|au|avec) (?:un |une |l |le |la |mon |ma |votre |appel |appelant |appeler ){0,4}(?:sms|whats?\s?app|whatsap|watsapp|e ?mail|mail|courriel|telephone|appel)|en appelant(?: ovr)?)\b|\b(?:sans (?:un |de |avoir |creer |ouvrir ){0,4}(?:my\s?ovr|compte|connexion|inscription)|(?:sms|whats?\s?app|whatsap|watsapp|e ?mail|mail|courriel|telephone|appel))\b.{0,45}\b(?:reserv\w*|command\w*)\b/;
+  const accountRequiredAnswer = 'Non, vous ne pouvez pas réserver sans passer par l’espace myOVR.';
+  const whatsappPurposeQuestion = /^(?=.*\b(?:whats?\s?app|whatsap|watsapp|e ?mail|mail|courriel)\b)(?=.*\b(?:a quoi|sert|servent|utilite|usage|fonction|role|pourquoi|pour quoi|quoi faire|informations?|litiges?|reclamations?|suivi|plainte)\b).+$/;
+  const whatsappPurposeAnswer = 'WhatsApp et l’e-mail servent à vos demandes d’informations, au suivi d’une course existante, aux informations supplémentaires sur votre chauffeur et aux problèmes ou litiges rencontrés lors d’une course. Les réservations se font uniquement dans myOVR.';
   const whatsappOperatorQuestion = /^(?=.*\b(?:whats?\s?app|whatsap|watsapp)\b)(?=.*\b(?:qui|robot|automatique|automatise|humain|personne|quelqu un|operateur|conseiller|repond|repondre|repondez|disponib\w*|dispo|quand|jours?|horaires?|heures?|ouvert|joignable)\b).+$/;
   const whatsappFollowupQuestion = /^(?:et )?(?:quand (?:dispo|disponible|joignable|ouvert)|quels? (?:jours?|horaires?)|(?:dispo|disponible|joignable) quand|a quelle heure|7 jours sur 7|tous les jours)$/;
   const whatsappOperatorAnswer = 'Vous échangez avec un opérateur de l’équipe OVR, disponible 7 jours sur 7.';
@@ -48,25 +52,27 @@
   const driverRecoveryQuestion = /\b(?:chauf{1,2}eurs?|chauf{1,2}euses?|voitu(?:ri|r)ers?|voiturieres?)\b(?: (?:il|elle|va|vont|fait|pour|son|apres|la|ma|votre|course|trajet|comment|de|du|un|une|d|l|estre)){0,8} (?:rentr(?:e|er|era|ent)|repar(?:t|tir|tira|tent)|retour|se fait recuperer|se fait ramener|est recupere|est ramene|navet{1,2}es?)\b|\b(?:rentr(?:e|er|era|ent)|repar(?:t|tir|tira|tent)|retour|recuper(?:e|er|era|ent)|ramener|navet{1,2}es?)\b(?: (?:t|il|elle|le|la|les|du|de|d|l|mon|ma|mes|son|sa|ses|votre|notre|un|une|pour)){0,6} (?:chauf{1,2}eurs?|chauf{1,2}euses?|voitu(?:ri|r)ers?|voiturieres?)\b|\bqui (?:le|la) recuper(?:e|era|ent)\b|\b(?:navet{1,2}es?)\b.{0,25}\bapres (?:la|ma|une|notre|votre) course\b|^(?:la )?navet{1,2}es?$/;
   const driverRecoveryAnswer = 'À la fin de votre course, une navette de l’entreprise On Vous Ramène vient récupérer votre chauffeur. Vous n’avez rien à organiser.';
   const rules=[
-    [coverageAreaQuestion,'Le plus simple est de vérifier les adresses exactes sur le simulateur. Vous pouvez aussi consulter la zone présentée sur le site.',link('Consulter la zone OVR','/zone.html')],
-    [/\b(annul|modifi|deplac).*(course|reservation|heure)|\b(retard|en retard|suivi|statut|profil du chauffeur)\b/, 'Si vous avez déjà une réservation, retrouvez son statut et les actions disponibles dans « Mes réservations ». Pour un changement urgent ou une question sur votre chauffeur, contactez l’équipe OVR.',reserve],
-    [/\b(?:as{1,2}ur(?:[ae]nces?|e|ee|es|ees|er)|as{1,2}urr?ance|couvert(?:e|es|s)?|couverture|sinistres?)\b/,'Les courses sont couvertes par la RC professionnelle OVR du point A au point B.',null],
-    [/\b(?:accident|degat)/,'Le trajet OVR est pris en charge du point A au point B. Si vous avez une question sur un incident ou un cas précis, l’équipe OVR pourra vous répondre.',human],
-    [driverRecoveryQuestion,driverRecoveryAnswer,null],
-    [whatsappOperatorQuestion,whatsappOperatorAnswer,null],
-    [{test:question=>contactChannel(question)==='phone'},contactAnswers.phone,link('Appeler OVR','tel:+33638021838')],
-    [{test:question=>contactChannel(question)==='email'},contactAnswers.email,link('Écrire à OVR','mailto:'+contactEmail)],
-    [{test:question=>contactChannel(question)==='whatsapp'},contactAnswers.whatsapp,human],
-    [{test:question=>contactChannel(question)==='general'},contactAnswers.general,human],
-    [{test:question=>pickupLocationQuestion.test(question)&&!(/\b(?:sans moi|sans passager|voiture uniquement|ma voiture seule|recuperer ma voiture)\b/.test(question))},pickupLocationAnswer,null],
-    [/\b(parking|garag|sans moi|sans passager|voiture uniquement|seulement ma voiture|uniquement ma voiture|recuperer ma voiture|recuperer mon vehicule|convoy)/,'Oui, OVR peut prendre en charge uniquement votre voiture. Sélectionnez ce service dans myOVR et indiquez qui remettra les clés au chauffeur.',reserve],
-    [/\b(combien|tarif|prix|cout|coute|estim|calcul|devis)/,'Indiquez le départ et l’arrivée sur la carte de l’accueil. Vous verrez l’estimation avant de décider si vous souhaitez demander une course.',estimate],
-    [/\b(zone|commune|secteur|couvert|distance|clermont|lyon|disponible a|desserv)/,'Le plus simple est de vérifier les adresses exactes sur le simulateur. Vous pouvez aussi consulter la zone présentée sur le site.',link('Consulter la zone OVR','/zone.html')],
-    [/\b(reserv|command|minimum|combien de temps|deux heures|2 heures|2h|delai|dernier moment)/,'Estimez votre trajet sur la carte, puis connectez-vous à myOVR pour envoyer votre demande. Prévoyez au moins deux heures avant l’heure souhaitée. La course n’est confirmée qu’après validation d’OVR.',reserve],
-    [/\b(taxi|vtc|mon vehicule|ma voiture|notre voiture|qui conduit|comment ca marche|fonctionne|restaurant|soir|rentr|ramen|raccompagn|apres avoir bu)/,'Un chauffeur vous rejoint, prend le volant de votre propre voiture et vous conduit à destination. Vous voyagez côté passager et vous gardez votre voiture à l’arrivée.',how],
-    [/\b(vestiaire|stand|evenement|entreprise|mariage|seminaire|afterwork)/,'OVR peut organiser une présence sur certains événements, avec un stand ou un vestiaire de clés selon l’organisation prévue. Pour vérifier ce qui est proposé sur votre événement, contactez l’équipe.',link('Découvrir OVR pour les événements','/professionnels.html')],
-    [/\b(compte|inscri|connexion|connecter|mot de passe|google|myovr)/,'Ouvrez myOVR pour vous connecter ou créer un compte. Vous pourrez ensuite demander une course et retrouver vos réservations.',reserve],
-    [/\b(whatsapp|operateur|humain|telephone|contact|appeler|equipe)/,'Vous pouvez poser votre question directement à l’équipe OVR sur WhatsApp.',human],
+    [accountRequiredQuestion,accountRequiredAnswer,reserve,'signin-required'],
+    [coverageAreaQuestion,'Le plus simple est de vérifier les adresses exactes sur le simulateur. Vous pouvez aussi consulter la zone présentée sur le site.',link('Consulter la zone OVR','/zone.html'),'zone'],
+    [/\b(annul|modifi|deplac).*(course|reservation|heure)|\b(retard|en retard|suivi|statut|profil du chauffeur)\b/, 'Si vous avez déjà une réservation, retrouvez son statut et les actions disponibles dans « Mes réservations ». Pour un changement urgent ou une question sur votre chauffeur, contactez l’équipe OVR.',reserve,'booking-status'],
+    [/\b(?:as{1,2}ur(?:[ae]nces?|e|ee|es|ees|er)|as{1,2}urr?ance|couvert(?:e|es|s)?|couverture|sinistres?)\b/,'Les courses sont couvertes par la RC professionnelle OVR du point A au point B.',null,'insurance'],
+    [/\b(?:accident|degat)/,'Le trajet OVR est pris en charge du point A au point B. Si vous avez une question sur un incident ou un cas précis, l’équipe OVR pourra vous répondre.',human,'vehicle-incident'],
+    [driverRecoveryQuestion,driverRecoveryAnswer,null,'driver-recovery'],
+    [whatsappOperatorQuestion,whatsappOperatorAnswer,null,'whatsapp-operator'],
+    [whatsappPurposeQuestion,whatsappPurposeAnswer,human,'whatsapp-purpose'],
+    [{test:question=>contactChannel(question)==='phone'},contactAnswers.phone,link('Appeler OVR','tel:+33638021838'),'ovr-contact'],
+    [{test:question=>contactChannel(question)==='email'},contactAnswers.email,link('Écrire à OVR','mailto:'+contactEmail),'ovr-contact'],
+    [{test:question=>contactChannel(question)==='whatsapp'},contactAnswers.whatsapp,human,'ovr-contact'],
+    [{test:question=>contactChannel(question)==='general'},contactAnswers.general,human,'ovr-contact'],
+    [{test:question=>pickupLocationQuestion.test(question)&&!(/\b(?:sans moi|sans passager|voiture uniquement|ma voiture seule|recuperer ma voiture)\b/.test(question))},pickupLocationAnswer,null,'pickup-location'],
+    [/\b(parking|garag|sans moi|sans passager|voiture uniquement|seulement ma voiture|uniquement ma voiture|recuperer ma voiture|recuperer mon vehicule|convoy)/,'Oui, OVR peut prendre en charge uniquement votre voiture. Sélectionnez ce service dans myOVR et indiquez qui remettra les clés au chauffeur.',reserve,'service'],
+    [/\b(combien|tarif|prix|cout|coute|estim|calcul|devis)/,'Indiquez le départ et l’arrivée sur la carte de l’accueil. Vous verrez l’estimation avant de décider si vous souhaitez demander une course.',estimate,'price'],
+    [/\b(zone|commune|secteur|couvert|distance|clermont|lyon|disponible a|desserv)/,'Le plus simple est de vérifier les adresses exactes sur le simulateur. Vous pouvez aussi consulter la zone présentée sur le site.',link('Consulter la zone OVR','/zone.html'),'zone'],
+    [/\b(reserv|command|minimum|combien de temps|deux heures|2 heures|2h|delai|dernier moment)/,'Estimez votre trajet sur la carte, puis connectez-vous à myOVR pour envoyer votre demande. Prévoyez au moins deux heures avant l’heure souhaitée. La course n’est confirmée qu’après validation d’OVR.',reserve,'booking'],
+    [/\b(taxi|vtc|mon vehicule|ma voiture|notre voiture|qui conduit|comment ca marche|fonctionne|restaurant|soir|rentr|ramen|raccompagn|apres avoir bu)/,'Un chauffeur vous rejoint, prend le volant de votre propre voiture et vous conduit à destination. Vous voyagez côté passager et vous gardez votre voiture à l’arrivée.',how,'service'],
+    [/\b(vestiaire|stand|evenement|entreprise|mariage|seminaire|afterwork)/,'OVR peut organiser une présence sur certains événements, avec un stand ou un vestiaire de clés selon l’organisation prévue. Pour vérifier ce qui est proposé sur votre événement, contactez l’équipe.',link('Découvrir OVR pour les événements','/professionnels.html'),'events'],
+    [/\b(compte|inscri|connexion|connecter|mot de passe|google|myovr)/,'Ouvrez myOVR pour vous connecter ou créer un compte. Vous pourrez ensuite demander une course et retrouver vos réservations.',reserve,'profile'],
+    [/\b(whatsapp|operateur|humain|telephone|contact|appeler|equipe)/,'Vous pouvez poser votre question directement à l’équipe OVR sur WhatsApp.',human,'assistance'],
     [/^(bonjour|bonsoir|salut|coucou)\s*!?$/,'Bonjour ! Vous pouvez m’écrire votre question sur le service, le tarif ou la réservation.',null]
   ];
   let timer=0, shown=false, dismissed=false, busy=false, latestTrigger=figure, previous='';
@@ -124,10 +130,19 @@
     timer=setTimeout(()=>{
       indicator.remove();
       const match=rules.find(([pattern])=>pattern.test(question));
-      if(question===previous) add('J’ai peut-être mal compris. Vous pouvez reformuler votre question ou écrire à l’équipe OVR sur WhatsApp.',{action:human});
-      else if(whatsappOperatorQuestion.test(previous) && whatsappFollowupQuestion.test(question)) add(whatsappOperatorAnswer);
-      else if(match) add(match[1],{action:match[2]});
-      else add('Je ne suis pas sûr de pouvoir vous répondre. Vous pouvez écrire à l’équipe OVR sur WhatsApp.',{action:human});
+      if(question===previous) {
+        add('J’ai peut-être mal compris. Vous pouvez reformuler votre question ou écrire à l’équipe OVR sur WhatsApp.',{action:human});
+        window.OVR_QUOKKA_ANALYTICS?.record('unknown',text,false);
+      } else if(whatsappOperatorQuestion.test(previous) && whatsappFollowupQuestion.test(question)) {
+        add(whatsappOperatorAnswer);
+        window.OVR_QUOKKA_ANALYTICS?.record('whatsapp-operator',null,true);
+      } else if(match) {
+        add(match[1],{action:match[2]});
+        if(match[3]) window.OVR_QUOKKA_ANALYTICS?.record(match[3],null,true);
+      } else {
+        add('Je ne suis pas sûr de pouvoir vous répondre. Vous pouvez écrire à l’équipe OVR sur WhatsApp.',{action:human});
+        if (!/^merci(?: beaucoup)?$/.test(question)) window.OVR_QUOKKA_ANALYTICS?.record('unknown',text,false);
+      }
       previous=question;busy=false;send.disabled=false;timer=0;
     },prefersCalm.matches?500:1250);
   }
