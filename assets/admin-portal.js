@@ -694,6 +694,33 @@
     }
     return `<select class="admin-status-select" data-quick-booking-id="${txt(booking.id)}" aria-label="Actions pour la réservation ${txt(booking.reservation_number)}"><option value="">Choisir une action</option>${choices.map(([value, label]) => `<option value="${value}"${value==="accepted"?" disabled":""}>${label}</option>`).join("")}</select>`;
   }
+  let marketingSuppressionSequence=0;
+  let marketingSuppressionOffset=0;
+  async function loadMarketingUnsubscribes(notificationList, requestedOffset=marketingSuppressionOffset){
+    let panel=document.getElementById("admin-marketing-unsubscribes");
+    if(!panel){
+      panel=document.createElement("section");panel.id="admin-marketing-unsubscribes";
+      panel.style.cssText="margin-top:24px;padding-top:20px;border-top:1px solid #dcd0e8";
+      panel.innerHTML='<div class="portal-card-heading"><div><p class="eyebrow"><span></span> ACTUALITÉS OVR</p><h2>Adresses désinscrites</h2></div><button class="button button-secondary" type="button" id="admin-unsubscribe-refresh">Actualiser</button></div><p id="admin-unsubscribe-summary" role="status">Chargement…</p><p>Vérifiez cette liste avant tout envoi d’actualités. Ces adresses ne doivent plus recevoir de messages commerciaux OVR.</p><ul class="admin-notifications" id="admin-unsubscribe-items"></ul><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="button button-secondary" id="admin-unsubscribe-prev" type="button" disabled>Précédent</button><button class="button button-secondary" id="admin-unsubscribe-next" type="button" disabled>Suivant</button></div>';
+      notificationList.insertAdjacentElement("afterend",panel);
+      panel.querySelector("#admin-unsubscribe-refresh").addEventListener("click",()=>loadMarketingUnsubscribes(notificationList,0));
+      panel.querySelector("#admin-unsubscribe-prev").addEventListener("click",()=>loadMarketingUnsubscribes(notificationList,Math.max(0,marketingSuppressionOffset-100)));
+      panel.querySelector("#admin-unsubscribe-next").addEventListener("click",()=>loadMarketingUnsubscribes(notificationList,marketingSuppressionOffset+100));
+    }
+    const sequence=++marketingSuppressionSequence, summary=panel.querySelector("#admin-unsubscribe-summary"),list=panel.querySelector("#admin-unsubscribe-items");
+    const previous=panel.querySelector("#admin-unsubscribe-prev"),next=panel.querySelector("#admin-unsubscribe-next");
+    previous.disabled=true;next.disabled=true;
+    try{
+      const {data,error}=await client.rpc("ovr_admin_marketing_unsubscribes",{p_offset:requestedOffset,p_limit:100});
+      if(sequence!==marketingSuppressionSequence)return;
+      if(error||!data||!Array.isArray(data.items))throw new Error("unavailable");
+      marketingSuppressionOffset=requestedOffset;
+      const total=Number(data.total)||0;
+      summary.textContent=total+" adresse"+(total>1?"s":"")+" désinscrite"+(total>1?"s":"")+(total>100?" · "+(requestedOffset+1)+" à "+Math.min(requestedOffset+data.items.length,total):"");
+      list.innerHTML=data.items.length?data.items.map(item=>`<li><strong>${txt(item.email)}</strong><small>${new Date(item.unsubscribed_at).toLocaleString("fr-FR")}</small></li>`).join(""):"<li>Aucune adresse désinscrite.</li>";
+      previous.disabled=requestedOffset===0;next.disabled=requestedOffset+100>=total;
+    }catch{if(sequence===marketingSuppressionSequence){summary.textContent="Liste des désinscriptions indisponible : ne lancez pas d’envoi d’actualités avant de pouvoir la consulter.";list.replaceChildren();}}
+  }
   async function loadData() {
     const currentAdminId = (await client.auth.getUser()).data.user?.id;
     const [{ data: businesses, error: businessError }, { data: requests, error: requestError }, { data: roles, error: rolesError }, { data: profiles, error: profilesError }, { data: notifications, error: notificationsError }, quoteResult, tariffVersionResult, tariffItemResult] = await Promise.all([
@@ -835,7 +862,8 @@
       if(button)select.after(button);
     });
     const notificationList = document.getElementById("admin-notification-list");
-    if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => item.notification_type === "customer_booking" ? `<li><strong>Nouvelle réservation · ${txt(item.payload.reservation_number)}</strong><span>${txt(item.payload.origin)} → ${txt(item.payload.destination)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(item.payload.pickup_at ? new Date(item.payload.pickup_at).toLocaleString("fr-FR") : "")}</small><a class="button button-secondary" href="administration.html?booking_id=${encodeURIComponent(item.payload.booking_id || "")}&booking_action=under_review">Ouvrir et traiter</a></li>` : `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
+    if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => item.notification_type === "marketing_unsubscribe" ? `<li><strong>Désinscription aux actualités OVR</strong><span>${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}</small></li>` : item.notification_type === "customer_booking" ? `<li><strong>Nouvelle réservation · ${txt(item.payload.reservation_number)}</strong><span>${txt(item.payload.origin)} → ${txt(item.payload.destination)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(item.payload.pickup_at ? new Date(item.payload.pickup_at).toLocaleString("fr-FR") : "")}</small><a class="button button-secondary" href="administration.html?booking_id=${encodeURIComponent(item.payload.booking_id || "")}&booking_action=under_review">Ouvrir et traiter</a></li>` : `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
+    if (notificationList) void loadMarketingUnsubscribes(notificationList);
     const roleList = document.getElementById("admin-role-list");
     if (roleList) roleList.innerHTML = profiles.filter((item) => roleById.has(item.id)).map((item) => { const current = roleById.get(item.id); const name = [item.first_name,item.last_name].filter(Boolean).join(" ") || item.email; return `<tr><td>${txt(name)}</td><td>${txt(item.email)}</td><td>${txt(current)}</td><td><select class="admin-status-select" data-role-user="${txt(item.id)}" ${item.id === currentAdminId ? "disabled" : ""}><option value="customer" ${current === "customer" ? "selected" : ""}>Particulier</option><option value="professional" ${current === "professional" ? "selected" : ""}>Professionnel</option><option value="admin" ${current === "admin" ? "selected" : ""}>Administrateur</option></select></td></tr>`; }).join("");
     if (roleList) document.querySelectorAll("[data-role-user]").forEach((select) => select.addEventListener("change", async (event) => { const { error } = await client.rpc("admin_set_user_role", { target_user_id: event.currentTarget.dataset.roleUser, new_role: event.currentTarget.value }); if (error) { message(error.message, true); return; } message("Rôle du compte mis à jour.", false); await loadData(); }));
@@ -1027,7 +1055,7 @@
       const financeSection = document.createElement("section"); financeSection.className = "portal-card"; financeSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> FINANCES MYOVR</p><h2>Encaissements sur place</h2></div></div><p class="portal-copy">Les paiements en ligne restent indisponibles. Une course acceptée n’est pas considérée comme payée.</p><div class="admin-stats-grid" id="admin-financial-stats"><article class="admin-stat">Chargement…</article></div>';
       workspace.append(financeSection);
       ["admin-booking-status-filter", "admin-booking-payment-filter", "admin-booking-method-filter"].forEach((id) => document.getElementById(id).addEventListener("change", () => loadData().catch((error) => message(error.message, true))));
-      const notificationSection = document.createElement("section"); notificationSection.className = "portal-card"; notificationSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> NOTIFICATIONS</p><h2>Nouvelles inscriptions</h2></div></div><ul class="admin-notifications" id="admin-notification-list"><li>Chargement…</li></ul>';
+      const notificationSection = document.createElement("section"); notificationSection.className = "portal-card"; notificationSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> NOTIFICATIONS</p><h2>Notifications OVR</h2></div></div><ul class="admin-notifications" id="admin-notification-list"><li>Chargement…</li></ul>';
       workspace.prepend(notificationSection);
       const rolesSection = document.createElement("section"); rolesSection.className = "portal-card"; rolesSection.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> SÉCURITÉ</p><h2>Rôles administrateur</h2></div></div><p class="portal-copy">La modification est validée côté serveur. Un compte ne peut pas se promouvoir lui-même.</p><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Compte</th><th>E-mail</th><th>Rôle actuel</th><th>Gestion</th></tr></thead><tbody id="admin-role-list"></tbody></table></div>';
       workspace.prepend(rolesSection);
