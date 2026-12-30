@@ -30,6 +30,25 @@
     if (cls) node.className = cls;
     return node;
   }
+  function liveEmpty() {
+    const box=el("div", "", "driver-live-empty");
+    const art=el("div", "", "driver-live-art");
+    art.setAttribute("aria-hidden", "true");
+    const ring=el("span", "", "driver-live-orbit");
+    const halo=el("span", "", "driver-live-halo");
+    const mascot=el("img", "", "driver-live-mascot");
+    mascot.src="/assets/quokka-ovr-guide-costume.png"; mascot.alt="";
+    mascot.width=1024; mascot.height=1535; mascot.decoding="async";
+    const dots=el("span", "", "driver-live-dots");
+    for(let i=0;i<3;i++)dots.append(el("i"));
+    art.append(halo,ring,mascot,dots);
+    const copy=el("div", "", "driver-live-empty-copy");
+    copy.append(el("p","Aucune demande en cours pour le moment.","driver-live-empty-title"),
+      el("p","Le Live reste à l’écoute des nouvelles courses.","driver-live-empty-detail"),
+      el("p","Vous êtes indisponible. Réactivez votre profil pour recevoir de nouvelles demandes.","driver-live-empty-paused"),
+      el("p","Vérification de votre disponibilité…","driver-live-empty-checking"));
+    box.append(art,copy);return box;
+  }
   function action(label, cls) {
     const node = el("button", label, cls);
     node.type = "button";
@@ -316,7 +335,7 @@
     function renderFeed(available){
       if(!liveFeed)return;
       liveRefresh.disabled=loading||Boolean(pending);
-      const text=message|| (rejectedRefresh?"Actualisation indisponible. Réessayez.":ready?available.length+" demande"+(available.length===1?"":"s")+" disponible"+(available.length===1?"":"s"): "Chargement des demandes…");
+      const text=message|| (rejectedRefresh?"Actualisation indisponible. Réessayez.":ready?(available.length>0?available.length+" demande"+(available.length===1?"":"s")+" en cours":""): "Chargement des demandes…");
       if(liveStatus.textContent!==text)liveStatus.textContent=text;
       const signature=JSON.stringify({available,ready,pending,rejectedRefresh});
       if(signature===feedSignature)return;
@@ -324,7 +343,7 @@
       // Do not allow acting on a stale offer after a failed refresh.
       if(rejectedRefresh){liveList.replaceChildren(el("p","Les demandes vont réapparaître après actualisation.","driver-feed-empty"));return;}
       liveList.replaceChildren(...available.map(row=>card(row,true)));
-      if(ready&&!available.length)liveList.append(el("p","Aucune demande disponible pour le moment.","driver-feed-empty"));
+      if(ready&&!available.length)liveList.append(liveEmpty());
     }
     function render() {
       if (!active) return;
@@ -334,14 +353,14 @@
       renderFeed(available);
       const count = ready ? String(available.length) : "—";
       countNav.textContent = countPanel.textContent = count;
-      const display = available.length === 1 ? "1 demande à traiter" : available.length + " demandes à traiter";
+      const display = available.length === 0 ? "Aucune demande en cours pour le moment." : available.length === 1 ? "1 demande en cours" : available.length + " demandes en cours";
       nav.setAttribute("aria-label", ready ? "Live, " + display : "Live");
       countHome.textContent = ready ? display : loading ? "Chargement des demandes…" : "Compteur indisponible.";
       const aSig=JSON.stringify({available,ready,pending,rejectedRefresh});
       if(aSig!==availableSignature){
         availableSignature=aSig;inbox.replaceChildren(...(rejectedRefresh?[]:available.map(row=>card(row))));
         if(rejectedRefresh)inbox.append(el("p","Actualisation indisponible. Réessayez.","driver-request-empty"));
-        else if(ready&&!available.length)inbox.append(el("p","Aucune demande à traiter pour le moment.","driver-request-empty"));
+        else if(ready&&!available.length)inbox.append(liveEmpty());
       }
       const cSig=JSON.stringify({accepted,ready,rejectedRefresh});
       if(cSig!==acceptedSignature){

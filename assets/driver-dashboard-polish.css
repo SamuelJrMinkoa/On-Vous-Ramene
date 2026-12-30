@@ -25,3 +25,36 @@
 .driver-myovr .driver-client-contact p{color:#173c2b!important;font-size:17px!important;margin:0}
 .driver-myovr .driver-client-contact a{color:#174c34!important;font-weight:700;text-decoration:underline}
 .driver-myovr .driver-client-contact[hidden]{display:none!important}
+
+/* Live: visual waiting state, scoped to the chauffeur dashboard. */
+.driver-myovr .driver-live-empty {
+ display:flex; flex-direction:column; align-items:center; justify-content:center;
+ text-align:center; gap:10px; min-width:0; padding:24px 16px 27px; border-radius:20px;
+ border:1px solid #b8d9c2; background:radial-gradient(ellipse at 50% 32%,#fff 0%,#f0f9f2 54%,#e0efe4 100%);
+ color:#173b29; overflow:hidden;
+}
+.driver-myovr #driver-dash-requests-list .driver-live-empty {grid-column:1/-1;min-height:320px;padding:35px 20px 38px;}
+.driver-myovr .driver-live-art {width:clamp(126px,16vw,174px);aspect-ratio:1;position:relative;display:grid;place-items:center;isolation:isolate;}
+.driver-myovr #driver-dash-requests-list .driver-live-art {width:clamp(145px,24vw,204px);}
+.driver-myovr .driver-live-halo {position:absolute;inset:8px;border-radius:50%;border:1px solid #a9d8b8;box-shadow:0 0 25px #84bc9840,inset 0 0 22px #a5dabb52;background:#ffffffa8;}
+.driver-myovr .driver-live-orbit {position:absolute;inset:0;border:4px solid #cfe7d5;border-top-color:#409d69;border-right-color:#409d69;border-radius:50%;transform:rotate(-30deg);}
+.driver-myovr .driver-live-orbit::after {content:"";position:absolute;right:5%;top:12%;width:10px;height:10px;border-radius:50%;background:#35985e;box-shadow:0 0 0 4px #d4efdc;}
+.driver-myovr .driver-live-mascot {position:relative;width:75%;height:88%;object-fit:contain;filter:drop-shadow(0 6px 6px #183e2822);transform-origin:50% 85%;}
+.driver-myovr .driver-live-dots {position:absolute;bottom:-7px;display:flex;gap:5px;padding:5px 8px;background:#fff;border-radius:20px;border:1px solid #c6e4ce;}
+.driver-myovr .driver-live-dots i {display:block;width:7px;height:7px;border-radius:50%;background:#409d69;}
+.driver-myovr .driver-live-empty-title {margin:9px 0 4px;color:#183d29;font-size:clamp(18px,2vw,24px);font-weight:800;line-height:1.35;letter-spacing:-.025em;}
+.driver-myovr #driver-dash-requests-list .driver-live-empty-title {font-size:clamp(22px,3vw,30px);}
+.driver-myovr .driver-live-empty-detail,.driver-myovr .driver-live-empty-paused,.driver-myovr .driver-live-empty-checking {margin:0;color:#365c45;font-size:16px;line-height:1.5;font-weight:600;}
+.driver-myovr .driver-live-empty-paused,.driver-myovr .driver-live-empty-checking,.driver-myovr:not([data-available="true"]) .driver-live-empty-detail,.driver-myovr[data-available="false"] #driver-dash-requests-list .driver-live-empty-title {display:none;}
+.driver-myovr[data-available="false"] .driver-live-empty-paused,.driver-myovr:not([data-available]) .driver-live-empty-checking {display:block;}
+.driver-myovr[data-available="false"] .driver-live-art {opacity:.78;filter:saturate(.5);}
+.driver-myovr[data-available="true"] .driver-live-orbit {animation:ovrLiveOrbit 2.8s linear infinite;}
+.driver-myovr[data-available="true"] .driver-live-mascot {animation:ovrLiveMascot 3.6s ease-in-out infinite;}
+.driver-myovr[data-available="true"] .driver-live-dots i {animation:ovrLiveDots 1.8s ease-in-out infinite;}
+.driver-myovr .driver-live-dots i:nth-child(2) {animation-delay:.2s;}
+.driver-myovr .driver-live-dots i:nth-child(3) {animation-delay:.4s;}
+.driver-myovr #driver-live-feed-status:empty {display:none;}
+@keyframes ovrLiveOrbit {to{transform:rotate(330deg);}}
+@keyframes ovrLiveMascot {0%,100%{transform:translateY(0) rotate(-3deg);}50%{transform:translateY(-7px) rotate(3deg);}}
+@keyframes ovrLiveDots {0%,60%,100%{opacity:.55;transform:scale(.8);}30%{opacity:1;transform:scale(1.15);}}
+@media(prefers-reduced-motion:reduce){.driver-myovr .driver-live-art *{animation:none!important;}}
