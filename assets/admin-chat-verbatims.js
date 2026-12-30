@@ -22,6 +22,7 @@
     "vehicle-breakdown":"Panne du véhicule", "whatsapp-operator":"Assistance WhatsApp",
     "ovr-contact":"Contact OVR", events:"Événements", greeting:"Salutation", thanks:"Remerciement",
     "signin-required":"Connexion requise", "whatsapp-purpose":"Fonctionnement de WhatsApp",
+    "safety-protocol":"Protocole de sécurité", "local-partnerships":"Partenariats locaux", "pickup-rendezvous":"Rendez-vous chauffeur", "business-partnership":"Collaboration professionnelle",
     unknown:"Non classée"
   };
   const safeRows = (rows, includeAnswered) => Array.isArray(rows) && rows.every(item =>

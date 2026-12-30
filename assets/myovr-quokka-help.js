@@ -129,6 +129,14 @@
     [/\b(?:ou en est|vous avez confirme|est ce confirme|est elle confirmee|toujours pas de confirmation|j ai pas recu de confirmation)\b/, 'suivi'],
     [/\b(?:comment (?:je )?(?:reserver|reserve|commander|commande)|comment (?:est ce que je )?fais pour (?:reserver|commander)|je veux (?:reserver|commander)|prendre une course)\b/, 'réserver'],
   ];
+  const safetyQuestion = /\bprotocole(?:s)?\b.{0,30}\b(?:securite|surete|chauffeur|course|ovr|trajet)\b|\b(?:securite|surete|chauffeur|course|ovr|trajet)\b.{0,40}\bprotocole(?:s)?\b|^(?:protocole(?: de securite)?|securite|surete)$|^(?!.*\b(?:compte|connexion|identifiant|mot de passe|paiement|carte bancaire|session|donnees personnelles)\b)(?=.*\b(?:securite|surete|securis\w*|rassur\w*|confiance)\b)(?=.*\b(?:ovr|chauffeurs?|voituriers?|course|trajet|conduite|passagers?|clients?|voiture|transport)\b).+$/;
+  const safetyAnswer = 'OVR a mis en place un protocole de sécurité que ses chauffeurs doivent respecter afin d’encadrer votre prise en charge et votre trajet. La sécurité routière et celle des passagers sont une priorité pour On Vous Ramène.';
+  const partnerQuestion = /\b(?:partenair\w*|partenariat\w*|collaborations?|collaborer|collabore|collaborez|collabore(?:nt|s)?)\b/;
+  const partnerAnswer = 'Oui, On Vous Ramène a déjà développé des partenariats et des collaborations à Clermont-Ferrand avec des acteurs locaux.';
+  const missingPickupQuestion = /\b(?:chauffeurs?|chauffeuses?|voituriers?|voiturieres?)\b.{0,45}\b(?:ne (?:me |nous |vous )?trouve(?:nt)? pas|(?:me |nous |vous )trouve(?:nt)? pas|n arrive pas a (?:me |nous |vous )?trouver|(?:me |nous )?localise(?:nt)? pas|ne sait pas ou (?:je suis|nous sommes))\b|\b(?:je|nous) (?:ne )?(?:trouve|trouvons|vois|voyons) pas (?:mon|ma|le|la|notre) (?:chauffeur|voiturier|chauffeuse)\b|\b(?:point|lieu|adresse) (?:de |du )?(?:rendez vous|prise en charge)\b.{0,25}\b(?:different|autre|changer|introuvable)\b/;
+  const missingPickupAnswer = 'Pas d’inquiétude ! Si votre chauffeur ne vous trouve pas au point de rendez-vous, il vous contactera directement. Vous pourrez convenir ensemble d’un autre lieu de prise en charge à proximité, accessible et sécurisé.';
+  const businessQuestion = /\b(?:contacter|joindre|ecrire a|parler a)\b.{0,80}\b(?:en tant que|comme|pour un|pour une)\b.{0,15}\b(?:professionnel|professionnelle|entreprise|etablissement)\b|\b(?:organiser|preparer|demander|planifier)\b.{0,35}\b(?:evenement|seminaire|afterwork|mariage|prestation)\b|\b(?:ovr club)\b.{0,30}\b(?:compte|contact|evenement|professionnel|prestation|devis)\b|\b(?:compte|contact|evenement|professionnel|prestation|devis)\b.{0,30}\bovr club\b|\b(?:je suis|nous sommes|en tant que|pour mon|pour notre|je represente)\b.{0,30}\b(?:entreprise|professionnel|professionnelle|etablissement|organisation|bar|restaurant|hotel|cse)\b|\b(?:travailler|collaborer|partenariat|collaboration|proposer vos services|faire appel)\b.{0,35}\b(?:ovr|on vous ramene|entreprise|professionnel|etablissement)\b|\b(?:offres?|solutions?|services?) (?:pour |aux |des? )?(?:les |l )?(?:entreprises?|professionnels?|etablissements?|cse)\b/;
+  const businessAnswer = 'Vous êtes une entreprise ou un établissement ? OVR propose des solutions de raccompagnement pour vos événements, vos clients et vos collaborateurs. Vous pouvez nous contacter directement (06 38 02 18 38 ou contact@onvousramene.fr), remplir le formulaire de demande de devis pour décrire vos besoins, ou simuler votre événement dans la rubrique Professionnels de notre site. OVR Club est l’espace dédié aux professionnels : créez votre compte OVR Club, renseignez votre entreprise et, après validation, ouvrez « Demander une prestation ». Indiquez la date, le lieu et vos besoins pour obtenir une estimation et transmettre votre demande. L’équipe OVR confirme ensuite votre devis avant tout engagement. Pour nous joindre depuis votre compte, ouvrez « Assistance et contact ».';
   const customerSituations = [
     [/\b(?:pas (?:le meme |la meme )?(?:chauffeur|voiturier)|ne correspond pas)\b.{0,35}\b(?:photo|portrait)\b|\b(?:photo|portrait)\b.{0,25}\b(?:ne correspond pas|different|differente)\b|\b(?:pas celui|pas celle|pas la personne) (?:de |sur )?(?:la )?(?:photo|portrait)\b/, 'identity-check',
       'Si la personne qui se présente ne correspond pas à la photo de votre chauffeur, ne lui remettez pas vos clés. Écrivez-nous sur WhatsApp avec votre référence de réservation pour que l’équipe OVR puisse vérifier son identité.', 'Voir mes réservations','bookings',true],
@@ -162,6 +170,10 @@
       const [,id,answer,label,target,operator]=situation;
       return [id,'',[],answer,label,target,operator];
     }
+    if (missingPickupQuestion.test(plain)) return ['pickup-rendezvous','',[],missingPickupAnswer,null,null];
+    if (businessQuestion.test(plain)) return ['business-partnership','',[],businessAnswer,'Découvrir les offres professionnelles','/professionnels.html'];
+    if (safetyQuestion.test(plain) && !naturalRoutes[0][0].test(plain)) return ['safety-protocol','',[],safetyAnswer,null,null];
+    if (partnerQuestion.test(plain)) return ['local-partnerships','',[],partnerAnswer,null,null];
     if (whatsappOperatorQuestion.test(plain) || (lastTopic === 'whatsapp-operator' && whatsappFollowupQuestion.test(plain))) return ['whatsapp-operator','',[],whatsappOperatorAnswer,null,null];
     if (whatsappPurposeQuestion.test(plain)) return ['whatsapp-purpose','',[],whatsappPurposeAnswer,'Écrire à OVR sur WhatsApp',contactWhatsApp];
     const topic = (naturalRoutes[0][0].test(plain) ? changeChauffeur : null)
@@ -185,7 +197,7 @@
     const row = document.createElement('div');
     row.className='myovr-quokka-message'+(mine?' is-mine':'');
     const words=document.createElement('p'); words.textContent=text; row.append(words);
-    if (action && ['tel:+33638021838', 'mailto:'+contactEmail,contactWhatsApp].includes(action[1])) {
+    if (action && ['tel:+33638021838', 'mailto:'+contactEmail,contactWhatsApp,'/professionnels.html'].includes(action[1])) {
       const shortcut=document.createElement('a'); shortcut.className='myovr-quokka-shortcut'; shortcut.textContent=action[0]; shortcut.href=action[1];
       if(action[1]===contactWhatsApp){shortcut.target='_blank';shortcut.rel='noopener noreferrer';}
       row.append(shortcut);
