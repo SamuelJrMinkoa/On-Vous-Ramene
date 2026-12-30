@@ -8,3 +8,53 @@ body[data-recovery-space="driver"] .account-brand:has(.ovr-chauffeur-wordmark) {
 @media(max-width:680px) { .driver-login-layout .myovr-login-content .account-brand { width:min(170px,100%); margin-bottom:18px; } }
 @font-face { font-family:OVRChauffeurPoppins; src:url('/assets/myovr-bienvenue-poppins-bold.woff') format('woff'); font-weight:700; font-display:swap; }
 .ovr-chauffeur-wordmark text { font-family:OVRChauffeurPoppins, Poppins, Arial, sans-serif; }
+
+/* Make the driver registration entry unmistakable without changing login eligibility. */
+.driver-login-layout .driver-entry-panel:has(#driver-login:not([hidden])) + .driver-join {
+  gap:10px; margin:18px auto 0; padding:22px 24px; border:2px solid #9ed5b5;
+  border-radius:20px; background:linear-gradient(145deg,#effff4,#d8f4e3);
+  box-shadow:0 12px 30px #051e1552; text-align:center;
+}
+.driver-login-layout .driver-join .driver-join-kicker { color:#236044; font-size:12px; font-weight:800; letter-spacing:.12em; }
+.driver-login-layout .driver-join h2 { margin:0 0 4px; color:#173d2b; font-size:clamp(20px,2.4vw,25px); line-height:1.26; font-weight:750; max-width:100%; }
+.driver-login-layout .driver-join .driver-join-button {
+  display:flex; justify-content:space-between; gap:12px; width:100%; max-width:none;
+  min-height:58px; box-sizing:border-box; padding:12px 18px; border:2px solid #1b5637; border-radius:13px;
+  background:#20583b; color:#fff; font-size:clamp(16px,1.8vw,18px); font-weight:750;
+  text-align:left; box-shadow:0 6px 12px #164c352e;
+}
+.driver-login-layout .driver-join .driver-join-button:hover { background:#173f2b; color:#fff; }
+.driver-login-layout .driver-join-arrow { display:grid; place-items:center; flex:0 0 32px; width:32px; height:32px; border-radius:50%; background:#ffffff22; font-size:23px; }
+@media(max-width:480px) { .driver-login-layout .driver-entry-panel:has(#driver-login:not([hidden])) + .driver-join { padding:18px 14px; } }
+
+.driver-login-layout .myovr-login-visual-copy > p { color:#b6f2cb; font-size:clamp(12px,1.3vw,15px); }
+.driver-login-layout .myovr-login-visual-copy h2 { font-size:clamp(27px,3.6vw,48px); line-height:1.13; max-width:18ch; margin-bottom:0; text-wrap:balance; }
+.driver-login-layout .myovr-login-visual-shade { background:linear-gradient(180deg,#071d1000 0%,#071d1020 33%,#071d10f5 100%); }
+@media(max-width:680px) { .driver-login-layout .myovr-login-visual-copy h2 { font-size:clamp(23px,6.1vw,30px); max-width:23ch; } }
+
+.driver-login-layout .driver-entry-panel .driver-google-button {
+  display:flex; align-items:center; justify-content:center; gap:12px; width:100%; min-height:54px;
+  background:#fff; color:#202124; border:1px solid #c5c8c6; border-radius:12px; font-size:16px; font-weight:650;
+}
+.driver-login-layout .driver-entry-panel .driver-google-button:hover { background:#f6faf8; border-color:#638d72; }
+.driver-login-layout .driver-google-button .myovr-google-mark { width:22px; height:22px; flex:0 0 22px; display:block; }
+.driver-login-layout .driver-login-divider { display:flex; align-items:center; gap:12px; color:#4b5460; font-size:13px; font-weight:600; }
+.driver-login-layout .driver-login-divider::before,.driver-login-layout .driver-login-divider::after { content:""; height:1px; background:#d4d4d1; flex:1; }
+
+/* One continuous forest-green surface, fading the landscape in rather than cutting across it. */
+body.driver-onboarding-page {
+  --driver-road-fade:linear-gradient(180deg,transparent 0%,#102b1e44 42%,#0b2117ec 100%);
+  --driver-sky-colors:linear-gradient(110deg,#133a29,#2b6043 60%,#4b7e5d);
+  background-color:#204d35; background-image:var(--driver-sky-colors); background-size:100% 100%;
+}
+.driver-onboarding-page>.driver-road-safety { background:transparent!important; }
+.driver-onboarding-page>.driver-road-safety img {
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#0005 13%,#000 46%);
+  mask-image:linear-gradient(to bottom,transparent 0%,#0005 13%,#000 46%);
+}
+.driver-onboarding-page>.driver-road-safety::before {
+  background:linear-gradient(180deg,transparent 0%,#102b1e00 16%,#102b1e40 45%,#0b2117eb 100%);
+}
+.driver-onboarding-page .driver-onboarding-card { border-color:#c6e0d0; color:#183927; }
+.driver-onboarding-page .driver-onboarding-card .button-primary:not(:disabled) { background:#20583b;border-color:#20583b;color:#fff; }
+.driver-onboarding-page .driver-onboarding-card .button-primary:not(:disabled):hover { background:#173f2b; }

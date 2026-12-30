@@ -1,11 +1,11 @@
 .driver-onboarding-page #driver-invite-flow .driver-step-back{
   -webkit-appearance:none;appearance:none;box-sizing:border-box;
-  min-height:48px;padding:.65rem .9rem;border:1.5px solid #315d8a;border-radius:.7rem;
-  background:#f0f6ff;color:#122e50;-webkit-text-fill-color:#122e50;
+  min-height:48px;padding:.65rem .9rem;border:1.5px solid #3e7d58;border-radius:.7rem;
+  background:#f3fcf7;color:#1b472d;-webkit-text-fill-color:#1b472d;
   font-size:1rem;font-weight:750;line-height:1.2;white-space:normal;text-align:center;justify-content:center;
 }
 .driver-onboarding-page #driver-invite-flow .driver-step-back:focus-visible{
-  outline:3px solid #245eb2;outline-offset:3px;
+  outline:3px solid #399d63;outline-offset:3px;
 }
 .driver-onboarding-page #driver-myovr-session-check .driver-step-actions{
   display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;width:100%;max-width:none;
@@ -16,7 +16,7 @@
 .driver-onboarding-page #driver-myovr-session-check>.driver-step-back{margin-top:.8rem}
 .driver-onboarding-page #driver-invite-flow button[data-driver-back].driver-step-back{
   border:0;background:transparent;box-shadow:none;border-radius:0;padding:.45rem .15rem;
-  color:#173e66;-webkit-text-fill-color:#173e66;min-height:44px;justify-content:flex-start;
+  color:#235a3a;-webkit-text-fill-color:#235a3a;min-height:44px;justify-content:flex-start;
 }
 .driver-onboarding-page #driver-invite-flow button[data-driver-back].driver-step-back:hover{
   text-decoration:underline;text-underline-offset:.2em
@@ -24,7 +24,7 @@
 .driver-onboarding-page>.driver-road-safety{
   position:relative;display:flex;align-items:flex-end;isolation:isolate;overflow:hidden;
   width:100%;margin:0;min-height:clamp(17rem,38vw,31rem);border-radius:0;
-  background:#132b46;
+  background:#1b3e2a;
 }
 .driver-onboarding-page>.driver-road-safety img{
   position:absolute;inset:0;z-index:-2;display:block;width:100%;height:100%;object-fit:cover;
@@ -32,7 +32,7 @@
 }
 .driver-onboarding-page>.driver-road-safety::before{
   content:"";display:block;position:absolute;inset:0;z-index:-1;
-  background:linear-gradient(180deg,rgba(8,22,41,.06) 0%,rgba(8,22,41,.28) 34%,rgba(8,22,41,.88) 66%,#081629 100%);
+  background:linear-gradient(180deg,rgba(13,36,23,.06) 0%,rgba(13,36,23,.28) 34%,rgba(13,36,23,.88) 66%,#0d2417 100%);
   pointer-events:none;
 }
 .driver-onboarding-page>.driver-road-safety::after{display:none}
@@ -42,7 +42,7 @@
 }
 .driver-onboarding-page>.driver-road-safety .driver-road-copy h2,
 .driver-onboarding-page>.driver-road-safety .driver-road-copy p{
-  color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 8px #081629;
+  color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 8px #0d2417;
 }
 .driver-onboarding-page>.driver-road-safety .driver-road-copy h2{
   font-size:clamp(1.58rem,5vw,2.5rem);line-height:1.12;max-width:27ch;
@@ -57,8 +57,8 @@
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-card{
   position:relative;box-sizing:border-box;display:block;min-width:0;width:100%;margin:0;padding:0;
-  cursor:pointer;overflow:hidden;border:2px solid #7596ba;border-radius:1rem;background:#fff;
-  color:#132e50;box-shadow:none;
+  cursor:pointer;overflow:hidden;border:2px solid #7fb093;border-radius:1rem;background:#fff;
+  color:#1c472e;box-shadow:none;
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-content{
   display:block;min-width:0;box-sizing:border-box;
@@ -68,10 +68,10 @@
   align-content:start;box-sizing:border-box;
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-caption strong{
-  display:block;font-size:clamp(1.05rem,4.4vw,1.23rem);color:#132e50;line-height:1.24;font-weight:800;
+  display:block;font-size:clamp(1.05rem,4.4vw,1.23rem);color:#1c472e;line-height:1.24;font-weight:800;
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-caption small{
-  display:block;font-size:1rem;color:#284464;line-height:1.35;font-weight:550;
+  display:block;font-size:1rem;color:#315b43;line-height:1.35;font-weight:550;
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-card img{
   position:static;display:block;box-sizing:border-box;width:100%;height:clamp(5.5rem,26vw,9.5rem);
@@ -80,21 +80,21 @@
 .driver-onboarding-page #driver-invite-missions .driver-mission-card input[type=checkbox]{
   -webkit-appearance:none;appearance:none;position:absolute;inset:.95rem auto auto .85rem;
   z-index:1;display:grid;place-content:center;box-sizing:border-box;width:1.42rem;height:1.42rem;
-  min-width:0;min-height:0;margin:0;padding:0;border:2px solid #285b91;border-radius:.32rem;
+  min-width:0;min-height:0;margin:0;padding:0;border:2px solid #388156;border-radius:.32rem;
   background:#fff;box-shadow:none;opacity:1;cursor:pointer;color-scheme:light;
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-card input[type=checkbox]:checked{
-  background:#174f94;border-color:#174f94;
+  background:#2a814e;border-color:#2a814e;
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-card input[type=checkbox]:checked::before{
   content:"";box-sizing:border-box;width:.67rem;height:.39rem;border:solid #fff;border-width:0 0 2px 2px;
   transform:translateY(-1px) rotate(-45deg);
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-card:has(input:checked){
-  border-color:#174f94;background:#eaf3ff;box-shadow:0 0 0 1px #174f94;
+  border-color:#2a814e;background:#eefbf3;box-shadow:0 0 0 1px #2a814e;
 }
 .driver-onboarding-page #driver-invite-missions .driver-mission-card:focus-within{
-  outline:3px solid #174f94;outline-offset:2px;
+  outline:3px solid #2a814e;outline-offset:2px;
 }
 @media(max-width:680px){
  .driver-onboarding-page #driver-invite-missions .driver-mission-list{grid-template-columns:minmax(0,1fr)}
@@ -106,7 +106,7 @@
 .driver-onboarding-page #driver-myovr-confirm .driver-step-actions a.driver-step-back{
   display:inline-flex;align-items:center;justify-content:flex-start;width:max-content;max-width:100%;
   border:0;background:transparent;box-shadow:none;border-radius:0;padding:.35rem .1rem;
-  color:#173e66;-webkit-text-fill-color:#173e66;text-decoration:underline;text-underline-offset:.2em;
+  color:#235a3a;-webkit-text-fill-color:#235a3a;text-decoration:underline;text-underline-offset:.2em;
   white-space:nowrap;min-height:44px;
 }
 @media(max-width:680px){
@@ -115,7 +115,7 @@
 }
 
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-eyebrow{
-  margin:0 0 .25rem;color:#1c5793;font-size:.92rem;font-weight:850;letter-spacing:.105em
+  margin:0 0 .25rem;color:#2e8151;font-size:.92rem;font-weight:850;letter-spacing:.105em
 }
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-modes,
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid{
@@ -123,39 +123,39 @@
 }
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-modes{grid-template-columns:1fr}
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid{
-  grid-template-columns:repeat(2,minmax(0,1fr));background:#f2f7fd;border-radius:.85rem;padding:.7rem
+  grid-template-columns:repeat(2,minmax(0,1fr));background:#f4fbf7;border-radius:.85rem;padding:.7rem
 }
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid[hidden]{display:none!important}
-.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid legend{color:#1d3c60;font-size:1rem;font-weight:750;padding:0 .1rem}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-grid legend{color:#27563b;font-size:1rem;font-weight:750;padding:0 .1rem}
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) :is(.driver-day-mode-card,.driver-day-chip,.driver-time-card){
   cursor:pointer;position:relative;display:grid;margin:0;align-items:center;min-height:52px;
-  box-sizing:border-box;border:1.5px solid #88a3bf;border-radius:.75rem;background:#fff;
-  color:#142e50;padding:.55rem .65rem;gap:.65rem;line-height:1.18;
+  box-sizing:border-box;border:1.5px solid #90b7a0;border-radius:.75rem;background:#fff;
+  color:#1d472f;padding:.55rem .65rem;gap:.65rem;line-height:1.18;
 }
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-card{grid-template-columns:minmax(0,1fr) 1.12rem}
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-chip{
  grid-template-columns:minmax(0,1fr) 1.12rem;font-size:1rem;font-weight:750;gap:.24rem
 }
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-copy{display:grid;gap:.24rem;min-width:0}
-.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-copy strong{color:#122e50;font-size:1.12rem;font-weight:800}
-.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-copy small{color:#385474;font-size:.98rem;font-weight:600}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-copy strong{color:#1b472d;font-size:1.12rem;font-weight:800}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-copy small{color:#416b53;font-size:.98rem;font-weight:600}
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) :is(input[type=radio],input[type=checkbox]){
   position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;
   opacity:0;z-index:1;cursor:pointer
 }
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-selector{
   display:grid;place-items:center;box-sizing:border-box;width:1.12rem;height:1.12rem;
-  border:1.5px solid #55799f;border-radius:.28rem;background:#fff;
+  border:1.5px solid #609476;border-radius:.28rem;background:#fff;
 }
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-day-mode-card .driver-day-selector{border-radius:50%}
-.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:has(input:checked){border-color:#1956a0;background:#e8f2ff}
-.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:has(input:checked) .driver-day-selector{background:#1956a0;border-color:#1956a0}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:has(input:checked){border-color:#2d8c55;background:#edfaf2}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:has(input:checked) .driver-day-selector{background:#2d8c55;border-color:#2d8c55}
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:has(input:checked) .driver-day-selector::after{
   content:"";width:.48rem;height:.27rem;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)
 }
-.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:focus-within{outline:3px solid #285b98;outline-offset:2px}
+.driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) label:focus-within{outline:3px solid #398759;outline-offset:2px}
 .driver-onboarding-page :is(#driver-invite-days,#driver-invite-periods) .driver-days-count{
-  grid-column:1/-1;margin:.15rem 0 0;color:#244e7e;font-size:1rem;font-weight:750
+  grid-column:1/-1;margin:.15rem 0 0;color:#32704c;font-size:1rem;font-weight:750
 }
 
 .driver-onboarding-page #driver-invite-periods .driver-time-grid{
@@ -164,24 +164,24 @@
 }
 .driver-onboarding-page #driver-invite-periods .driver-time-card{
   grid-template-columns:minmax(0,1fr) 1.12rem;padding:.7rem .65rem .7rem .8rem;
-  min-height:58px;border-left:4px solid var(--driver-slot-color,#407eb8);gap:.25rem;
+  min-height:58px;border-left:4px solid var(--driver-slot-color,#52a675);gap:.25rem;
 }
 .driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=morning]{--driver-slot-color:#c78732}
 .driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=afternoon]{--driver-slot-color:#668f32}
-.driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=evening]{--driver-slot-color:#5276a5}
-.driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=night]{--driver-slot-color:#62568a}
+.driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=evening]{--driver-slot-color:#5e9977}
+.driver-onboarding-page #driver-invite-periods .driver-time-card[data-period=night]{--driver-slot-color:#5e826d}
 .driver-onboarding-page #driver-invite-periods .driver-time-name{
   font-weight:800;font-size:clamp(1rem,4.5vw,1.13rem);line-height:1.2;overflow-wrap:anywhere
 }
 
 .driver-onboarding-page #driver-invite-periods .driver-time-all{
   grid-column:1/-1;display:grid;gap:.22rem;padding:.75rem .85rem;min-height:58px;box-sizing:border-box;
-  text-align:left;color:#112f60;background:#eaf2ff;border:2px solid #6389ba;border-radius:.82rem;cursor:pointer;
+  text-align:left;color:#1d5434;background:#eefbf3;border:2px solid #70ad89;border-radius:.82rem;cursor:pointer;
 }
 .driver-onboarding-page #driver-invite-periods .driver-time-all strong{font-size:1.17rem;font-weight:850}
 .driver-onboarding-page #driver-invite-periods .driver-time-all small{font-size:.95rem;font-weight:600}
-.driver-onboarding-page #driver-invite-periods .driver-time-all[aria-pressed=true]{background:#174b8a;color:#fff;border-color:#174b8a}
-.driver-onboarding-page #driver-invite-periods .driver-time-all:focus-visible{outline:3px solid #285b98;outline-offset:2px}
+.driver-onboarding-page #driver-invite-periods .driver-time-all[aria-pressed=true]{background:#28794a;color:#fff;border-color:#28794a}
+.driver-onboarding-page #driver-invite-periods .driver-time-all:focus-visible{outline:3px solid #398759;outline-offset:2px}
 
 /* One segmented control for the two possible answers. */
 #driver-invite-flow .driver-answer-switch {
@@ -193,9 +193,9 @@
   box-sizing: border-box;
   padding: 5px;
   margin: 0 0 1rem;
-  border: 1px solid #c6d8ef;
+  border: 1px solid #cce9d8;
   border-radius: 999px;
-  background: #edf4ff;
+  background: #f1fbf5;
 }
 #driver-invite-flow .driver-answer-switch .driver-answer {
   position: relative;
@@ -218,16 +218,16 @@
   min-height: 48px;
   border-radius: 999px;
   background: #fff;
-  color: #173a62;
+  color: #225738;
   font-size: 1.0625rem;
   font-weight: 700;
 }
 #driver-invite-flow .driver-answer-switch input:checked + span {
-  background: #195ba3;
+  background: #2e8e56;
   color: white;
 }
 #driver-invite-flow .driver-answer-switch input:focus-visible + span {
-  outline: 2px solid #0c2d55;
+  outline: 2px solid #174a2c;
   outline-offset: 2px;
 }
 /* The entire availability option is the target, not a separate dot. */

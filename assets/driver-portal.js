@@ -9,6 +9,21 @@
   const draftRetry=document.getElementById("driver-draft-retry");
   const secretCheck=document.getElementById("driver-secret-check");
   const secretSetup=document.getElementById("driver-secret-setup");
+  const recovery=document.getElementById("driver-secret-recovery");
+  const alternate=document.getElementById("driver-secret-alternate");
+  const sendCode=document.getElementById("driver-secret-send-code");
+  const otpFields=document.getElementById("driver-secret-otp-fields");
+  const otp=document.getElementById("driver-secret-otp");
+  const verifyCode=document.getElementById("driver-secret-verify-code");
+  const recoveryBack=document.getElementById("driver-secret-back");
+  let recoveryEpoch=0;
+  function resetRecovery(){
+    recoveryEpoch++;
+    recovery.hidden=true;otpFields.hidden=true;otp.value="";
+    sendCode.textContent="M’envoyer un code par e-mail";
+    sendCode.disabled=false;verifyCode.disabled=false;recoveryBack.disabled=false;
+  }
+
   const secretQuestion=document.getElementById("driver-secret-question");
   const questions={dernier_pays:"Quel est le dernier pays que vous avez visité ?",pref_equipe:"Quelle est votre équipe préférée ?",nom_jeune_fille_mere:"Quel est le nom de jeune fille de votre mère ?",premiere_banque:"Quel était le nom de votre première banque ?","premier_amour":"Quel était le prénom de votre première copine ?","animal":"Quel était le nom de votre premier animal de compagnie ?","equipe":"Quelle est votre équipe sportive préférée ?","pays":"Quel est le premier pays que vous avez visité ?","film":"Quel est votre film ou série préféré ?","voiture":"Quelle était la marque de votre première voiture ?","phrase_film": "Quel titre donneriez-vous à un film imaginaire ?", "phrase_aventure": "Comment commencerait votre récit d’aventure imaginaire ?", "phrase_devise": "Quelle devise inventeriez-vous pour une équipe fictive ?", "phrase_cafe": "Quel slogan inventeriez-vous pour un café imaginaire ?", "phrase_carnet": "Quelle phrase écririez-vous dans un carnet secret ?", "phrase_cle": "Quelle formule inventeriez-vous pour ouvrir une porte magique ?"};
   const cfg = window.OVR_SUPABASE_CONFIG;
@@ -28,7 +43,7 @@
     logout.hidden = !session;
     if (replacePhoto) replacePhoto.hidden = true;
     draftRetry.hidden=true;
-    secretCheck.hidden=true;secretSetup.hidden=true;
+    secretCheck.hidden=true;secretSetup.hidden=true;resetRecovery();
     if (!session) {
       status.textContent = ["confirmer","verification"].includes(postSignup) ? "Merci de valider votre e-mail. Ouvrez le lien reçu, puis connectez-vous ici." : postSignup==="lien-invalide" ? "Le lien de confirmation est invalide ou expiré. Contactez OVR pour reprendre votre inscription." : postSignup==="connexion" ? "Une fois votre adresse e-mail validée, connectez-vous pour poursuivre votre inscription." : ["recue","transmise"].includes(postSignup) ? "Votre dossier a bien été reçu. Connectez-vous pour suivre sa validation par OVR." : "";
       return;
@@ -161,6 +176,55 @@
     }catch{status.textContent="Le service est momentanément indisponible. Réessayez.";}
     finally{f.elements.secretAnswer.value="";button.disabled=false;}
   });
+  alternate.addEventListener("click",()=>{
+    if(secretCheck.hidden)return;
+    secretCheck.elements.secretAnswer.value="";
+    resetRecovery();secretCheck.hidden=true;recovery.hidden=false;
+    status.textContent="Une vérification par e-mail peut remplacer la question secrète pour cette connexion.";
+    sendCode.focus();
+  });
+  async function checkRecoveryResult(epoch){
+    const {data}=await client.auth.getSession();
+    if(epoch===recoveryEpoch&&!recovery.hidden)await render(data.session);
+  }
+  async function recoverAction(action){
+    if(recovery.hidden||sendCode.disabled||verifyCode.disabled)return;
+    if(action==="verify"&&!/^\d{6}$/.test(otp.value)){
+      status.textContent="Saisissez les six chiffres de votre code.";otp.focus();return;
+    }
+    const epoch=recoveryEpoch;
+    const body=action==="send"?{action}:{action,code:otp.value};
+    sendCode.disabled=true;verifyCode.disabled=true;recoveryBack.disabled=true;
+    status.textContent=action==="send"?"Envoi du code…":"Vérification du code…";
+    try{
+      const {data,error}=await client.functions.invoke("driver-secret-recovery",{body});
+      if(epoch!==recoveryEpoch||recovery.hidden)return;
+      if(error) {status.textContent="La vérification est momentanément indisponible. Réessayez dans quelques instants.";return;}
+      if(data?.verified===true){otp.value="";await checkRecoveryResult(epoch);return;}
+      if(action==="send"){
+        if(data?.sent===true){
+          otp.value="";otpFields.hidden=false;sendCode.textContent="Renvoyer un code";
+          status.textContent="Code envoyé à votre adresse e-mail vérifiée. Consultez votre boîte de réception.";otp.focus();return;
+        }
+        if(data?.status==="wait"){
+          otpFields.hidden=false;sendCode.textContent="Renvoyer un code";
+          status.textContent="Un code a été demandé récemment. Attendez une minute avant de le renvoyer, ou saisissez le code reçu.";otp.focus();return;
+        }
+        if(data?.status==="limited"){status.textContent="Trop de codes demandés. Réessayez plus tard, ou utilisez votre dernier code encore valide.";return;}
+      }else{
+        otp.value="";
+        status.textContent=data?.status==="expired"?"Ce code est expiré. Demandez un nouveau code."
+          :data?.status==="locked"?"Trop de tentatives. Demandez un nouveau code."
+          :"Code incorrect. Vérifiez les six chiffres et réessayez.";
+        otp.focus();return;
+      }
+      status.textContent="La vérification est momentanément indisponible. Réessayez.";
+    }catch{if(epoch===recoveryEpoch)status.textContent="La vérification est momentanément indisponible. Réessayez.";}
+    finally{if(epoch===recoveryEpoch){sendCode.disabled=false;verifyCode.disabled=false;recoveryBack.disabled=false;}}
+  }
+  sendCode.addEventListener("click",()=>recoverAction("send"));
+  recovery.addEventListener("submit",event=>{event.preventDefault();recoverAction("verify");});
+  recoveryBack.addEventListener("click",async()=>{if(recoveryBack.disabled)return;resetRecovery();const {data}=await client.auth.getSession();await render(data.session);});
   draftRetry.addEventListener("click",async()=>{draftRetry.disabled=true;try{const {data}=await client.auth.getSession();await render(data.session);}finally{draftRetry.disabled=false;}});
   logout.addEventListener("click", async () => {
     if(logout.disabled||!await (window.OVRConfirmLogout?.ask({scope:"driver",trigger:logout}) ?? window.confirm("Confirmer la déconnexion de votre espace chauffeur ?")))return;
