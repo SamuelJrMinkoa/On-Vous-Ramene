@@ -2,7 +2,7 @@
 /* Photographic hero matching the broad, rounded OVR professional banner. */
 .ovr-zone-photo-hero {
   isolation:isolate;position:relative;display:grid;align-content:center;
-  min-height:clamp(480px,42vw,625px);max-width:1450px;
+  min-height:clamp(480px,42vw,625px);width:min(1320px,calc(100% - 32px));max-width:1320px;
   margin-block:8px clamp(20px,4vw,47px);overflow:hidden;border-radius:20px;
   border:1px solid #806da060;background:#21143c;color:#fff;
   padding:clamp(32px,5vw,76px);padding-bottom:clamp(60px,6vw,92px);
