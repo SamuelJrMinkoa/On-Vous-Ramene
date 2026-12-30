@@ -439,6 +439,91 @@
     } catch { /* The travel details stay usable if the portrait service is unavailable. */ }
   }
 
+  function literalPickupTime(date) {
+    if (!Number.isFinite(date.getTime())) return 'À confirmer';
+    const timeZone='Europe/Paris';
+    const parisYear=new Intl.DateTimeFormat('fr-FR',{year:'numeric',timeZone});
+    const day=new Intl.DateTimeFormat('fr-FR',{
+      weekday:'long',day:'numeric',month:'long',timeZone,
+      ...(parisYear.format(date)!==parisYear.format(new Date())?{year:'numeric'}:{})
+    }).format(date);
+    const parts=new Intl.DateTimeFormat('fr-FR',{hour:'numeric',minute:'2-digit',hourCycle:'h23',timeZone}).formatToParts(date);
+    return day[0].toLocaleUpperCase('fr-FR')+day.slice(1)+' à '+parts.find(part=>part.type==='hour').value+' h '+parts.find(part=>part.type==='minute').value;
+  }
+  function confirmedBookingDetails(row,date,amount,duration) {
+    const trip=document.createElement('div'); trip.className='myovr-confirmed-trip';
+    const fields=[
+      ['Date et heure de prise en charge',literalPickupTime(date),'pickup'],
+      ['Adresse de départ',row.origin_label || 'Non renseignée','origin'],
+      ['Adresse d’arrivée',row.destination_label || 'Non renseignée','destination']
+    ];
+    for (const [label,value,kind] of fields) {
+      const field=document.createElement('div'); field.className='myovr-confirmed-field myovr-confirmed-field-'+kind;
+      const title=document.createElement('span'); title.textContent=label;
+      const detail=document.createElement('strong'); detail.textContent=value;
+      field.append(title,detail);
+      if(kind==='pickup'){
+        const price=document.createElement('p'); price.className='myovr-confirmed-cost';
+        price.textContent=amount+(Number.isFinite(duration)&&duration>0?' · '+duration+(duration===1?' minute de trajet':' minutes de trajet'):'');
+        field.append(price);
+      }
+      trip.append(field);
+    }
+    return trip;
+  }
+  function bookingDriverDetails(bookingId,ownerId,version) {
+    const box=document.createElement('details');
+    box.className='myovr-booked-chauffeur myovr-assigned-driver-details';
+    const toggle=document.createElement('summary');
+    toggle.textContent='Plus d’informations sur le chauffeur';
+    const panel=document.createElement('div');
+    panel.className='myovr-assigned-driver-panel';
+    panel.setAttribute('aria-live','polite');
+    box.append(toggle,panel);
+    let load=0;
+    box.addEventListener('toggle',async()=>{
+      const request=++load;
+      panel.replaceChildren();
+      if(!box.open) return;
+      const isCurrent=()=>request===load&&box.open&&box.isConnected&&version===bookingChauffeurVersion&&activeUser?.id===ownerId;
+      if(!isCurrent()) return;
+      const unavailable=()=>{panel.textContent='Les informations sur votre chauffeur ne sont pas disponibles. Contactez OVR si nécessaire.';};
+      panel.textContent='Chargement des informations de votre chauffeur…';
+      try {
+        const {data,error}=await client.functions.invoke('myovr-booking-chauffeurs',{body:{booking_ids:[bookingId],assigned_driver_contact:true}});
+        if(!isCurrent())return;
+        if(error||!Array.isArray(data?.chauffeurs))return unavailable();
+        const row=data.chauffeurs.find(item=>item.booking_id===bookingId);
+        if(!row||typeof row.first_name!=='string'||!row.first_name.trim()||row.first_name.length>80||typeof row.portrait_url!=='string')return unavailable();
+        const url=new URL(row.portrait_url);
+        const expectedOrigin=new URL(window.OVR_SUPABASE_CONFIG?.url || client.supabaseUrl).origin;
+        if(url.protocol!=='https:'||url.origin!==expectedOrigin||!url.pathname.startsWith('/storage/v1/object/sign/ovr-driver-portraits/')||!url.searchParams.has('token'))return unavailable();
+        const words=document.createElement('div');
+        const safety=document.createElement('p');safety.textContent='Pour votre sécurité, OVR a vérifié le profil de votre chauffeur.';
+        words.append(safety);
+        if(Number.isInteger(row.license_years)&&row.license_years>=0&&row.license_years<=99){
+          const years=document.createElement('p');
+          years.textContent=row.license_years===0?'Permis obtenu depuis moins d’un an':`Permis depuis ${row.license_years} ${row.license_years===1?'an':'ans'}`;
+          words.append(years);
+        }
+        panel.replaceChildren(words);
+        if(typeof row.phone==='string'&&/^(?:\+[1-9][0-9]{7,14}|0[1-9][0-9]{8})$/.test(row.phone)){
+          const phoneLabel=document.createElement('span');phoneLabel.className='myovr-assigned-driver-phone-label';phoneLabel.textContent='Téléphone de votre chauffeur';
+          const phone=document.createElement('a');phone.className='myovr-assigned-driver-phone';
+          phone.href='tel:'+row.phone;
+          const local=/^\+33[1-9][0-9]{8}$/.test(row.phone)?'0'+row.phone.slice(3):row.phone;
+          phone.textContent=/^0[1-9][0-9]{8}$/.test(local)?local.match(/../g).join(' '):local;
+          panel.append(phoneLabel,phone);
+        } else {
+          const note=document.createElement('p');note.textContent='Numéro non renseigné. Contactez OVR si nécessaire.';panel.append(note);
+        }
+      } catch {
+        if(isCurrent())unavailable();
+      }
+    });
+    return box;
+  }
+
   async function loadCustomerBookings() {
     const chauffeurVersion=++bookingChauffeurVersion, ownerId=activeUser?.id, chauffeurCards=new Map();
     const containers = [get('#myovr-bookings-list'), get('#myovr-history-list')].filter(Boolean);
@@ -512,7 +597,11 @@
         const updated = document.createElement('small');
         updated.className = 'myovr-booking-updated';
         updated.textContent = 'Derni\u00e8re mise \u00e0 jour : ' + new Date(row.updated_at || row.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
-        card.append(id, route, details, status, payment, message);
+        if(row.status==='accepted'){
+          card.append(id,status,confirmedBookingDetails(row,date,amount,duration),payment,message);
+        }else{
+          card.append(id,route,details,status,payment,message);
+        }
         if(['accepted','in_progress'].includes(row.status)){
           const chauffeur=document.createElement('div');
           chauffeur.className='myovr-booked-chauffeur';
@@ -521,6 +610,7 @@
           chauffeurCards.get(row.id).push(chauffeur);
           card.append(chauffeur);
         }
+        if(row.status==='accepted')card.append(bookingDriverDetails(row.id,ownerId,chauffeurVersion));
         checkout?.addControls(card,row,client,ownerId,stripeAvailable);
         card.append(updated);
         if (row.status === 'refused' && row.decline_reason) addLine(card, 'Motif du refus', row.decline_reason);

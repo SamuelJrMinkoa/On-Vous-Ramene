@@ -9,3 +9,42 @@
 }
 .myovr-booked-chauffeur span span{display:block;font-size:.9rem}
 .myovr-booked-chauffeur strong{display:block;font-size:1.25rem;line-height:1.2;color:inherit;overflow-wrap:anywhere}
+
+.myovr-booking-record.booking-status-accepted .myovr-confirmed-trip {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;width:100%;margin:.65rem 0;
+}
+.myovr-booking-record.booking-status-accepted .myovr-confirmed-field {
+  min-width:0;padding:.72rem .8rem;border:1px solid #85b395;border-radius:.75rem;
+  background:#f0faf3;color:#0d3524;text-align:left;
+}
+.myovr-booking-record.booking-status-accepted .myovr-confirmed-field-pickup {
+  grid-column:1/-1;background:#e0f6e8;border-color:#5c9b77;
+}
+.myovr-booking-record.booking-status-accepted .myovr-confirmed-field span {
+  display:block;font-size:.86rem;font-weight:650;line-height:1.26;color:#194931;
+}
+.myovr-booking-record.booking-status-accepted .myovr-confirmed-field strong {
+  display:block;margin-top:.15rem;overflow-wrap:anywhere;line-height:1.24;color:#0d3524;font-size:1.03rem;
+}
+.myovr-booking-record.booking-status-accepted .myovr-confirmed-field-pickup strong {
+  font-size:clamp(1.2rem,4vw,1.55rem);font-weight:800;
+}
+.myovr-booking-record.booking-status-accepted .myovr-confirmed-field .myovr-confirmed-cost {
+  margin:.28rem 0 0;color:#194931;font-size:.96rem;font-weight:700;line-height:1.3;
+}
+.myovr-booking-record.booking-status-accepted .myovr-assigned-driver-details {
+  display:block;width:100%;box-sizing:border-box;padding:.2rem .75rem;margin:.75rem 0 0;
+  background:#f0faf3;color:#0d3524;border:1px solid #85b395;
+}
+.myovr-assigned-driver-details summary {cursor:pointer;font-size:1rem;font-weight:750;padding:.62rem .08rem;line-height:1.32;}
+.myovr-assigned-driver-details summary:focus-visible {outline:2px solid #1c6a42;outline-offset:3px;}
+.myovr-assigned-driver-panel {padding:.1rem .08rem .7rem;overflow-wrap:anywhere;}
+.myovr-assigned-driver-panel p {margin:.2rem 0;color:#194931;font-size:.91rem;line-height:1.38;}
+.myovr-assigned-driver-phone-label {display:block;margin:.65rem 0 .11rem;color:#194931;font-size:.88rem;font-weight:700;}
+.myovr-assigned-driver-panel .myovr-assigned-driver-phone {
+  display:inline-block;color:#0d3524;font-size:1.38rem;font-weight:800;line-height:1.25;
+  text-decoration:underline;text-underline-offset:.18rem;
+}
+@media (max-width:560px){
+  .myovr-booking-record.booking-status-accepted .myovr-confirmed-trip{grid-template-columns:minmax(0,1fr);}
+}

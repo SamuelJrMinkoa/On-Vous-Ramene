@@ -20,16 +20,22 @@ Deno.serve(async request=>{
   const url=Deno.env.get('SUPABASE_URL');
   const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if(!url||!key)return reply({error:'Service indisponible.'},503);
-  let ids:unknown;
-  try { ids=(await request.json())?.booking_ids; }
+  let ids:unknown, contact=false;
+  try {
+    const body=await request.json();
+    ids=body?.booking_ids;
+    contact=body?.assigned_driver_contact===true;
+  }
   catch { return reply({error:'Demande invalide.'},400); }
-  if(!Array.isArray(ids)||ids.length<1||ids.length>50||!ids.every(id=>typeof id==='string'&&uuid.test(id)))
+  if(!Array.isArray(ids)||ids.length<1||ids.length>50||(contact&&ids.length!==1)||!ids.every(id=>typeof id==='string'&&uuid.test(id)))
     return reply({error:'Demande invalide.'},400);
   try {
     const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
     const {data:{user},error:authError}=await client.auth.getUser(jwt);
     if(authError||!user||!user.email_confirmed_at)return reply({error:'Connexion requise.'},401);
-    const {data,error}=await client.rpc('ovr_myovr_booking_chauffeurs',{p_owner:user.id,p_booking_ids:[...new Set(ids.map(id=>id.toLowerCase()))]});
+    const {data,error}=contact
+      ? await client.rpc('ovr_myovr_assigned_driver_contact',{p_owner:user.id,p_booking_id:ids[0].toLowerCase()})
+      : await client.rpc('ovr_myovr_booking_chauffeurs',{p_owner:user.id,p_booking_ids:[...new Set(ids.map(id=>id.toLowerCase()))]});
     if(error||!Array.isArray(data))return reply({error:'Service indisponible.'},503);
     const valid=data.filter(row=>uuid.test(row.booking_id||'')&&pathPattern.test(row.portrait_path||'')&&
       typeof row.first_name==='string'&&row.first_name.trim().length>0&&row.first_name.length<=80);
@@ -39,6 +45,12 @@ Deno.serve(async request=>{
     if(photoError||!Array.isArray(photos))return reply({error:'Service indisponible.'},503);
     const urls=new Map(photos.filter(item=>item.path&&item.signedUrl&&!item.error).map(item=>[item.path,item.signedUrl]));
     return reply({chauffeurs:valid.filter(row=>urls.has(row.portrait_path))
-      .map(row=>({booking_id:row.booking_id,first_name:row.first_name,portrait_url:urls.get(row.portrait_path)}))});
+      .map(row=>({
+        booking_id:row.booking_id,first_name:row.first_name,portrait_url:urls.get(row.portrait_path),
+        ...(contact ? {
+          license_years:Number.isInteger(row.license_years)&&row.license_years>=0&&row.license_years<=99 ? row.license_years : null,
+          phone:typeof row.phone==='string'&&/^(?:\+[1-9][0-9]{7,14}|0[1-9][0-9]{8})$/.test(row.phone) ? row.phone : null
+        } : {})
+      }))});
   }catch { return reply({error:'Service indisponible.'},503); }
 });
