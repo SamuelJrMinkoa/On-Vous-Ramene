@@ -18,7 +18,7 @@
  const views=Array.from(document.querySelectorAll("[data-driver-view]"));
  let myovrRequests=null, driverDossier=null, driverDocuments=null, driverMissionAlerts=null,driverSecurity=null,driverHistory=null,driverAccountSettings=null,driverAttestation=null,driverAvailability=null;
  function openView(view){
-   const button=views.find(el=>el.dataset.driverView===view)||(view.startsWith("tip-")?views.find(el=>el.dataset.driverView==="home"):byId(view==="attestation"?"driver-documents-nav":"driver-dash-settings-nav"));
+   const button=views.find(el=>el.dataset.driverView===view)||(view.startsWith("tip-")?views.find(el=>el.dataset.driverView==="home"):byId(view==="attestation"?"driver-documents-nav":view==="inspection"?"driver-dash-missions-nav":"driver-dash-settings-nav"));
    if(view==="requests"&&!myovrRequests)return;
    if(["missions","history"].includes(view)&&!driverHistory)return;
    document.querySelectorAll("[data-driver-panel]").forEach(panel=>{panel.hidden=panel.dataset.driverPanel!==view;});
@@ -35,11 +35,12 @@
  byId("driver-settings-signout").addEventListener("click",()=>logout.click());
  byId("driver-documents-complete").addEventListener("click",()=>openView("documents"));
  window.addEventListener("ovr:driver-attestation-open",()=>openView("attestation"));
+ window.addEventListener("ovr:driver-inspection-open",()=>openView("inspection"));
  const cfg=window.OVR_SUPABASE_CONFIG;
  function unavailable(){heading.textContent="Accès indisponible";status.textContent="Votre profil n’a pas pu être vérifié. Réessayez depuis la connexion chauffeur.";back.hidden=false;}
  if(!cfg?.url||!cfg?.anonKey||!window.supabase){unavailable();return;}
  const client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{storageKey:"ovr-driver-"+new URL(cfg.url).hostname+"-auth",detectSessionInUrl:false}});
- const go=()=>{driverAvailability?.stop();driverAttestation?.stop();driverAccountSettings?.stop();driverHistory?.stop();driverSecurity?.stop();driverMissionAlerts?.stop();driverDocuments?.stop();driverDossier?.stop();myovrRequests?.stop();myovrRequests=null;location.replace("/espace-chauffeur");};
+ const go=()=>{window.OVRDriverTripInspection?.stop();driverAvailability?.stop();driverAttestation?.stop();driverAccountSettings?.stop();driverHistory?.stop();driverSecurity?.stop();driverMissionAlerts?.stop();driverDocuments?.stop();driverDossier?.stop();myovrRequests?.stop();myovrRequests=null;location.replace("/espace-chauffeur");};
  client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")go();});
  logout.addEventListener("click",async()=>{
  if(logout.disabled||!await (window.OVRConfirmLogout?.ask({scope:"driver",trigger:logout}) ?? window.confirm("Confirmer la déconnexion de votre espace chauffeur ?")))return;

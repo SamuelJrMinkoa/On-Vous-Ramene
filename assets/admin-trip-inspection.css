@@ -1,0 +1,16 @@
+.admin-trip-card{margin:28px 0;padding:24px;border:1px solid #e8b99a;border-radius:20px;background:#fff8f1;color:#41271d}
+.admin-trip-card h3{font-size:clamp(23px,3vw,31px);color:#542b21;margin:0 0 12px;font-weight:800}
+.admin-trip-card p{color:#5d3527;font-size:16px;line-height:1.55}
+.admin-trip-record{background:#fff;border:1px solid #e1b699;border-radius:15px;padding:20px;margin-top:18px}
+.admin-trip-record h4{font-size:21px;color:#522e21;margin:14px 0;font-weight:750}
+.admin-trip-stage{display:block;color:#1c6034;font-size:18px;font-weight:800}
+.admin-trip-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:17px 0}
+.admin-trip-facts>div{background:#fff5e9;border:1px solid #ead3bb;padding:11px;border-radius:9px;overflow-wrap:anywhere}
+.admin-trip-facts dt{color:#805139;font-size:14px;font-weight:700}
+.admin-trip-facts dd{color:#3e281d;font-size:16px;font-weight:750;margin:5px 0 0}
+.admin-trip-incident{border:2px solid #dc8c38;background:#fff1dc;padding:15px;border-radius:12px;color:#6b391c;overflow-wrap:anywhere}
+.admin-trip-photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:9px}
+.admin-trip-photo-grid figure{margin:0;padding:10px;display:grid;gap:8px;align-content:start;border:1px solid #dcbca5;border-radius:10px;min-width:0;background:#fff7ee}
+.admin-trip-photo-grid figcaption{font-size:16px;font-weight:800;color:#532d20}
+.admin-trip-photo-grid img{width:100%;height:auto;max-height:210px;object-fit:contain}
+.admin-trip-photo-grid a{color:#8f3418;font-weight:700}

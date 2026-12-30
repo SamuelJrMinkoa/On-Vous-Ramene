@@ -73,7 +73,8 @@
       service: r.service_type === "vehicle_only" ? "Acheminement de véhicule" : r.service_type === "personal_return" ? "Accompagnement d’une personne" : "",
       state: r.state,
       assignedByAdmin: r.assigned_by_admin === true,
-      confirmed: r.booking_status === "accepted",
+      confirmed: ["accepted","in_progress"].includes(r.booking_status),
+      inProgress: r.booking_status === "in_progress",
       source: r.source === "club" || r.source === "ovr_club" ? "OVR Club" : "myOVR",
       confirmationPending: ["pending_validation", "under_review"].includes(r.booking_status)
     })).sort((a, b) => (a.pickup?.iso || "z").localeCompare(b.pickup?.iso || "z"));
@@ -95,7 +96,7 @@
     const modalAccept = byId("driver-myovr-new-request-accept"), modalReject = byId("driver-myovr-new-request-reject"), modalLater = byId("driver-myovr-new-request-later");
     const heading = byId("driver-myovr-new-request-title");
     const modalViewAssigned = byId("driver-myovr-assigned-open");
-    const manual = row => row?.state === "accepted" && row.assignedByAdmin;
+    const manual = row => row?.state === "accepted" && row.assignedByAdmin && !row.inProgress;
     const assignmentStorageKey = UUID.test(driverId || "") ? "ovr-driver-manual-alert-v1:" + driverId.toLowerCase() : null;
     const acknowledged = new Set();
     if (assignmentStorageKey) {
@@ -151,7 +152,7 @@
     }
     function syncPopup() {
       if (!ownFullscreen || !active) return;
-      if (followupOpen() || assignmentReading !== null || document.visibilityState === "hidden") { closePopup(); return; }
+      if (document.querySelector('[data-driver-panel="inspection"]')?.hidden===false || followupOpen() || assignmentReading !== null || document.visibilityState === "hidden") { closePopup(); return; }
       const homeFeedVisible=Boolean(liveFeed&&!liveFeed.hidden&&!liveFeed.closest("[data-driver-panel]")?.hidden);
       let current = rows.find(row => row.id === modalId && (
         (!homeFeedVisible && row.state === "available" && !decided.has(row.id)) || (manual(row) && !acknowledged.has(row.id) && !decided.has(row.id))
@@ -255,12 +256,14 @@
       });
       card.append(button,panel);
     }
+    function openInspection(row){if(!active||rejectedRefresh||!row.confirmed||row.source!=="myOVR")return;window.OVRDriverTripInspection?.open(row.id,client,driverId,()=>{void refresh();});}
+    function inspectionButton(row){const b=action(row.inProgress?"Terminer le processus de course":"Commencer le processus de prise en charge","driver-request-button driver-request-primary trip-entry");b.addEventListener("click",()=>openInspection(row));return b;}
     function card(row, compact=false) {
       const result = el("article", "", "myovr-card driver-request-card");
       if (row.state === "accepted") { result.dataset.driverBookingId = row.id; result.tabIndex = -1; }
       const header = el("div", "", "driver-request-card-header");
       header.append(el("h3", row.reference || "Course "+row.source));
-      header.append(el("span", row.assignedByAdmin ? "Attribuée par OVR" : row.state === "accepted" ? "Acceptée" : "À traiter", "driver-request-chip"));
+      header.append(el("span", row.inProgress ? "Course en cours" : row.assignedByAdmin ? "Attribuée par OVR" : row.state === "accepted" ? "Acceptée" : "Nouvelle demande", "driver-request-chip"));
       if (row.state === "accepted") header.lastElementChild.dataset.state = "accepted";
       result.append(header);
       if(compact)result.append(el("p", row.source, "driver-feed-source"));
@@ -293,7 +296,7 @@
         maps.append(buttons);
         result.append(maps);
       }
-      if (row.state === "accepted" && row.confirmed && !compact) addContact(result,row);
+      if (row.state === "accepted" && row.confirmed && !compact) {addContact(result,row);if(row.source==="myOVR")result.append(inspectionButton(row));}
       if (row.state === "available") {
         const controls = el("div", "", "driver-request-actions");
         for (const [label, decision, style] of [["Accepter", "accept", "driver-request-primary"], [compact?"Passer":"Refuser", "reject", "driver-request-secondary"]]) {
@@ -310,7 +313,7 @@
     const nextDateFormat=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Paris"});
     function renderNext(){
       if(!nextCard)return;
-      const upcoming=ready&&!rejectedRefresh?rows.find(row=>row.state==="accepted"&&row.confirmed&&row.pickup&&Date.parse(row.pickup.iso)>Date.now()):null;
+      const upcoming=ready&&!rejectedRefresh?(rows.find(row=>row.state==="accepted"&&row.inProgress)||rows.find(row=>row.state==="accepted"&&row.confirmed&&row.pickup)):null;
       const signature=JSON.stringify(upcoming||{loading:!ready&&loading,error:rejectedRefresh,ready});
       if(signature===nextSignature)return;
       nextSignature=signature;nextMissionId=upcoming?.id||null;
@@ -325,6 +328,7 @@
       details.append(routeFor(upcoming),travelFacts(upcoming));
       nextBody.replaceChildren(el("p","Date et heure de prise en charge","driver-next-label"),time,details);
       if(upcoming.service)nextBody.append(el("p",upcoming.service,"driver-next-service"));
+      if(upcoming.source==="myOVR"){nextBody.append(el("p",upcoming.inProgress?"Finalisez le processus à votre arrivée.":"Avant le départ, complétez le processus obligatoire de prise en charge.","trip-reminder"),inspectionButton(upcoming));}
     }
     nextOpen?.addEventListener("click",()=>{
       if(!active||!nextMissionId)return;

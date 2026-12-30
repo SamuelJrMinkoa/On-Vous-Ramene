@@ -604,6 +604,7 @@
       if (error) throw error;
       if (!row) throw new Error("Réservation introuvable ou accès refusé.");
       panel.hidden = false;
+      window.OVRAdminTripInspection?.attach(client,panel,row.id);
       const decisionChoices = new Map(quickBookingChoices(row.status));
       const showDecisionActions = decisionChoices.size > 0;
       const decisionPanel = panel.querySelector(".admin-booking-actions");
