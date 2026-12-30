@@ -1,0 +1,27 @@
+@font-face{font-family:OVRZonePoppins;src:url(/assets/myovr-bienvenue-poppins-bold.woff) format("woff");font-weight:700;font-display:swap;}
+/* Photographic hero matching the broad, rounded OVR professional banner. */
+.ovr-zone-photo-hero {
+  isolation:isolate;position:relative;display:grid;align-content:center;
+  min-height:clamp(480px,42vw,625px);max-width:1450px;
+  margin-block:8px clamp(20px,4vw,47px);overflow:hidden;border-radius:20px;
+  border:1px solid #806da060;background:#21143c;color:#fff;
+  padding:clamp(32px,5vw,76px);padding-bottom:clamp(60px,6vw,92px);
+}
+.ovr-zone-photo-hero .ovr-zone-photo {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 62%;z-index:-3;}
+.ovr-zone-photo-hero::before {content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(17,9,38,.96) 0%,rgba(25,13,51,.88) 33%,rgba(26,17,53,.54) 57%,rgba(25,19,49,.09) 100%),linear-gradient(0deg,#100d21b8 0%,transparent 35%);}
+.ovr-zone-photo-copy{max-width:830px;min-width:0;}
+.ovr-zone-photo-copy .eyebrow {color:#b9f4f8; margin:0 0 16px;}
+.ovr-zone-photo-copy h1 {font-family:OVRZonePoppins,var(--font-display),sans-serif;font-size:clamp(2.7rem,5vw,4.7rem);font-weight:700;line-height:1.04;letter-spacing:-.04em;margin:0 0 19px;color:#fff;text-wrap:balance;}
+.ovr-zone-photo-copy h1 span {color:#6eebf3;}
+.ovr-zone-photo-copy .hero-lead {max-width:630px;color:#fff;font-size:clamp(1rem,1.52vw,1.2rem);line-height:1.58;margin:0;}
+.ovr-zone-photo-credit{position:absolute;bottom:15px;left:clamp(20px,5vw,76px);right:20px;margin:0;color:#e5e0f0;font-size:.73rem;line-height:1.45;text-shadow:0 1px 3px #000;}
+.ovr-zone-photo-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px;}
+@media(max-width:680px){
+  .ovr-zone-photo-hero{width:calc(100% - 16px);min-height:0;padding:40px 22px 176px;border-radius:13px;}
+  .ovr-zone-photo-hero .ovr-zone-photo{object-position:0% 82%;}
+  .ovr-zone-photo-hero::before {background:linear-gradient(180deg,#170d30f5 0%,#1a1036e3 38%,#1a103668 65%,#17112615 80%,#150e2ad9 100%);}
+  .ovr-zone-photo-copy h1{font-size:clamp(2rem,8vw,3rem);text-wrap:initial;}
+  .ovr-zone-photo-copy .hero-lead{font-size:1rem;}
+  .ovr-zone-photo-credit{left:15px;right:15px;bottom:12px;}
+}
+@media(max-width:360px){.ovr-zone-photo-hero{padding-inline:17px;}.ovr-zone-photo-copy h1{font-size:1.95rem;}}

@@ -15,6 +15,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <style>
+    @font-face{font-family:OVRHeroPoppins;src:url('/assets/myovr-bienvenue-poppins-bold.woff') format('woff');font-weight:700;font-display:swap}
+    .how-photo-hero{position:relative;display:grid;align-items:center;isolation:isolate;overflow:hidden;aspect-ratio:1800/740;min-height:360px;max-width:1450px;margin-block:8px clamp(20px,4vw,47px);border-radius:20px;background:#171125;color:#fff}
+    .how-photo-hero picture{position:absolute;inset:0;display:block;z-index:-2}
+    .how-photo-hero picture img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+    .how-photo-hero::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(17,9,38,.96) 0%,rgba(17,9,38,.88) 32%,rgba(17,9,38,.75) 58%,rgba(17,9,38,.13) 88%,rgba(17,9,38,.06) 100%)}
+    .how-photo-copy{width:min(72%,820px);padding:clamp(24px,3.8vw,48px)}
+    .how-photo-copy .eyebrow{color:#93f6ff;font-size:clamp(11px,1.3vw,14px);margin:0 0 16px}
+    .how-photo-copy h1{font-family:OVRHeroPoppins,'Poppins',var(--font-display),sans-serif;font-size:clamp(34px,3.7vw,54px);font-weight:700;line-height:1.12;letter-spacing:-.035em;color:#fff;text-wrap:balance;margin:0 0 clamp(12px,1.5vw,22px)}
+    .how-photo-copy .hero-lead{font-size:clamp(15px,1.55vw,19px);line-height:1.55;color:#fff;margin:0;max-width:44ch}
+    @media(max-width:850px) and (min-width:681px){.how-photo-copy{width:80%;padding:32px}.how-photo-copy h1{font-size:clamp(32px,4vw,42px)}}
+    @media(max-width:680px){.how-photo-hero{width:calc(100% - 16px);min-height:390px;aspect-ratio:960/1050;border-radius:13px;align-items:end}.how-photo-hero::before{background:linear-gradient(0deg,rgba(17,9,38,.97) 0%,rgba(17,9,38,.87) 40%,rgba(17,9,38,.76) 65%,rgba(17,9,38,.09) 100%)}.how-photo-copy{width:100%;padding:26px 20px 30px}.how-photo-copy .eyebrow{margin-bottom:10px}.how-photo-copy h1{font-size:clamp(27px,7vw,41px);line-height:1.15;letter-spacing:-.025em}.how-photo-copy .hero-lead{font-size:15px;line-height:1.5}}
+  </style>
+
   <script src="script.js" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 </head>
@@ -29,9 +43,17 @@
     </header>
 
     <main>
-      <section class="page-hero page-wrap how-hero">
-        <div><p class="eyebrow"><span></span> COMMENT ÇA MARCHE</p><h1>Quatre étapes.<br><span>Vous rentrez avec votre voiture.</span></h1><p class="hero-lead">Un chauffeur OVR conduit votre véhicule personnel et vous raccompagne à destination. Voici comment se déroule le service, de la réservation au retour du chauffeur.</p></div>
-        <div class="page-hero-visual page-hero-quokka"><div class="mascot-glow" aria-hidden="true"></div><img src="assets/mascotte-homme-ovr.png" alt="La mascotte Quokka OVR vous accompagne" width="949" height="1424" loading="lazy"></div>
+      <section class="page-wrap how-photo-hero" aria-labelledby="how-photo-title">
+        <picture aria-hidden="true">
+          <source media="(max-width: 680px)" srcset="assets/ovr-fonctionnement-hero-mobile.webp" width="960" height="1050">
+          <img src="assets/ovr-fonctionnement-hero-desktop.webp" width="1800" height="740" alt="" fetchpriority="high">
+        </picture>
+        <!-- Photo d’illustration : Aedrian Salazar / Pexels, photo 11942041 ; https://www.pexels.com/photo/a-person-driving-car-on-road-11942041/ ; licence https://www.pexels.com/license/ -->
+        <div class="how-photo-copy">
+          <p class="eyebrow"><span></span> COMMENT ÇA MARCHE</p>
+          <h1 id="how-photo-title">Quatre étapes pour rentrer chez vous avec votre voiture en toute sécurité</h1>
+          <p class="hero-lead">Un chauffeur OVR conduit votre véhicule personnel et vous raccompagne à destination. Voici comment se déroule le service, de la réservation au retour du chauffeur.</p>
+        </div>
       </section>
 
       <section class="page-section page-wrap how-steps" aria-label="Les quatre étapes du service OVR">
