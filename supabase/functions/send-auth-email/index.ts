@@ -27,7 +27,7 @@ function configuredSender(space: string) {
   const common = Deno.env.get("RESEND_FROM_EMAIL")?.trim();
   if (!common) return "";
   const email = common.match(/<([^>]+)>/)?.[1] || common;
-  const name = space === "customer" ? "myOVR" : space === "professional" ? "OVR Club" : "OVR Admin";
+  const name = space === "customer" ? "myOVR" : space === "professional" ? "OVR Club" : space === "driver" ? "OVR Chauffeurs" : "OVR Admin";
   return `${name} <${email}>`;
 }
 
@@ -134,11 +134,11 @@ Deno.serve(async (request) => {
     // never grants access. Avoid a needless role-table lookup for normal signup
     // and recovery, since Auth may invoke this hook before profile rows exist.
     // Other admin-branded messages still require a server-verified role.
-    let space = isAdminRecoveryRequest ? "admin" : isAdminRedirect ? null : resolveSpace(metadata, "", requestedRedirect);
+    let space = isAdminRecoveryRequest ? "admin" : isAdminRedirect ? null : resolveSpace(metadata, "", requestedRedirect, action);
     if (!isAdminRecoveryRequest && (isAdminRedirect || !space)) {
       const role = await trustedRole(String(user.id));
       if (role === "admin") space = "admin";
-      else if (!space) space = resolveSpace(metadata, role, requestedRedirect);
+      else if (!space) space = resolveSpace(metadata, role, requestedRedirect, action);
     }
     if (!space) {
       console.error("Auth email rejected because account space could not be resolved");
