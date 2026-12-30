@@ -1,0 +1,8 @@
+ .myovr-payment-only-option{width:100%;max-width:none;box-sizing:border-box}
+.myovr-payment-only-option[aria-disabled=true]{opacity:.75}
+.myovr-payment-networks{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.6rem 0 0}
+.myovr-payment-networks svg{display:block;width:64px;height:38px;flex-shrink:0}
+[data-myovr-online-state]{margin:.6rem 0;white-space:normal}
+[data-myovr-online-refresh][hidden],#myovr-payment-draft-notice[hidden]{display:none!important}
+#myovr-payment-draft-notice{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:1rem;margin:0 0 1rem;border-radius:.75rem;background:var(--surface,#fff);color:var(--text,#25183e);border:1px solid var(--line,#ded3ee)}
+#myovr-payment-draft-notice p{margin:0;flex-basis:100%}

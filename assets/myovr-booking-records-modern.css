@@ -1,0 +1,24 @@
+/* Customer reservation cards; retired and current reservations retain their actual status. */
+#myovr-bookings-list,#myovr-history-list{display:grid;gap:18px;padding:clamp(12px,2.4vw,25px)}
+.myovr-booking-list .myovr-booking-record{--record-ink:#17243a;--record-border:#8895a4;--record-fill:#dbe1e8;--record-badge:#46576b;--record-on-badge:#fff;display:grid;gap:12px;padding:clamp(19px,3vw,30px);margin:0;border:1px solid var(--record-border);border-left:7px solid var(--record-badge);border-radius:18px;background:var(--record-fill);color:var(--record-ink);box-shadow:0 6px 24px #13244213;font-size:16px;line-height:1.55;min-width:0}
+.myovr-booking-list .myovr-booking-record.booking-status-pending,.myovr-booking-list .myovr-booking-record.booking-status-review{--record-ink:#17243a;--record-border:#8796a7;--record-fill:#d9dfe6;--record-badge:#435268}
+.myovr-booking-list .myovr-booking-record.booking-status-accepted{--record-ink:#074a26;--record-border:#22a75c;--record-fill:#c9f5d9;--record-badge:#12723c}
+.myovr-booking-list .myovr-booking-record.booking-status-rejected{--record-ink:#801b2d;--record-border:#d73e53;--record-fill:#ffdde3;--record-badge:#af213a}
+.myovr-booking-list .myovr-booking-record.booking-status-progress{--record-ink:#163c72;--record-border:#538ed8;--record-fill:#dcecff;--record-badge:#205dab}
+.myovr-booking-list .myovr-booking-record.booking-status-completed{--record-ink:#492379;--record-border:#ad8fde;--record-fill:#ede3fc;--record-badge:#653ca3}
+.myovr-booking-list .myovr-booking-record>strong{font-size:clamp(17px,2vw,21px);line-height:1.3;font-weight:800;letter-spacing:-.02em;color:var(--record-ink)}
+.myovr-booking-list .myovr-booking-record>p.myovr-booking-route{font-size:clamp(18px,2.3vw,23px);line-height:1.4;margin:0;font-weight:750;color:var(--record-ink);opacity:1;overflow-wrap:anywhere}
+.myovr-booking-list .myovr-booking-record>small{font-size:15px;line-height:1.45;font-weight:600;opacity:1;color:var(--record-ink)}
+.myovr-booking-list .myovr-booking-record>small.myovr-booking-updated{font-size:13px;font-weight:500;opacity:1;margin:0}
+.myovr-booking-list .myovr-booking-record>.myovr-booking-status{font-size:15px;font-weight:750;line-height:1.4;padding:8px 13px;border-radius:10px;overflow-wrap:anywhere;white-space:normal;max-width:100%;background:#fff;color:var(--record-ink);border:1px solid var(--record-border)}
+.myovr-booking-list .myovr-booking-record>.myovr-booking-status[class*="status-"]{background:var(--record-badge);color:var(--record-on-badge);border-color:var(--record-badge);font-size:16px;font-weight:800}
+.myovr-booking-list .myovr-booking-record>.myovr-booking-status.payment-paid_online{background:#fff;color:#135d35;border-color:#22884b}
+.myovr-booking-list .myovr-booking-record>.myovr-booking-client-message{font-size:16px;font-weight:600;line-height:1.55;margin:0;color:var(--record-ink);opacity:1}
+.myovr-booking-list .myovr-booking-record details.myovr-booking-details{border-top:1px solid var(--record-border);font-size:16px;margin:6px 0 0;padding-top:14px}
+.myovr-booking-list .myovr-booking-record details.myovr-booking-details>summary{font-size:16px;font-weight:750;color:var(--record-ink)}
+.myovr-booking-list .myovr-booking-record details.myovr-booking-details p,.myovr-booking-list .myovr-booking-record details.myovr-booking-details small{color:var(--record-ink);opacity:1;font-size:15px;line-height:1.6}
+.myovr-booking-list .myovr-booking-record .myovr-danger-button{min-height:48px;font-size:16px;font-weight:750;border-radius:11px}
+[data-myovr-panel="bookings"] .myovr-pending-booking.is-awaiting{background:#d9dfe6;border-color:#8796a7;color:#17243a;box-shadow:none}
+[data-myovr-panel="bookings"] .myovr-pending-booking.is-awaiting :is(h2,p,small,strong,.myovr-delivery-info){color:#17243a}
+[data-myovr-panel="bookings"] .myovr-pending-booking.is-awaiting .myovr-pending-icon,[data-myovr-panel="bookings"] .myovr-pending-dots i{background:#435268;color:#fff;box-shadow:none}
+@media(max-width:480px){#myovr-bookings-list,#myovr-history-list{padding:9px;gap:12px}.myovr-booking-list .myovr-booking-record{padding:17px 15px;gap:10px;border-left-width:5px}.myovr-booking-list .myovr-booking-record>small{font-size:14px}}

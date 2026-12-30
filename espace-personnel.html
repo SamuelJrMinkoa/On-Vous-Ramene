@@ -33,10 +33,10 @@
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="/assets/ovr-route-coverage.js?v=1" defer></script>
   <script src="route-simulator.js" defer></script>
-  <script src="assets/my-ovr-booking.js?v=stripe-reservation-1" defer></script>
+  <script src="assets/my-ovr-booking.js?v=payment-first-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invitation-style-2">
   <script src="assets/myovr-club-events.js?v=invitation-style-2" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
-  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><script src="assets/myovr-stripe-checkout.js?v=reservation-1" defer></script><script src="assets/account-portal.js?v=stripe-checkout-1" defer></script>
+  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><link rel="stylesheet" href="assets/myovr-booking-payment-first.css?v=1"><script src="assets/myovr-stripe-checkout.js?v=payment-first-1" defer></script><script src="assets/account-portal.js?v=payment-first-1" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 <link rel="stylesheet" href="assets/myovr-saved-cards.css?v=1">
 <link rel="stylesheet" href="assets/myovr-payment-methods.css?v=1"><script src="assets/myovr-payment-methods.js?v=secure-card-1" defer></script><link rel="stylesheet" href="assets/myovr-personal-settings.css?v=profil-questionnaire-3"><link rel="stylesheet" href="assets/myovr-club-rides.css?v=1"><script src="assets/myovr-club-rides.js?v=1" defer></script><link rel="stylesheet" href="/assets/myovr-choice-controls.css?v=1"><link rel="stylesheet" href="/assets/myovr-booking-chauffeur.css?v=1">
@@ -64,6 +64,7 @@
 <link rel="stylesheet" href="/assets/myovr-quokka-help.css?v=7">
 <script src="/assets/myovr-quokka-help.js?v=11" defer></script>
   <link rel="stylesheet" href="/assets/myovr-onboarding-contrast.css?v=service-photos-2">
+<link rel="stylesheet" href="assets/myovr-booking-records-modern.css?v=1">
 </head>
 <body>
   <main class="account-page portal-account-page" data-account-type="customer">
@@ -241,18 +242,24 @@
                     <label class="myovr-consent-toggle is-required"><input name="terms_accepted" type="checkbox" required><span class="myovr-toggle-track" aria-hidden="true"></span><span><strong>Acceptation obligatoire</strong><small>J'accepte les <a href="conditions-generales-vente.html" target="_blank" rel="noopener">Conditions générales de vente d'OVR</a>.</small></span></label>
                     <label class="myovr-consent-toggle is-required"><input name="privacy_accepted" type="checkbox" required><span class="myovr-toggle-track" aria-hidden="true"></span><span><strong>Acceptation obligatoire</strong><small>J'accepte la <a href="mentions-legales.html#donnees-personnelles" target="_blank" rel="noopener">Politique de confidentialité et de protection des données personnelles d'OVR (RGPD)</a>.</small></span></label>
                     <p class="myovr-consent-error" id="myovr-booking-consent-note" role="status" aria-live="polite"></p>
-                    <fieldset class="myovr-payment-options"><legend>Comment souhaitez-vous régler votre course ?</legend>
-                      <label class="myovr-payment-option" data-myovr-online-option hidden><input type="radio" name="payment_method" value="online_card" disabled><span><strong>Carte bancaire en ligne</strong><small>Payez au montant affiché sur la page sécurisée Stripe. Sans paiement abouti, votre demande reste enregistrée et vous pouvez reprendre le paiement ou régler en espèces.</small></span></label>
-                      <label class="myovr-payment-option"><input type="radio" name="payment_method" value="cash_on_site" required><span><strong>Espèces sur place</strong><small>Réglez votre course en espèces à l'arrivée de votre voiturier.</small></span></label>
+                    <fieldset class="myovr-payment-options"><legend>Paiement sécurisé par carte bancaire</legend>
+                      <label class="myovr-payment-option myovr-payment-only-option" data-myovr-online-option><input type="radio" name="payment_method" value="online_card" checked disabled><span><strong>Carte bancaire en ligne</strong><small>Payez le montant affiché sur la page sécurisée Stripe. Votre demande sera transmise à OVR uniquement lorsque le paiement sera confirmé.</small>
+                      <span class="myovr-payment-networks" aria-label="Visa, Mastercard et CB">
+                        <svg viewBox="0 0 64 38" role="img" aria-label="Visa"><rect x=".5" y=".5" width="63" height="37" rx="5" fill="#fff" stroke="#ded3ee"/><text x="32" y="25" text-anchor="middle" fill="#1a1f71" font-family="Arial,sans-serif" font-size="21" font-weight="900" font-style="italic">VISA</text></svg>
+                        <svg viewBox="0 0 64 38" role="img" aria-label="Mastercard"><rect x=".5" y=".5" width="63" height="37" rx="5" fill="#fff" stroke="#ded3ee"/><circle cx="25" cy="19" r="13" fill="#eb001b"/><circle cx="39" cy="19" r="13" fill="#f79e1b"/><path d="M32 8.05a13 13 0 0 1 0 21.9 13 13 0 0 1 0-21.9" fill="#ff5f00"/></svg>
+                        <svg viewBox="0 0 64 38" role="img" aria-label="CB"><rect x=".5" y=".5" width="63" height="37" rx="5" fill="#fff" stroke="#ded3ee"/><rect x="7" y="7" width="50" height="24" rx="4" fill="#064087"/><rect x="34" y="7" width="23" height="24" rx="4" fill="#00917c"/><text x="32" y="26" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="21" font-weight="900">CB</text></svg>
+                      </span></span></label>
+                      <p data-myovr-online-state class="myovr-notice" role="status" aria-live="polite">Vérification de la disponibilité du paiement sécurisé…</p>
+                      <button type="button" class="myovr-button myovr-button-secondary" data-myovr-online-refresh>Vérifier la disponibilité</button>
                     </fieldset>
-                    <section class="myovr-booking-recap" aria-label="Récapitulatif de la réservation"><h3>Récapitulatif de votre réservation</h3><dl data-booking-recap></dl><p>Le paiement ne confirme pas la course : votre demande doit encore être validée par OVR.</p></section>
+                    <section class="myovr-booking-recap" aria-label="Récapitulatif de la réservation"><h3>Récapitulatif de votre réservation</h3><dl data-booking-recap></dl><p>Votre demande sera transmise à OVR après confirmation du paiement. Elle restera soumise à la validation de notre équipe.</p></section>
                     <div class="myovr-booking-actions">
                       <div class="myovr-booking-total" aria-live="polite"><span>MONTANT DU TRAJET</span><strong data-booking-total>Estimation</strong></div>
                       <div class="myovr-booking-action-panel">
-                        <button type="submit" class="myovr-button myovr-button-secondary myovr-booking-submit" data-booking-submit disabled><span>Envoyer ma demande de réservation</span><span aria-hidden="true">→</span></button>
+                        <button type="submit" class="myovr-button myovr-button-secondary myovr-booking-submit" data-booking-submit disabled><span>Procéder au paiement sécurisé</span><span aria-hidden="true">→</span></button>
                       </div>
                     </div>
-                    <small>Toute demande reste en attente de confirmation par l’équipe OVR.</small>
+                    <small>La course devra être confirmée par l’équipe OVR après votre paiement.</small>
                   </section>
                 </form>
               </div>

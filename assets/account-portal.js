@@ -449,7 +449,7 @@
       if (error) throw error;
       const rows = data || [];
       const checkout = window.MyOVRStripeCheckout;
-      const stripeAvailable = rows.some(row=>['pending_validation','under_review'].includes(row.status)) && await checkout?.available(client,ownerId);
+      const stripeAvailable = rows.some(row=>['pending_payment','pending_validation','under_review'].includes(row.status)) && await checkout?.available(client,ownerId);
       if (activeUser?.id !== ownerId || chauffeurVersion !== bookingChauffeurVersion) return;
       const historyResult = rows.length
         ? await client.from('customer_booking_status_history').select('booking_id,status,reason,created_at').in('booking_id', rows.map((row) => row.id)).order('created_at', { ascending: true })
@@ -464,15 +464,16 @@
         if (!history.has(item.booking_id)) history.set(item.booking_id, []);
         history.get(item.booking_id).push(item);
       });
-      const labels = { pending_validation: 'En attente de validation', under_review: 'En cours d\u2019\u00e9tude', accepted: 'Accept\u00e9e', refused: 'Refus\u00e9e', in_progress: 'En cours', completed: 'Termin\u00e9e', cancelled: 'Annul\u00e9e' };
+      const labels = { pending_payment:'Brouillon · paiement requis', pending_validation: 'En attente de validation', under_review: 'En cours d\u2019\u00e9tude', accepted: 'Accept\u00e9e', refused: 'Refus\u00e9e', in_progress: 'En cours', completed: 'Termin\u00e9e', cancelled: 'Annul\u00e9e' };
       const messages = {
+        pending_payment:'Votre demande n’a pas encore été transmise à OVR. Effectuez votre paiement sécurisé pour l’envoyer.',
         pending_validation: 'Votre demande a bien \u00e9t\u00e9 re\u00e7ue. Notre \u00e9quipe va prochainement la traiter.',
         under_review: 'Notre \u00e9quipe \u00e9tudie actuellement votre demande.',
         accepted: 'Bonne nouvelle ! Votre r\u00e9servation est confirm\u00e9e.',
         refused: 'Nous ne pouvons malheureusement pas donner suite \u00e0 votre demande.',
         in_progress: 'Votre course est en cours.', completed: 'Merci d\u2019avoir voyag\u00e9 avec OVR !', cancelled: 'Votre r\u00e9servation a \u00e9t\u00e9 annul\u00e9e.',
       };
-      const classes = { pending_validation: 'pending', under_review: 'review', accepted: 'accepted', refused: 'refused', in_progress: 'progress', completed: 'completed', cancelled: 'cancelled' };
+      const classes = { pending_payment:'pending', pending_validation: 'pending', under_review: 'review', accepted: 'accepted', refused: 'refused', in_progress: 'progress', completed: 'completed', cancelled: 'cancelled' };
       const addLine = (parent, label, value) => {
         if (value === null || value === undefined || value === '') return;
         const line = document.createElement('p');
@@ -483,10 +484,11 @@
       };
       const makeCard = (row) => {
         const card = document.createElement('article');
+        const draftRefund = row.status==='pending_payment'&&['refund_review','refund_partial','refunded'].includes(row.payment_status);
         const statusClass = ({ pending_validation: 'pending', under_review: 'review', accepted: 'accepted', refused: 'rejected', cancelled: 'rejected', in_progress: 'progress', completed: 'completed' })[row.status] || 'pending';
-        card.className = `myovr-booking-record booking-status-${statusClass}`;
+        card.className = `myovr-booking-record booking-status-${draftRefund?'rejected':statusClass}`;
         const id = document.createElement('strong');
-        id.textContent = row.reservation_number || 'Demande de r\u00e9servation';
+        id.textContent = draftRefund?'Dossier de remboursement':row.status==='pending_payment'?'Brouillon de course · paiement requis':row.reservation_number || 'Demande de réservation';
         const route = document.createElement('p');
         route.className = 'myovr-booking-route';
         route.textContent = (row.origin_label || 'D\u00e9part') + ' \u2192 ' + (row.destination_label || 'Destination');
@@ -497,14 +499,16 @@
         const amount = row.estimated_price_cents === null ? 'Tarif \u00e0 confirmer' : (row.estimated_price_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' \u20ac';
         details.textContent = date.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) + ' \u00b7 ' + distance + ' km \u00b7 ' + duration + ' min \u00b7 ' + amount;
         const status = document.createElement('span');
-        status.className = 'myovr-booking-status status-' + (classes[row.status] || 'pending');
-        status.textContent = labels[row.status] || row.status;
+        status.className = 'myovr-booking-status status-' + (draftRefund?'refused':(classes[row.status] || 'pending'));
+        status.textContent = draftRefund?'Course non transmise':(labels[row.status] || row.status);
+        const unpaidClosed = ['cancelled','refused'].includes(row.status) && Number(row.amount_paid_cents||0)===0 && !['checkout_open','refund_review','refund_partial','refunded'].includes(row.payment_status);
         const payment = document.createElement('span');
         payment.className = 'myovr-booking-status payment-' + (row.payment_status || 'due_on_site');
         payment.textContent = (checkout?.labels[row.payment_status] || ({ due_on_site: 'Paiement à régler sur place', paid_card_on_site: 'Réglé par carte bancaire', paid_cash_on_site: 'Réglé en espèces', partially_paid: 'Paiement partiel', failed: 'Paiement échoué', authorized: 'Autorisation bancaire', cancelled: 'Paiement annulé', refunded: 'Remboursé' })[row.payment_status] || 'Paiement à régler sur place');
+        if(unpaidClosed){payment.className='myovr-booking-status payment-cancelled';payment.textContent='Aucun montant à régler';}
         const message = document.createElement('p');
         message.className = 'myovr-booking-client-message';
-        message.textContent = messages[row.status] || '';
+        message.textContent = draftRefund?'La course n’a pas été transmise à OVR. Consultez le statut du remboursement ci-dessus ou contactez OVR.':(messages[row.status] || '');
         const updated = document.createElement('small');
         updated.className = 'myovr-booking-updated';
         updated.textContent = 'Derni\u00e8re mise \u00e0 jour : ' + new Date(row.updated_at || row.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
@@ -531,9 +535,9 @@
         addLine(disclosure, 'Service', row.service_type === 'personal_return' ? 'Prise en charge de moi et de ma voiture' : 'Prise en charge de ma voiture uniquement');
         addLine(disclosure, 'Montant estim\u00e9', amount);
         addLine(disclosure, 'Moyen de paiement', row.payment_method === 'card_on_site' ? 'Carte bancaire sur place' : row.payment_method === 'cash_on_site' ? 'Espèces sur place' : row.payment_method === 'card_online' ? 'Carte en ligne via Stripe' : 'À régler sur place');
-        addLine(disclosure, 'Statut du paiement', checkout?.labels[row.payment_status] || ({ due_on_site: 'À régler sur place', paid_card_on_site: 'Réglé par carte bancaire', paid_cash_on_site: 'Réglé en espèces', partially_paid: 'Paiement partiel', failed: 'Paiement échoué', authorized: 'Autorisation bancaire', cancelled: 'Paiement annulé', refunded: 'Remboursé' })[row.payment_status] || 'À régler sur place');
+        addLine(disclosure, 'Statut du paiement', unpaidClosed ? 'Aucun montant à régler' : checkout?.labels[row.payment_status] || ({ due_on_site: 'À régler sur place', paid_card_on_site: 'Réglé par carte bancaire', paid_cash_on_site: 'Réglé en espèces', partially_paid: 'Paiement partiel', failed: 'Paiement échoué', authorized: 'Autorisation bancaire', cancelled: 'Paiement annulé', refunded: 'Remboursé' })[row.payment_status] || 'À régler sur place');
         addLine(disclosure, 'Montant encaissé', (Number(row.amount_paid_cents || 0) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €');
-        if (row.payment_method !== 'card_online') addLine(disclosure, 'Reste à régler', (Math.max(0, Number(row.estimated_price_cents || 0) - Number(row.amount_paid_cents || 0)) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €');
+        if (!unpaidClosed && row.payment_method !== 'card_online') addLine(disclosure, 'Reste à régler', (Math.max(0, Number(row.estimated_price_cents || 0) - Number(row.amount_paid_cents || 0)) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €');
         if (row.payment_received_at) addLine(disclosure, 'Règlement enregistré le', new Date(row.payment_received_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }));
         if (row.payment_reference) addLine(disclosure, 'Référence de transaction', row.payment_reference);
         (paymentHistory.get(row.id) || []).forEach((payment) => addLine(disclosure, 'Règlement du ' + new Date(payment.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), (payment.amount_cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' € · ' + (payment.payment_method === 'card_on_site' ? 'Carte' : 'Espèces') + (payment.reference ? ' · ' + payment.reference : '')));
@@ -606,7 +610,9 @@
         return;
       }
       rows.forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
-      rows.slice(0, 50).forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
+      const sentRows=rows.filter(row=>row.status!=='pending_payment').slice(0,50);
+      if(!sentRows.length)empty(get('#myovr-history-list'),'Votre historique est vide.');
+      sentRows.forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
       void renderBookingChauffeurs(chauffeurCards,ownerId,chauffeurVersion);
     } catch (error) {
       containers.forEach((container) => {
