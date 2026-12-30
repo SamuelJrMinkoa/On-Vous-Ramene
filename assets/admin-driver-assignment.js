@@ -79,6 +79,77 @@
     });
     dialog.showModal();void load();
   }
-  window.OVRAdminDriverAssignment=Object.freeze({open,isAvailable:booking=>states.has(booking?.status)&&Date.parse(booking.pickup_at)>Date.now()});
+  const isAvailable=booking=>states.has(booking?.status)&&Date.parse(booking.pickup_at)>Date.now();
+  const validAssignment=data=>data?.state==="assigned"&&data.driver?.active===true&&uuid.test(data.driver?.driver_id||"");
+  let running=0;
+  const queue=[];
+  function drain(){
+    while(running<4&&queue.length){
+      const job=queue.shift();running++;
+      Promise.resolve().then(job.work).then(job.resolve,job.reject).finally(()=>{running--;drain();});
+    }
+  }
+  function bounded(work){return new Promise((resolve,reject)=>{queue.push({work,resolve,reject});drain();});}
+  function mountInline(container,booking,onState,onAssigned,lazy=true){
+    const select=el("select","","admin-inline-driver-select");
+    select.setAttribute("aria-label","Chauffeur pour "+(booking.reservation_number||"la réservation"));select.hidden=true;select.disabled=true;
+    const assign=button("Attribuer","button button-primary");assign.hidden=true;assign.disabled=true;
+    const refresh=button("Charger les chauffeurs");const status=el("small","","admin-assign-row-result");status.setAttribute("role","status");
+    container.replaceChildren(select,assign,refresh,status);
+    let busy=false,confirmed=false,observer;
+    const live=()=>container.isConnected;
+    const gate=value=>{confirmed=value===true;onState?.(confirmed);};
+    gate(false);
+    const updateBusy=value=>{busy=value;refresh.disabled=value;select.disabled=value;assign.disabled=value||!select.value;};
+    async function read(){
+      if(!live()||busy)return false;
+      observer?.disconnect();gate(false);updateBusy(true);
+      select.hidden=true;assign.hidden=true;refresh.hidden=true;status.textContent="Vérification des chauffeurs…";
+      try{
+        const result=await bounded(()=>live()?client.rpc("ovr_admin_myovr_assignment_options",{p_booking_id:booking.id}):null);
+        if(!live())return false;
+        if(!result||result.error||!result.data)throw Error();
+        const data=result.data;
+        if(data.state==="assigned"){
+          const valid=validAssignment(data);
+          status.textContent=(valid?"Attribuée à ":"Attribution non valide : ")+(data.driver?.name||"Chauffeur OVR")+(valid?"":" (profil inéligible)");
+          gate(valid&&isAvailable(booking));refresh.textContent="Vérifier l’attribution";return confirmed;
+        }
+        if(data.state!=="available"||!isAvailable(booking)){status.textContent="Attribution indisponible.";return false;}
+        const drivers=Array.isArray(data.drivers)?data.drivers.filter(d=>uuid.test(d?.driver_id||"")):[];
+        if(!drivers.length){status.textContent="Aucun chauffeur éligible.";return false;}
+        const placeholder=el("option","Choisir un chauffeur");placeholder.value="";
+        select.replaceChildren(placeholder,...drivers.map(d=>{const option=el("option",d.name||"Chauffeur OVR");option.value=d.driver_id;return option;}));
+        select.hidden=false;assign.hidden=false;status.textContent="Sélectionnez puis cliquez sur Attribuer.";return false;
+      }catch{if(live())status.textContent="Vérification indisponible. Réessayez.";return false;}
+      finally{if(live()){updateBusy(false);refresh.hidden=false;if(!confirmed)refresh.textContent="Actualiser";}}
+    }
+    refresh.addEventListener("click",read);
+    select.addEventListener("change",()=>{assign.disabled=busy||!select.value;});
+    assign.addEventListener("click",async()=>{
+      if(!live()||busy||!uuid.test(select.value)||!isAvailable(booking))return;
+      const driverId=select.value;
+      if(!window.confirm("Attribuer la course "+(booking.reservation_number||"sélectionnée")+" à "+(select.selectedOptions[0]?.textContent||"ce chauffeur")+" ?"))return;
+      gate(false);updateBusy(true);status.textContent="Attribution en cours…";
+      let saved=false;
+      try{
+        const {data,error}=await client.rpc("ovr_admin_assign_myovr_driver",{p_booking_id:booking.id,p_driver_id:driverId});
+        saved=!error&&data?.state==="assigned";
+      }catch{}
+      finally{if(live())updateBusy(false);}
+      if(!live())return;
+      const verified=await read();
+      if(saved&&verified)onAssigned?.();
+      else if(!verified)status.textContent="Attribution non confirmée. "+status.textContent;
+    });
+    if(isAvailable(booking)){
+      if(lazy&&typeof IntersectionObserver==="function"){
+        observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();void read();}});
+        observer.observe(container);
+      }else if(!lazy)void read();
+    }else{refresh.hidden=true;status.textContent="—";}
+    return {verify:read,confirmed:()=>confirmed};
+  }
+  window.OVRAdminDriverAssignment=Object.freeze({open,isAvailable,mountInline,validAssignment});
   client.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")active?.close();});
 })();

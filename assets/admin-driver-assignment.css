@@ -25,3 +25,10 @@
  .admin-bookings-table .admin-quick-booking-cell{grid-row:2}
  .admin-bookings-table .admin-assign-entry{width:100%;max-width:none;min-height:44px;text-align:center}
 }
+
+.admin-driver-attribution-cell{min-width:12rem;max-width:17rem;white-space:normal}
+.admin-driver-attribution-cell .button,.admin-booking-driver-attribution .button{margin:.25rem .25rem .25rem 0;white-space:normal;min-height:44px}
+.admin-inline-driver-select{width:100%;min-height:44px;padding:.4rem;border:1px solid #947944;border-radius:.45rem;background:#231b12;color:#fff4d5}
+.admin-driver-attribution-cell [hidden],.admin-booking-driver-attribution [hidden]{display:none!important}
+.admin-booking-driver-attribution>div{width:min(100%,25rem)}
+@media(max-width:860px){.admin-bookings-table tbody td.admin-driver-attribution-cell{grid-column:1/-1;min-width:0;max-width:none;grid-row:auto}}
