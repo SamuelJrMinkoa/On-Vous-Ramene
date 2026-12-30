@@ -11,15 +11,17 @@
   let renderSequence = 0;
   let adminIdleTimer = 0;
   document.getElementById("admin-login-form")?.reset();
-  let notificationChannel = null;
+  let notificationChannel = null, adminAttention = null;
+  function stopAttention(){adminAttention?.stop();adminAttention=null;}
   const txt = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const money = (cents) => `${(Number(cents || 0) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`;
-  function message(text, error) { notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
+  function message(text, error) { notice.hidden = !text; notice.textContent = text; notice.classList.toggle("is-error", !!error); notice.classList.toggle("is-success", !error); }
   function loginMessage(text, error = true) { const form = document.getElementById("admin-login-form"); if (authFeedback) authFeedback.show(form, text, error); else message(text, error); }
   function resetAdminIdleTimer() {
     if (adminIdleTimer) clearTimeout(adminIdleTimer);
     adminIdleTimer = window.setTimeout(async () => {
       try { await client.auth.signOut({ scope: "local" }); } catch (error) { console.error("[OVR Admin] Idle sign-out failed", error); }
+      stopAttention();
       workspace.hidden = true;
       authPanel.hidden = false;
       message("Votre session administrateur a expiré après dix minutes d’inactivité. Reconnectez-vous.", true);
@@ -1027,23 +1029,25 @@
       const { error } = await client.rpc("admin_set_request_status", { target_request_id: id, new_status: select?.value || "submitted", note });
       if (error) { message(error.message, true); return; } message("Note interne enregistrée.", false); await loadData();
     }));
-    message("Administration connectée : " + businesses.length + " compte(s), " + requests.length + " demande(s).", false);
+
   }
 
   async function renderSession(session) {
     const sequence = ++renderSequence;
     if (mfaGate) mfaGate.hidden = true;
-    if (!session?.user) { if (adminIdleTimer) clearTimeout(adminIdleTimer); authPanel.hidden = false; workspace.hidden = true; message(window.ovrSupabaseSetupError || "Connectez-vous avec le compte administrateur OVR.", !!window.ovrSupabaseSetupError); return; }
+    if (!session?.user) { stopAttention(); if (adminIdleTimer) clearTimeout(adminIdleTimer); authPanel.hidden = false; workspace.hidden = true; message(window.ovrSupabaseSetupError || "Connectez-vous avec le compte administrateur OVR.", !!window.ovrSupabaseSetupError); return; }
     if (String(session.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+      stopAttention();
       await client.auth.signOut({ scope: "local" });
       authPanel.hidden = false; workspace.hidden = true; message("Ce compte n’est pas autorisé à accéder à OVR Admin.", true); return;
     }
     const { data: role, error } = await client.from("user_roles").select("role").eq("user_id", session.user.id).maybeSingle();
     if (sequence !== renderSequence) return;
-    if (error || role?.role !== "admin") { await client.auth.signOut({ scope: "local" }); authPanel.hidden = false; workspace.hidden = true; message("Ce compte n’est pas autorisé à accéder à OVR Admin.", true); return; }
+    if (error || role?.role !== "admin") { stopAttention(); await client.auth.signOut({ scope: "local" }); authPanel.hidden = false; workspace.hidden = true; message("Ce compte n’est pas autorisé à accéder à OVR Admin.", true); return; }
     const emailVerified = await window.OVREmailMfa?.isVerified(client);
     if (sequence !== renderSequence) return;
     if (!emailVerified) {
+      stopAttention();
       authPanel.hidden = true; workspace.hidden = true; mfaGate.hidden = false;
       if (emailMfaPendingSession !== session.access_token) {
         emailMfaPendingSession = session.access_token;
@@ -1057,6 +1061,7 @@
     }
     emailMfaPendingSession = "";
     authPanel.hidden = true; workspace.hidden = false;
+    message("", false);
     resetAdminIdleTimer();
     if (!document.documentElement.dataset.adminIdleBound) {
       document.documentElement.dataset.adminIdleBound = "true";
@@ -1094,12 +1099,13 @@
       document.getElementById("admin-professional-advisor-filter").addEventListener("change", applyQualificationFilters);
     }
     setupAdminNavigation();
+    if (!adminAttention) adminAttention = window.OVRAdminAttention?.mount({client,workspace,openSection:(key,page)=>openAdminWorkspace(key,page),refreshData:()=>loadData().catch(error=>message(error.message,true))});
     try { await loadData(); await openBookingFromLink(); } catch (loadError) { message(loadError.message || "Impossible de lire les données administrateur.", true); }
   }
   if (!client) { authPanel.hidden = false; message(window.ovrSupabaseSetupError, true); return; }
   client.auth.getSession().then(({ data, error }) => error ? message(error.message, true) : renderSession(data.session));
   client.auth.onAuthStateChange((_event, session) => {
-    if (_event === "SIGNED_OUT") window.OVRConfirmLogout?.dismiss();
+    if (_event === "SIGNED_OUT") {stopAttention();window.OVRConfirmLogout?.dismiss();}
     if (_event !== "INITIAL_SESSION") setTimeout(() => renderSession(session), 0);
   });
   document.getElementById("admin-login-form").addEventListener("submit", async (event) => {

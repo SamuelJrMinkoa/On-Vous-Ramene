@@ -1,0 +1,143 @@
+/* OVR Admin only — red/orange operations identity, distinct from OVR Club.
+   Loaded last on administration.html. Shared pages and status semantics unchanged. */
+body.admin-private-theme {
+  --admin-bg:#36141b;
+  --admin-panel:#411d21;
+  --admin-panel-deep:#291316;
+  --admin-input:#2c1517;
+  --admin-line:#925348;
+  --admin-line-muted:#704039;
+  --admin-text:#fff8f3;
+  --admin-muted:#f1d8d1;
+  --admin-accent:#ffad91;
+  --admin-action:#ff7955;
+  --admin-action-light:#ffad8b;
+  --admin-ink:#32110e;
+  --soft-white:var(--admin-muted);
+  --muted-white:#e8c9c1;
+  --line:rgba(255,209,196,.23);
+  color:var(--admin-text);
+  background:
+    radial-gradient(ellipse at 87% 15%,rgba(252,125,58,.38) 0%,rgba(232,83,49,.12) 34%,transparent 65%),
+    linear-gradient(118deg,#2c101c 0%,#681e28 46%,#963e23 100%);
+  background-attachment:fixed;
+  min-height:100vh;
+  font-size:16px;
+  color-scheme:dark;
+}
+.admin-private-theme .admin-private-page{width:min(1460px,100%);padding:clamp(20px,3vw,38px) clamp(16px,3.8vw,52px) 36px}
+.admin-private-theme .admin-private-brand{width:clamp(140px,16vw,196px);margin:0 auto 24px;padding:8px 13px;border-radius:16px;background:#fff3ec;box-shadow:0 10px 24px #260b0d66}
+.admin-private-theme .admin-private-brand img{max-height:76px}
+.admin-private-theme .portal-heading{margin-bottom:26px}
+.admin-private-theme .portal-heading h1{font-size:clamp(35px,5.4vw,65px);font-weight:850;line-height:1.04;color:var(--admin-text);margin:12px 0}
+.admin-private-theme .portal-heading h1 span{color:#ffb69e}
+.admin-private-theme .portal-heading .hero-lead{font-size:clamp(16px,1.9vw,20px);color:var(--admin-muted)}
+.admin-private-theme .eyebrow{font-size:14px;letter-spacing:.11em;color:var(--admin-accent);font-weight:800}
+.admin-private-theme .eyebrow span{background:var(--admin-action);box-shadow:none}
+.admin-private-theme .portal-notice{border-color:#ad6658;color:var(--admin-text);background:#4b2224e8;font-size:16px;box-shadow:none}
+.admin-private-theme .portal-notice.is-error{border-color:#ff8b9b;color:#ffe4e6;background:#681c2c}
+.admin-private-theme .portal-notice.is-success{border-color:#75ca9c;color:#c5f5da;background:#214333}
+.admin-private-theme .portal-card{border:1px solid var(--admin-line-muted);border-radius:20px;background:linear-gradient(145deg,#4c2528,#32191b 65%);box-shadow:0 15px 40px #25080e44;color:var(--admin-text);padding:clamp(18px,2.7vw,32px)}
+.admin-private-theme .portal-card h2{color:var(--admin-text);font-size:clamp(24px,3vw,34px);line-height:1.16}
+.admin-private-theme .portal-card h3{color:var(--admin-text);font-size:clamp(19px,2vw,24px)}
+.admin-private-theme .portal-copy,.admin-private-theme .portal-card>p,.admin-private-theme .portal-table td small{color:var(--admin-muted);font-size:15px;line-height:1.55}
+.admin-private-theme .portal-form label,.admin-private-theme .admin-details label{font-size:15px;color:var(--admin-text);font-weight:700}
+.admin-private-theme :is(.portal-form input:not([type=checkbox],[type=radio]),.portal-form select,.portal-form textarea,.admin-details textarea,.admin-status-select,.admin-search,.admin-inline-driver-select,.ovr-driver-status-filter select,.admin-followup-form input:not([type=checkbox],[type=radio]),.admin-followup-form textarea){background:var(--admin-input);border-color:var(--admin-line);color:var(--admin-text);font-size:16px;min-height:44px}
+.admin-private-theme :is(.portal-form input,.portal-form select,.portal-form textarea,.admin-status-select,.admin-inline-driver-select,.admin-search):focus{border-color:var(--admin-accent);outline-color:#ffad9177}
+.admin-private-theme :is(input,textarea)::placeholder{color:#e0aaa1}
+.admin-private-theme :is(.portal-form select,.admin-status-select) option{color:#341315;background:#fff5ee}
+.admin-private-theme :is(a,button,input,textarea,select,summary):focus-visible{outline:3px solid #ffc8b4;outline-offset:3px}
+.admin-private-theme .button{font-size:15px;min-height:44px;font-weight:750;line-height:1.35;white-space:normal}
+.admin-private-theme .button-primary{color:var(--admin-ink);background:linear-gradient(115deg,#ff9b76,#ff7556);border-color:#ffb89d;box-shadow:0 8px 18px #ef765128}
+.admin-private-theme .button-primary:hover{color:var(--admin-ink);background:#ffad91;box-shadow:0 9px 22px #ef765142}
+.admin-private-theme .button-secondary{color:var(--admin-text);background:#63312c;border-color:#b36b58}
+.admin-private-theme .button-secondary:hover{background:#7c4036;border-color:#ffc1a9}
+.admin-private-theme :is(.portal-text-button,.admin-forgot-password,.admin-details summary,.portal-table td a:not(.button)){color:var(--admin-accent);font-size:15px}
+.admin-private-theme .admin-password-toggle:hover{color:#ffd2c3;background:#63312c}
+.admin-private-theme .admin-password-toggle{min-width:40px!important;width:40px!important}
+.admin-private-theme .admin-mfa-setup{border-color:var(--admin-line);background:#321518}
+.admin-private-theme :is(.admin-mfa-setup code,.email-mfa-eyebrow){color:var(--admin-accent)}
+.admin-private-theme .admin-mfa-setup code{background:#211012}
+.admin-private-theme .admin-private-footnote{font-size:14px;color:var(--admin-muted)}
+.admin-private-theme .portal-table{font-size:15px;color:var(--admin-text)}
+.admin-private-theme .portal-table th{color:#ffbfa9;font-size:13px;border-bottom:1px solid #b46a57;background:#361a1d}
+.admin-private-theme .portal-table td{border-color:#8f554b5c}
+.admin-private-theme .portal-table tr:hover td{background:#ffad9109}
+.admin-private-theme .admin-booking-route-cell strong{color:var(--admin-accent)}
+.admin-private-theme .admin-details section{border-top-color:var(--admin-line-muted)}
+.admin-private-theme .admin-details section small{opacity:1;color:var(--admin-muted)}
+.admin-private-theme :is(.admin-sidebar,.admin-universe-nav){background:#35191d;border-color:#a25b4e;box-shadow:0 8px 22px #260c1340;padding:12px;border-radius:16px}
+.admin-private-theme .admin-universe-subnav{gap:9px}
+.admin-private-theme .admin-nav-item{font-size:15px;color:#ffe9e0;font-weight:750;min-height:46px;padding:10px 14px}
+.admin-private-theme .admin-nav-item:hover,.admin-private-theme .admin-nav-item[aria-current="page"]{background:#a14435;border-color:#ff9b79;color:#fff}
+.admin-private-theme .admin-nav-logout{border-color:#a25b4e}
+.admin-private-theme :is(.admin-universe-landing h2,.admin-universe-heading){font-size:clamp(26px,3.5vw,39px);color:var(--admin-text);letter-spacing:-.03em}
+.admin-private-theme .admin-universe-grid{gap:18px}
+.admin-private-theme .admin-universe-card{min-height:225px;color:var(--admin-text);background:linear-gradient(135deg,var(--wash),#25191a 94%);border-color:var(--theme);box-shadow:0 12px 22px #2c0d1540}
+.admin-private-theme .admin-universe-card[data-admin-universe=myovr]{--theme:#e1c5ff;--wash:#55336c}
+.admin-private-theme .admin-universe-card[data-admin-universe=club]{--theme:#f6d990;--wash:#604823}
+.admin-private-theme .admin-universe-card[data-admin-universe=drivers]{--theme:#b6edca;--wash:#264d39}
+.admin-private-theme .admin-universe-card:hover{border-color:#ffddd0;box-shadow:0 12px 25px #210c1477}
+.admin-private-theme .admin-universe-card strong{font-size:clamp(26px,3.1vw,36px)}
+.admin-private-theme .admin-universe-kicker{font-size:13px}
+.admin-private-theme .admin-universe-description,.admin-private-theme .admin-universe-enter{font-size:16px;line-height:1.5}
+.admin-private-theme :is(.admin-overview-group h4,.admin-overview-metric dd){color:var(--admin-accent)}
+.admin-private-theme .admin-overview-group h4{font-size:21px}
+.admin-private-theme .admin-overview-group p{color:var(--admin-muted)}
+.admin-private-theme :is(.admin-overview-metric,.admin-stat,.admin-route-tariff-grid label){background:#51282a;border-color:#98574b;color:var(--admin-text)}
+.admin-private-theme .admin-overview-metric dt{color:var(--admin-muted);font-size:16px}
+.admin-private-theme .admin-overview-metric dd{font-size:36px}
+.admin-private-theme .admin-stat small{color:var(--admin-muted)}
+.admin-private-theme .admin-stat strong{color:var(--admin-accent)}
+.admin-private-theme .admin-route-tariff-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.admin-private-theme .admin-route-tariff-grid label span{font-size:14px;opacity:1}
+.admin-private-theme :is(.admin-assign-dialog,.admin-followup-dialog,.ovr-driver-dialog){background:linear-gradient(140deg,#4f2628,#2e1519);color:var(--admin-text);border-color:#c77a65;box-shadow:0 20px 60px #24060d9c}
+.admin-private-theme :is(.admin-assign-dialog,.admin-followup-dialog,.ovr-driver-dialog)::backdrop{background:#230a13b8}
+.admin-private-theme :is(.admin-followup-dialog h2,.admin-followup-dialog h3,.admin-assign-row-result){color:var(--admin-accent)}
+.admin-private-theme :is(.admin-assign-dialog .admin-assign-driver-reminder,.admin-followup-history small){color:var(--admin-muted)}
+.admin-private-theme .admin-followup-form fieldset,.admin-private-theme .admin-followup-history li{border-color:var(--admin-line)}
+/* Chat metrics: semantic answered/unanswered colors are intentionally retained. */
+.admin-private-theme .admin-chat-verbatims{background:#371a1f;color:var(--admin-text);border-color:#aa6050}
+.admin-private-theme .admin-chat-verbatims :is(.chat-verbatims-kicker,.chat-verbatims-status,.chat-verbatims-topic){color:var(--admin-accent)}
+.admin-private-theme .admin-chat-verbatims :is(h3,.chat-verbatims-controls label,.chat-verbatims-phrase p){color:var(--admin-text)}
+.admin-private-theme .admin-chat-verbatims :is(.chat-verbatims-intro,.chat-verbatims-hint,.chat-verbatims-metric dt,.chat-verbatims-empty,.chat-verbatims-privacy,.chat-verbatims-count span){color:var(--admin-muted)}
+.admin-private-theme .admin-chat-verbatims .chat-verbatims-privacy{font-size:14px}
+.admin-private-theme .admin-chat-verbatims :is(.chat-verbatims-controls select,.chat-verbatims-metric,.chat-verbatims-group,.chat-verbatims-entry){background:#51282a;color:var(--admin-text);border-color:#a85c4e}
+.admin-private-theme .admin-chat-verbatims .chat-verbatims-entry{background:#64312e}
+.admin-private-theme .admin-chat-verbatims .chat-verbatims-refresh{color:var(--admin-ink);background:#ff9978;border-color:#ffb69e;font-size:15px}
+.admin-private-theme .admin-chat-verbatims .chat-verbatims-refresh:hover{background:#ffc2ac}
+.admin-private-theme .admin-chat-verbatims .chat-verbatims-metric:not(.is-answered,.is-unanswered) dd,.admin-private-theme .admin-chat-verbatims .chat-verbatims-group:not(.is-unanswered) h4,.admin-private-theme .admin-chat-verbatims .chat-verbatims-count{color:var(--admin-accent)}
+/* Preserve operational status and payment class rules, with higher contrast for generic pills. */
+.admin-private-theme .portal-pill{color:#ffc4b3;border-color:#ad6658;background:#63312c}
+.admin-private-theme .admin-chat-verbatims :focus-visible{outline-color:#ffd0c0}
+.admin-private-theme .admin-workspace[hidden]{display:none}
+@media(min-width:1200px){.admin-private-theme .admin-universe-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.admin-private-theme .admin-bookings-table tbody td[data-booking-label]::before{color:#ffc1aa;font-size:13px}}
+@media(max-width:800px){.admin-private-theme .admin-universe-card{min-height:0}}
+@media(max-width:720px){.admin-private-theme .admin-private-page{padding:18px 15px 26px}.admin-private-theme .admin-private-brand{margin-bottom:18px}.admin-private-theme .portal-card{padding:18px}.admin-private-theme .admin-universe-nav{padding:8px;gap:7px}.admin-private-theme .admin-nav-item{font-size:14px;padding:9px 11px}.admin-private-theme .portal-card-heading h2{overflow-wrap:anywhere}.admin-private-theme .admin-universe-nav .admin-nav-logout{margin:0}}
+/* Specific controls originally inherited light-page styles. */
+.admin-private-theme .admin-details ol small,.admin-private-theme .admin-details ol p{color:var(--admin-muted)}
+.admin-private-theme .admin-business-reason{color:#ffd4d9;font-size:15px}
+.admin-private-theme :is(.admin-business-reason textarea,.admin-booking-reason-wrap textarea){background:var(--admin-input);color:var(--admin-text);border-color:#ad6658;font-size:16px}
+.admin-private-theme .admin-booking-details dt{color:var(--admin-muted);font-size:15px}
+.admin-private-theme .admin-booking-details dd{color:var(--admin-text);font-size:16px}
+.admin-private-theme .admin-payment-entry{border-color:var(--admin-line)}
+.admin-private-theme .admin-notifications li{background:#52282a;border-color:var(--admin-line-muted)}
+.admin-private-theme .admin-notifications span,.admin-private-theme .admin-notifications small{font-size:14px;color:var(--admin-muted)}
+.admin-private-theme .email-mfa-digits input{background:#fff5ee;color:#37151a;border-color:#ffc1a8}
+.admin-private-theme .email-mfa-digits input:focus{outline-color:var(--admin-accent)}
+.admin-private-theme .email-mfa-message:not(.is-error){background:#51282a;border-color:var(--admin-line);color:var(--admin-text)}
+.admin-private-theme .admin-booking-actions [data-booking-admin-action="accepted"]{background:#167747;border-color:#77d59e;color:#fff}
+.admin-private-theme .admin-booking-actions [data-booking-admin-action="under_review"]{background:#f1a641;border-color:#ffd390;color:#35190a}
+.admin-private-theme .admin-booking-actions [data-booking-admin-action="refused"]{background:#a72b40;border-color:#f296a3;color:#fff}
+.admin-private-theme .admin-booking-actions [data-booking-admin-action="accepted"]:hover{background:#1b784b}
+.admin-private-theme .admin-booking-actions [data-booking-admin-action="under_review"]:hover{background:#ffbc63}
+.admin-private-theme .admin-booking-actions [data-booking-admin-action="refused"]:hover{background:#ba354b}
+.admin-private-theme .admin-booking-actions .is-email-action{box-shadow:0 0 0 3px #ffc0a6}
+.admin-private-theme .admin-notifications li>a.button-primary{color:var(--admin-ink)}
+.admin-private-theme .admin-search{font-size:16px}
+.admin-private-theme .admin-route-tariff-grid label{min-width:0}
+.admin-private-theme .admin-private-page .ovr-driver-dialog-panel .admin-booking-details dd{color:var(--admin-text)}
+/* Maintain the gradient on long mobile pages; no black lower band. */
+body.admin-private-theme{background-color:#681e28;background-attachment:scroll}
+.admin-private-theme .portal-heading .eyebrow{color:#ffd4c2}
