@@ -60,3 +60,18 @@
  .ovr-driver-identity {grid-template-columns:minmax(0,1fr);}
  .ovr-driver-rating {justify-self:start;max-width:100%;}
 }
+
+/* Customer review details are private to the admin driver dialog. */
+.ovr-driver-feedback{min-width:0;margin-top:12px;padding:14px;border:1px solid #876caf;border-radius:14px;background:#291a45;display:grid;gap:12px;color:#fff;}
+.ovr-driver-feedback h4{margin:0;font-size:20px;line-height:1.3;color:#fff;}
+.ovr-driver-feedback p{margin:0;line-height:1.55;}
+.ovr-driver-feedback-list{display:grid;gap:10px;min-width:0;}
+.ovr-driver-feedback-entry{display:grid;gap:8px;min-width:0;padding:12px;background:#201337;border:1px solid #7054a0;border-radius:11px;}
+.ovr-driver-feedback-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;color:#e3d3ff;font-size:14px;overflow-wrap:anywhere;}
+.ovr-driver-feedback-score{display:flex;flex-wrap:wrap;align-items:center;gap:9px;color:#fff;font-size:17px;}
+.ovr-driver-feedback-comment{color:#fff;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;}
+.ovr-driver-feedback-no-comment{font-size:14px;color:#d4cbeb;}
+.ovr-driver-feedback-pages{display:flex;flex-wrap:wrap;gap:8px;}
+.ovr-driver-feedback-pages .button{min-height:44px;}
+.ovr-driver-feedback-pages .button[hidden]{display:none!important;}
+@media(max-width:450px){.ovr-driver-feedback{padding:10px;}.ovr-driver-feedback-entry{padding:10px;}}

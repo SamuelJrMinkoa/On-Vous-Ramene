@@ -155,6 +155,59 @@
       }
       return false;
     }
+    function feedbackSection(row,dialog){
+      const section=node("section",null,"ovr-driver-feedback");
+      const heading=node("h4","Avis clients");section.append(heading);
+      const status=node("p");status.setAttribute("role","status");section.append(status);
+      const reviews=node("div",null,"ovr-driver-feedback-list");section.append(reviews);
+      const controls=node("div",null,"ovr-driver-feedback-pages");
+      const back=button("Précédent"),more=button("Suivant"),retry=button("Réessayer");
+      controls.append(back,more,retry);section.append(controls);
+      const pageSize=30;let offset=0,request=0;
+      const date=new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeZone:"Europe/Paris"});
+      function load(position){
+        const generation=++request;offset=position;
+        back.hidden=more.hidden=retry.hidden=true;reviews.replaceChildren();
+        status.textContent="Chargement des avis…";
+        Promise.resolve().then(()=>client.rpc("ovr_admin_driver_feedback_list",{
+          p_driver_id:row.user_id,p_limit:pageSize+1,p_offset:position
+        })).then(({data,error})=>{
+          if(generation!==request||!dialog.open||!section.isConnected)return;
+          if(error||!Array.isArray(data))throw new Error();
+          offset=position;
+          back.hidden=offset===0;more.hidden=data.length<=pageSize;
+          if(!data.length){status.textContent=offset?"Aucun autre avis.":"Aucun avis client.";return;}
+          status.textContent="Avis "+(offset+1)+" à "+(offset+Math.min(data.length,pageSize));
+          for(const feedback of data.slice(0,pageSize)){
+            const entry=node("article",null,"ovr-driver-feedback-entry");
+            const top=node("div",null,"ovr-driver-feedback-meta");
+            const published=new Date(feedback.reviewed_at);
+            top.append(node("span",feedback.reviewed_at&&!Number.isNaN(published.valueOf())?date.format(published):"Date indisponible"));
+            if(typeof feedback.reservation_number==="string"&&feedback.reservation_number.trim())
+              top.append(node("span","Réservation : "+feedback.reservation_number));
+            entry.append(top);
+            const rating=Number(feedback.rating);
+            if(feedback.rating!==null&&Number.isFinite(rating)&&rating>=1&&rating<=5){
+              const score=node("div",null,"ovr-driver-feedback-score");
+              score.append(ratingStars(rating),node("strong",rating.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+"/5"));
+              entry.append(score);
+            }else entry.append(node("p","Note indisponible"));
+            const hasComment=typeof feedback.comment==="string"&&feedback.comment.trim();
+            entry.append(node("p",hasComment?feedback.comment:"Sans commentaire.",hasComment?"ovr-driver-feedback-comment":"ovr-driver-feedback-no-comment"));
+            reviews.append(entry);
+          }
+        }).catch(()=>{
+          if(generation!==request||!dialog.open||!section.isConnected)return;
+          status.textContent="Impossible de charger les avis.";retry.hidden=false;
+          back.hidden=position===0;
+          retry.onclick=()=>load(position);
+        });
+      }
+      back.addEventListener("click",()=>load(Math.max(0,offset-pageSize)));
+      more.addEventListener("click",()=>load(offset+pageSize));
+      dialog.addEventListener("close",()=>{request++;reviews.replaceChildren();});
+      return {section,load:()=>load(0)};
+    }
     function open(row,{review=false}={}){
       modal?.close();
       modal=node("dialog",null,"ovr-driver-dialog");
@@ -222,9 +275,12 @@
       }
       const opened=modal;
       panel.append(node("p",review?"Vérifiez la photo avant de valider le profil.":"",null));
+      const feedback=review?null:feedbackSection(row,opened);
+      if(feedback)panel.append(feedback.section);
       opened.append(panel);document.body.append(opened);
       opened.addEventListener("close",()=>{opened.remove();if(modal===opened)modal=null;});
       opened.showModal();
+      feedback?.load();
     }
     let changingDriver=false;
     async function changeDriverState(row,action){
@@ -256,6 +312,16 @@
       if(!event.target.closest?.(".ovr-driver-action-menu"))
         list.querySelectorAll("details.ovr-driver-action-menu[open]").forEach(menu=>{menu.open=false;});
     });
+    function ratingStars(average){
+      const stars=node('span',null,'ovr-driver-rating-stars');stars.setAttribute('aria-hidden','true');
+      const rounded=Math.round(average*2)/2;
+      for(let i=0;i<5;i++){
+        const star=node('span','★','ovr-driver-rating-star');
+        const fill=node('span','★','ovr-driver-rating-fill');
+        fill.style.width=(Math.max(0,Math.min(1,rounded-i))*100)+'%';star.append(fill);stars.append(star);
+      }
+      return stars;
+    }
     function showDriverRating(slot,result){
       const label=node('span','Note','ovr-driver-rating-label');
       slot.replaceChildren(label);
@@ -267,13 +333,7 @@
       if(result.average===null||!Number.isFinite(average)||average<1||average>5){
         slot.append(node('span','— · Note indisponible','ovr-driver-rating-empty'));return;
       }
-      const stars=node('span',null,'ovr-driver-rating-stars');stars.setAttribute('aria-hidden','true');
-      const rounded=Math.round(average*2)/2;
-      for(let i=0;i<5;i++){
-        const star=node('span','★','ovr-driver-rating-star');
-        const fill=node('span','★','ovr-driver-rating-fill');
-        fill.style.width=(Math.max(0,Math.min(1,rounded-i))*100)+'%';star.append(fill);stars.append(star);
-      }
+      const stars=ratingStars(average);
       const display=(Math.round(average*10)/10).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
       const text=node('span',display+'/5 · '+result.count.toLocaleString('fr-FR')+(result.count===1?' avis':' avis'),'ovr-driver-rating-score');
       slot.append(stars,text);
@@ -349,7 +409,7 @@
       }).catch(()=>{});
     }
     client.auth.onAuthStateChange((event)=>{
-      if(event==='SIGNED_OUT'){++renderId;list.querySelectorAll('.ovr-driver-rating').forEach(slot=>slot.remove());}
+      if(event==='SIGNED_OUT'){++renderId;modal?.close();list.querySelectorAll('.ovr-driver-rating').forEach(slot=>slot.remove());}
     });
     for(const filter of [day,moment,filterStatus])filter.addEventListener("change",()=>{page=0;render();});
     prev.addEventListener("click",()=>{page=Math.max(0,page-1);render();});

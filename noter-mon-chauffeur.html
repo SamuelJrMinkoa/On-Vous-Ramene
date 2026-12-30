@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Votre avis · myOVR</title>
+  <script src="/assets/myovr-driver-feedback.js?v=1"></script>
+  <script src="/assets/supabase-config.runtime.js"></script>
+  <link rel="stylesheet" href="/assets/myovr-driver-feedback.css?v=1">
+</head>
+<body>
+  <main class="feedback-page">
+    <article class="feedback-card">
+      <img class="feedback-logo" src="/assets/myovr_logo_grandpublic.png" alt="myOVR" width="160">
+      <p class="feedback-eyebrow">Votre retour d’expérience</p>
+      <h1 id="feedback-title">Votre avis compte</h1>
+      <p id="feedback-status" class="feedback-status" role="status" aria-live="polite">Vérification de votre lien…</p>
+      <button id="feedback-retry" class="feedback-primary" type="button" hidden>Réessayer</button>
+      <form id="feedback-form" hidden>
+        <fieldset>
+          <legend>Votre note sur 5 étoiles</legend>
+          <div class="feedback-stars" id="feedback-stars"></div>
+          <p class="feedback-score" id="feedback-score" aria-live="polite">Sélectionnez une note</p>
+        </fieldset>
+        <label class="feedback-comment-label" for="feedback-comment">Votre commentaire <span>(facultatif)</span></label>
+        <textarea id="feedback-comment" name="comment" rows="4" maxlength="1500" placeholder="Comment s’est passé votre trajet ?" aria-describedby="feedback-counter"></textarea>
+        <div class="feedback-counter" id="feedback-counter">0 / 1500</div>
+        <button id="feedback-submit" type="submit" class="feedback-primary" disabled>Enregistrer mon avis</button>
+      </form>
+      <section id="feedback-thanks" class="feedback-thanks" hidden>
+        <p>Pouvez-vous également nous aider avec un avis Google ?</p>
+        <a class="feedback-google" href="https://g.page/r/CTDLWynVlmyCECE/review" target="_blank" rel="noopener noreferrer">Donner mon avis sur Google</a>
+      </section>
+      <noscript><p>Activez JavaScript pour ouvrir votre formulaire d’avis.</p></noscript>
+    </article>
+    <footer>myOVR · On Vous Ramène</footer>
+  </main>
+</body>
+</html>

@@ -16,3 +16,9 @@
   status = 302
   force = true
   query = {photo = "remplacer"}
+
+# Serve a review link without a redirect so its opaque fragment stays in the browser.
+[[redirects]]
+  from = "/noter-mon-chauffeur"
+  to = "/noter-mon-chauffeur.html"
+  status = 200

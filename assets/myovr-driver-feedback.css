@@ -1,0 +1,32 @@
+@font-face{font-family:Poppins;src:url('/assets/myovr-bienvenue-poppins-regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:Poppins;src:url('/assets/myovr-bienvenue-poppins-bold.woff') format('woff');font-weight:700;font-display:swap}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f3eefb;color:#26143d;font:400 16px/1.6 Poppins,system-ui,sans-serif;min-height:100vh}
+.feedback-page{padding:clamp(16px,5vw,55px);max-width:760px;margin:0 auto}
+.feedback-card{background:white;border:1px solid #daccf0;border-radius:26px;padding:clamp(20px,5vw,45px);box-shadow:0 10px 40px #2c105b12}
+.feedback-logo{display:block;width:min(180px,55%);height:auto;margin:0 auto 30px}
+.feedback-eyebrow{margin:0;color:#5d269e;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+h1{font-size:clamp(27px,5vw,38px);line-height:1.24;margin:9px 0 15px;overflow-wrap:anywhere}
+.feedback-status{margin:0 0 24px;color:#4b3b64;font-size:16px;min-height:1.25rem}
+fieldset{padding:0;border:0;margin:0 0 20px;min-width:0}
+legend,.feedback-comment-label{font-size:17px;font-weight:700;color:#2d1749;margin-bottom:8px;display:block}
+.feedback-comment-label span{font-weight:400;font-size:14px;color:#5e526e}
+.feedback-stars{display:flex;justify-content:space-between;gap:0;max-width:385px}
+.feedback-star{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:64px;flex:1;min-width:0;text-align:center;isolation:isolate}
+.feedback-star-glyph,.feedback-star-fill{position:absolute;inset:0;line-height:64px;font-size:clamp(34px,9vw,54px);color:#aea5bd;pointer-events:none;white-space:nowrap;display:block}
+.feedback-star-fill{--fill:0%;color:#eeaa13;clip-path:inset(0 calc(100% - var(--fill)) 0 0)}
+.feedback-star input{position:absolute;width:1px;height:1px;opacity:0}
+.feedback-star-half{position:relative;z-index:1;cursor:pointer}
+.feedback-star input:focus-visible+label{outline:2px solid #5d269e;outline-offset:0;border-radius:6px}
+.feedback-score{margin:.35rem 0 0;font-size:20px;font-weight:700;color:#5d269e}
+textarea{width:100%;font:inherit;border:1px solid #a491c4;border-radius:12px;padding:13px 15px;color:#2d1749;resize:vertical;min-height:120px;background:#fcfaff}
+textarea:focus-visible{outline:3px solid #aa83e5;outline-offset:2px}
+.feedback-counter{font-size:13px;text-align:right;color:#5e526e;margin:4px 0 16px}
+.feedback-primary,.feedback-google{display:block;width:100%;padding:16px 18px;font:700 17px/1.35 Poppins,system-ui,sans-serif;text-align:center;text-decoration:none;background:#5d269e;color:#fff;border:1px solid #5d269e;border-radius:13px;cursor:pointer}
+.feedback-primary:hover,.feedback-google:hover{background:#462079}
+.feedback-primary:disabled{background:#ded6e9;color:#574963;border-color:#ded6e9;cursor:not-allowed}
+.feedback-primary:focus-visible,.feedback-google:focus-visible{outline:3px solid #aa83e5;outline-offset:3px}
+.feedback-thanks{margin-top:24px;padding-top:22px;border-top:1px solid #daccf0}
+.feedback-thanks p{font-size:16px;color:#4b3b64}
+footer{text-align:center;font-size:13px;color:#5e526e;margin-top:22px}
