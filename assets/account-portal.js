@@ -412,6 +412,7 @@
       const {data,error}=await client.functions.invoke('myovr-booking-chauffeurs',{body:{booking_ids:[...cards.keys()]}});
       if(error || version!==bookingChauffeurVersion || activeUser?.id!==ownerId || !Array.isArray(data?.chauffeurs)) return;
       const expectedOrigin=new URL(window.OVR_SUPABASE_CONFIG?.url || client.supabaseUrl).origin;
+      const contactRequests=new Map();
       for (const row of data.chauffeurs) {
         if(!cards.has(row.booking_id) || typeof row.first_name!=='string' ||
           !row.first_name.trim() || row.first_name.length>80 || typeof row.portrait_url!=='string') continue;
@@ -432,7 +433,16 @@
           image.alt='';image.referrerPolicy='no-referrer';image.decoding='async';image.width=image.height=56;
           image.addEventListener('error',()=>image.remove(),{once:true});
           image.src=url.href;
-          slot.replaceChildren(image,words);
+          const bookingId=slot.dataset.assignedDriverBooking;
+          const identity=document.createElement('span');
+          identity.className='myovr-booked-chauffeur-identity';
+          identity.append(image,words);
+          slot.replaceChildren(identity);
+          if(bookingId){
+            slot.classList.add('myovr-driver-with-contact');
+            const contact=driverContact(row.booking_id,slot,ownerId,version,row,contactRequests);
+            slot.append(contact.center,contact.toggle,contact.panel);
+          }
           slot.hidden=false;
         }
       }
@@ -471,57 +481,67 @@
     }
     return trip;
   }
-  function bookingDriverDetails(bookingId,ownerId,version) {
-    const box=document.createElement('details');
-    box.className='myovr-booked-chauffeur myovr-assigned-driver-details';
-    const toggle=document.createElement('summary');
-    toggle.textContent='Plus d’informations sur le chauffeur';
-    const panel=document.createElement('div');
-    panel.className='myovr-assigned-driver-panel';
-    panel.setAttribute('aria-live','polite');
-    box.append(toggle,panel);
-    let load=0;
-    box.addEventListener('toggle',async()=>{
-      const request=++load;
+  let assignedDriverPanelCounter=0;
+  function driverContact(bookingId,slot,ownerId,version,visibleDriver,contactRequests) {
+    const center=document.createElement('div');center.className='myovr-driver-contact-center';
+    const phoneLabel=document.createElement('span');phoneLabel.textContent='Téléphone de votre chauffeur';
+    const phoneValue=document.createElement('span');phoneValue.className='myovr-driver-phone-value';phoneValue.textContent='Téléphone indisponible';
+    center.append(phoneLabel,phoneValue);
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='myovr-assigned-driver-open';
+    const toggleLabel=document.createElement('span');toggleLabel.textContent='Plus d’informations sur le chauffeur';
+    const chevron=document.createElement('span');chevron.className='myovr-driver-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='⌄';
+    toggle.append(toggleLabel,chevron);toggle.setAttribute('aria-expanded','false');
+    const panel=document.createElement('div');panel.className='myovr-assigned-driver-inline-panel';
+    panel.id='myovr-driver-info-'+(++assignedDriverPanelCounter);panel.hidden=true;
+    toggle.setAttribute('aria-controls',panel.id);
+    toggle.addEventListener('click',()=>{
+      if(version!==bookingChauffeurVersion||activeUser?.id!==ownerId||!slot.isConnected)return;
+      panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));
+    });
+    function paragraph(text,css=''){
+      const p=document.createElement('p');if(css)p.className=css;p.textContent=text;panel.append(p);
+    }
+    function present(row){
       panel.replaceChildren();
-      if(!box.open) return;
-      const isCurrent=()=>request===load&&box.open&&box.isConnected&&version===bookingChauffeurVersion&&activeUser?.id===ownerId;
-      if(!isCurrent()) return;
-      const unavailable=()=>{panel.textContent='Les informations sur votre chauffeur ne sont pas disponibles. Contactez OVR si nécessaire.';};
-      panel.textContent='Chargement des informations de votre chauffeur…';
-      try {
-        const {data,error}=await client.functions.invoke('myovr-booking-chauffeurs',{body:{booking_ids:[bookingId],assigned_driver_contact:true}});
-        if(!isCurrent())return;
-        if(error||!Array.isArray(data?.chauffeurs))return unavailable();
+      paragraph('Je m’appelle '+row.first_name.trim()+', je suis votre chauffeur OVR.','myovr-driver-intro');
+      if(Number.isInteger(row.license_years)&&row.license_years>=0&&row.license_years<=99)
+        paragraph(row.license_years===0?'J’ai obtenu mon permis il y a moins d’un an.':`Je possède mon permis de conduire depuis ${row.license_years} ${row.license_years===1?'an':'ans'}.`,'myovr-driver-experience');
+      paragraph('✓ Mon profil a été vérifié par OVR.','myovr-driver-verified');
+      paragraph('Votre sécurité est ma priorité.','myovr-driver-safety-heading');
+      paragraph('Je viens vous chercher à l’adresse et à l’heure convenues lors de votre réservation.');
+      paragraph('Je conduis votre propre voiture pour vous accompagner jusqu’à votre destination.');
+      paragraph('Avant de partir, je vérifie que les conditions de sécurité sont réunies.');
+      paragraph('Pendant le trajet, j’adopte une conduite prudente et je veille à votre confort.');
+      paragraph('Je reste joignable pour organiser votre prise en charge.');
+      paragraph('Mon rôle est de vous permettre de rentrer sereinement, sans avoir à prendre le volant.');
+      paragraph('Une fois votre trajet terminé, OVR organise mon retour avec sa navette de chauffeurs.');
+    }
+    paragraph('Chargement des informations de votre chauffeur…');
+    // Defer until appended; never render a late result into another session or booking.
+    Promise.resolve().then(async()=>{
+      const current=()=>slot.isConnected&&center.isConnected&&version===bookingChauffeurVersion&&activeUser?.id===ownerId;
+      if(!current())return;
+      try{
+        if(!contactRequests.has(bookingId))contactRequests.set(bookingId,client.functions.invoke('myovr-booking-chauffeurs',{body:{booking_ids:[bookingId],assigned_driver_contact:true}}));
+        const {data,error}=await contactRequests.get(bookingId);
+        if(!current())return;
+        if(error||!Array.isArray(data?.chauffeurs))throw Error('unavailable');
         const row=data.chauffeurs.find(item=>item.booking_id===bookingId);
-        if(!row||typeof row.first_name!=='string'||!row.first_name.trim()||row.first_name.length>80||typeof row.portrait_url!=='string')return unavailable();
-        const url=new URL(row.portrait_url);
-        const expectedOrigin=new URL(window.OVR_SUPABASE_CONFIG?.url || client.supabaseUrl).origin;
-        if(url.protocol!=='https:'||url.origin!==expectedOrigin||!url.pathname.startsWith('/storage/v1/object/sign/ovr-driver-portraits/')||!url.searchParams.has('token'))return unavailable();
-        const words=document.createElement('div');
-        const safety=document.createElement('p');safety.textContent='Pour votre sécurité, OVR a vérifié le profil de votre chauffeur.';
-        words.append(safety);
-        if(Number.isInteger(row.license_years)&&row.license_years>=0&&row.license_years<=99){
-          const years=document.createElement('p');
-          years.textContent=row.license_years===0?'Permis obtenu depuis moins d’un an':`Permis depuis ${row.license_years} ${row.license_years===1?'an':'ans'}`;
-          words.append(years);
-        }
-        panel.replaceChildren(words);
+        if(!row||typeof row.first_name!=='string'||row.first_name.trim()!==visibleDriver.first_name.trim()||typeof row.portrait_url!=='string')throw Error('unavailable');
+        const url=new URL(row.portrait_url), expectedOrigin=new URL(window.OVR_SUPABASE_CONFIG?.url||client.supabaseUrl).origin;
+        const shownPhoto=new URL(visibleDriver.portrait_url);
+        if(url.protocol!=='https:'||url.origin!==expectedOrigin||url.pathname!==shownPhoto.pathname||!url.pathname.startsWith('/storage/v1/object/sign/ovr-driver-portraits/')||!url.searchParams.has('token'))throw Error('unavailable');
+        present(row);
         if(typeof row.phone==='string'&&/^(?:\+[1-9][0-9]{7,14}|0[1-9][0-9]{8})$/.test(row.phone)){
-          const phoneLabel=document.createElement('span');phoneLabel.className='myovr-assigned-driver-phone-label';phoneLabel.textContent='Téléphone de votre chauffeur';
           const phone=document.createElement('a');phone.className='myovr-assigned-driver-phone';
           phone.href='tel:'+row.phone;
           const local=/^\+33[1-9][0-9]{8}$/.test(row.phone)?'0'+row.phone.slice(3):row.phone;
           phone.textContent=/^0[1-9][0-9]{8}$/.test(local)?local.match(/../g).join(' '):local;
-          panel.append(phoneLabel,phone);
-        } else {
-          const note=document.createElement('p');note.textContent='Numéro non renseigné. Contactez OVR si nécessaire.';panel.append(note);
+          phoneValue.replaceWith(phone);
         }
-      } catch {
-        if(isCurrent())unavailable();
-      }
+      }catch{if(current()){panel.replaceChildren();paragraph('Informations sur le chauffeur indisponibles.');}}
     });
-    return box;
+    return {center,toggle,panel};
   }
 
   async function loadCustomerBookings() {
@@ -606,11 +626,11 @@
           const chauffeur=document.createElement('div');
           chauffeur.className='myovr-booked-chauffeur';
           chauffeur.hidden=true;
+          if(row.status==='accepted')chauffeur.dataset.assignedDriverBooking=row.id;
           if(!chauffeurCards.has(row.id))chauffeurCards.set(row.id,[]);
           chauffeurCards.get(row.id).push(chauffeur);
           card.append(chauffeur);
         }
-        if(row.status==='accepted')card.append(bookingDriverDetails(row.id,ownerId,chauffeurVersion));
         checkout?.addControls(card,row,client,ownerId,stripeAvailable);
         card.append(updated);
         if (row.status === 'refused' && row.decline_reason) addLine(card, 'Motif du refus', row.decline_reason);

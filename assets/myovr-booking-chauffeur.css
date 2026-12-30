@@ -32,19 +32,53 @@
 .myovr-booking-record.booking-status-accepted .myovr-confirmed-field .myovr-confirmed-cost {
   margin:.28rem 0 0;color:#194931;font-size:.96rem;font-weight:700;line-height:1.3;
 }
-.myovr-booking-record.booking-status-accepted .myovr-assigned-driver-details {
-  display:block;width:100%;box-sizing:border-box;padding:.2rem .75rem;margin:.75rem 0 0;
-  background:#f0faf3;color:#0d3524;border:1px solid #85b395;
-}
-.myovr-assigned-driver-details summary {cursor:pointer;font-size:1rem;font-weight:750;padding:.62rem .08rem;line-height:1.32;}
-.myovr-assigned-driver-details summary:focus-visible {outline:2px solid #1c6a42;outline-offset:3px;}
-.myovr-assigned-driver-panel {padding:.1rem .08rem .7rem;overflow-wrap:anywhere;}
-.myovr-assigned-driver-panel p {margin:.2rem 0;color:#194931;font-size:.91rem;line-height:1.38;}
-.myovr-assigned-driver-phone-label {display:block;margin:.65rem 0 .11rem;color:#194931;font-size:.88rem;font-weight:700;}
-.myovr-assigned-driver-panel .myovr-assigned-driver-phone {
-  display:inline-block;color:#0d3524;font-size:1.38rem;font-weight:800;line-height:1.25;
-  text-decoration:underline;text-underline-offset:.18rem;
-}
 @media (max-width:560px){
   .myovr-booking-record.booking-status-accepted .myovr-confirmed-trip{grid-template-columns:minmax(0,1fr);}
+}
+
+/* Keep the action in the lavender identity card, not as a separate green disclosure. */
+.myovr-booked-chauffeur {justify-content:space-between;flex-wrap:wrap;}
+.myovr-booked-chauffeur-identity{display:flex;align-items:center;gap:.8rem;min-width:0;flex:1 1 11rem;}
+.myovr-assigned-driver-open{
+  padding:.75rem .95rem;border:1px solid #6b34b2;background:#5d299d;color:white;
+  font-family:inherit;font-weight:700;font-size:.93rem;line-height:1.3;
+  border-radius:.7rem;cursor:pointer;min-height:44px;text-align:center;
+}
+.myovr-assigned-driver-open:hover{background:#452074}
+.myovr-assigned-driver-open:focus-visible{
+  outline:3px solid #8e56ca;outline-offset:3px;
+}
+.myovr-booked-chauffeur.myovr-driver-with-contact {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:.8rem;
+}
+.myovr-driver-with-contact .myovr-booked-chauffeur-identity {min-width:0;}
+.myovr-driver-contact-center {text-align:center;min-width:0;}
+.myovr-driver-contact-center span {display:block;font-size:.81rem;font-weight:650;}
+.myovr-driver-contact-center .myovr-driver-phone-value {font-size:.92rem;font-weight:700;color:#49345f;padding:.3rem 0;}
+.myovr-driver-contact-center .myovr-assigned-driver-phone {
+  display:block;color:#482183;font-size:clamp(1.05rem,2vw,1.35rem);font-weight:800;
+  line-height:1.25;text-decoration:underline;text-underline-offset:.2rem;}
+.myovr-driver-with-contact .myovr-assigned-driver-open {
+  display:flex;gap:.7rem;align-items:center;justify-content:center;max-width:15rem;white-space:normal;
+}
+.myovr-driver-chevron {flex:none;font-size:1.4rem;line-height:1;transition:transform .18s ease;}
+.myovr-assigned-driver-open[aria-expanded="true"] .myovr-driver-chevron {transform:rotate(180deg);}
+.myovr-assigned-driver-inline-panel {
+  grid-column:1/-1;border-top:1px solid #d6c3ef;margin-top:.25rem;padding:1.2rem .35rem .45rem;
+  color:#2e1159;font-size:1.06rem;line-height:1.6;
+}
+.myovr-assigned-driver-inline-panel[hidden]{display:none!important;}
+.myovr-assigned-driver-inline-panel p {margin:0 0 .8rem;font-size:1.06rem;line-height:1.58;color:#2e1159;}
+.myovr-assigned-driver-inline-panel .myovr-driver-intro {font-size:1.24rem;font-weight:750;}
+.myovr-assigned-driver-inline-panel .myovr-driver-experience {font-weight:700;}
+.myovr-assigned-driver-inline-panel .myovr-driver-verified {font-weight:750;font-size:.98rem;display:inline-block;color:#175d3c;background:#e6f8ee;border-radius:2rem;padding:.2rem .65rem;}
+.myovr-assigned-driver-inline-panel .myovr-driver-safety-heading {font-size:1.15rem;font-weight:800;}
+@media (max-width:700px){
+ .myovr-booked-chauffeur.myovr-driver-with-contact {grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+ .myovr-driver-with-contact .myovr-assigned-driver-open {grid-column:1/-1;max-width:none;width:100%;}
+ .myovr-driver-contact-center{text-align:right;}
+}
+@media (max-width:350px){
+ .myovr-booked-chauffeur.myovr-driver-with-contact {grid-template-columns:minmax(0,1fr);}
+ .myovr-driver-contact-center{text-align:left;}
 }
