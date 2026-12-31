@@ -105,12 +105,55 @@
   }
   const leadTimeHours = () => window.OVRBookingLeadTime?.hours() ?? 2;
   const leadTimeWords = () => window.OVRBookingLeadTime?.words() ?? 'deux heures';
+  const reveillonCapacityEnds = Date.parse('2027-01-01T06:00:00+01:00');
+  let capacitySequence = 0;
+  const capacityHint = document.getElementById('myovr-reveillon-capacity-note');
+  const capacityDay = day => Date.now() < reveillonCapacityEnds && ['2026-12-31','2027-01-01'].includes(day);
+  const minutesOfDay = time => { const [h,m]=String(time).split(':').map(Number); return h*60+m; };
+  function showCapacityHint(text) {
+    if (!capacityHint) return;
+    capacityHint.hidden = !text; capacityHint.textContent = text || '';
+  }
+  function suggestedTime(options, desired) {
+    const minimum = minutesOfDay(desired) + 30;
+    return [...options].find(o => o.value && !o.disabled && minutesOfDay(o.value) >= minimum)?.value || '';
+  }
+  function unavailableMessage(select, desired) {
+    const proposal=suggestedTime(select.options,desired);
+    return proposal ? `Ce créneau est complet. Choisissez plutôt ${proposal.replace(':',' h ')} ou un autre horaire disponible.` : 'Ce créneau est complet. Choisissez un autre horaire, au moins 30 minutes plus tard.';
+  }
+  async function refreshReveillonAvailability(desiredTime = '') {
+    const date=form.elements.pickup_date.value, select=form.elements.pickup_time;
+    const duration=Math.ceil(points?.duration || 0), sequence=++capacitySequence;
+    if (!capacityDay(date) || !duration || !user?.id || !client) { showCapacityHint(''); return null; }
+    let result;
+    try { result=await client.rpc('myovr_reveillon_slots',{p_date:date,p_duration_seconds:duration}); }
+    catch { return null; }
+    if (result.error || !result.data) return null; // The server also checks atomically before accepting payment or cash.
+    const blocked=new Set(Array.isArray(result.data.blocked)?result.data.blocked:[]);
+    if (sequence!==capacitySequence || form.elements.pickup_date.value!==date || Math.ceil(points?.duration||0)!==duration) return {blocked};
+    const previous=desiredTime||select.value;
+    const cutoff=Date.now()+leadTimeHours()*3600000;
+    for (const opt of select.options) {
+      if(!opt.value)continue;
+      const instant=parisInstant(date,opt.value);
+      const occupied=blocked.has(opt.value);
+      opt.disabled=!instant||instant.getTime()<cutoff||occupied;
+      opt.textContent=occupied?`${opt.value} · complet`:opt.value;
+    }
+    if(previous&&blocked.has(previous)){
+      if(select.value===previous)select.value='';
+      showCapacityHint(unavailableMessage(select,previous));
+    }else showCapacityHint(blocked.size?'Les créneaux complets sont indiqués dans la liste. Choisissez un autre horaire disponible.':'');
+    updateSubmitState();
+    return {blocked};
+  }
   function refreshPickupTimes() {
     const dateInput = form.elements.pickup_date;
     const timeSelect = form.elements.pickup_time;
     const previous = timeSelect.value;
     timeSelect.replaceChildren(new Option('Choisir une heure', ''));
-    if (!dateInput.value) return;
+    if (!dateInput.value) { capacitySequence++; showCapacityHint(''); return; }
     const earliest = Date.now() + leadTimeHours() * 60 * 60 * 1000;
     for (let minutes = 0; minutes < 24 * 60; minutes += 15) {
       const value = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -120,6 +163,7 @@
       timeSelect.add(option);
     }
     if (previous && [...timeSelect.options].some((option) => option.value === previous && !option.disabled)) timeSelect.value = previous;
+    void refreshReveillonAvailability();
   }
   function selectedPickupInstant() {
     if (!form.elements.pickup_date.value || !form.elements.pickup_time.value) return null;
@@ -468,7 +512,7 @@
       const estimateCta = document.getElementById('myovr-estimate-booking-cta');
       if (estimateCta) estimateCta.hidden = false;
       result?.classList.remove('is-calculating'); result?.classList.add('is-ready');
-      note('Itinéraire calculé. Vous pouvez continuer la réservation.'); updateSubmitState();
+      note('Itinéraire calculé. Vous pouvez continuer la réservation.'); updateSubmitState(); void refreshReveillonAvailability();
     } catch (error) {
       if (error.name === 'AbortError' || sequence !== routeSequence) return;
       points = null; result?.classList.remove('is-calculating', 'is-ready');
@@ -618,7 +662,7 @@
       const estimateCta = document.getElementById('myovr-estimate-booking-cta');
       if (estimateCta) estimateCta.hidden = false;
       document.getElementById('myovr-route-result')?.classList.add('is-ready');
-      note('Votre estimation a été reprise. Choisissez le service, le véhicule et l’horaire pour finaliser la demande.');
+      note('Votre estimation a été reprise. Choisissez le service, le véhicule et l’horaire pour finaliser la demande.'); void refreshReveillonAvailability();
       return true;
     } catch (error) {
       note(error.message || 'L’estimation a été conservée, mais son itinéraire doit être recalculé.', true);
@@ -659,6 +703,9 @@
   form.elements.pickup_date.addEventListener('change', () => { refreshPickupTimes(); updateSubmitState(); });
   window.addEventListener('ovr:booking-lead-time-changed', () => { form.elements.pickup_date.min = parisDateValue(); refreshPickupTimes(); updateSubmitState(); });
   form.elements.pickup_time.addEventListener('change', updateSubmitState);
+  form.elements.pickup_time.addEventListener('focus', () => { if(capacityDay(form.elements.pickup_date.value))void refreshReveillonAvailability(); });
+  const capacityRemaining=reveillonCapacityEnds-Date.now();
+  if(capacityRemaining>0)setTimeout(()=>{refreshPickupTimes();updateSubmitState();},capacityRemaining+50);
   form.querySelectorAll('[name="payment_method"]').forEach((input) => input.addEventListener('change', updateSubmitState));
   form.elements.vehicle_id.addEventListener('change', updateSubmitState);
   form.elements.terms_accepted.addEventListener('change', updateSubmitState);
@@ -684,6 +731,9 @@
     updateSubmitState();
     button.classList.add('is-loading');
     try {
+      const requestedTime=form.elements.pickup_time.value;
+      const availability=await refreshReveillonAvailability(requestedTime);
+      if(availability?.blocked.has(requestedTime))throw new Error(unavailableMessage(form.elements.pickup_time,requestedTime));
       const selectedService = serviceType();
       const cash=payingCash();
       if (!user?.id || (!cash&&!await window.MyOVRStripeCheckout?.available?.(client, user.id))) {
@@ -739,7 +789,12 @@
       try {localStorage.setItem(storageKey,JSON.stringify({signature,key:idempotencyKey}));}
       catch {throw new Error('Impossible de sécuriser la reprise de votre paiement. Autorisez le stockage local puis réessayez.');}
       const result=cash?await client.functions.invoke('myovr-cash-booking',{body:{booking:draftArgs,idempotencyKey}}):await client.rpc('create_my_ovr_paid_booking_draft',{...draftArgs,p_idempotency_key:idempotencyKey});
-      if(result.error){if(cash){let detail;try{detail=await result.error.context?.json?.()}catch{}throw new Error(detail?.error||'La demande en espèces n’a pas pu être enregistrée. Consultez Mes réservations avant de réessayer.');}throw result.error;}
+      if(result.error){if(cash){
+        let detail;try{detail=await result.error.context?.json?.()}catch{}
+        const latest=await refreshReveillonAvailability(requestedTime);
+        if(latest?.blocked.has(requestedTime))throw new Error(unavailableMessage(form.elements.pickup_time,requestedTime));
+        throw new Error(detail?.error||'La demande en espèces n’a pas pu être enregistrée. Consultez Mes réservations avant de réessayer.');
+      }throw result.error;}
       const data=result.data;
       const record = Array.isArray(data) ? data[0] : data;
       if (!record?.id) throw new Error('Le paiement n’a pas pu être préparé. Réessayez sans modifier votre trajet.');
@@ -762,6 +817,7 @@
       void window.MyOVRRefreshBookings?.();
     } catch (error) {
       const lower = String(error?.message || '').toLowerCase();
+      if(lower.includes('créneau est complet'))void refreshReveillonAvailability();
       const readable = lower.includes('function') && lower.includes('does not exist')
         ? 'La fonction de r\u00e9servation n\u2019est pas disponible. Contactez OVR.'
         : lower.includes('2 hours') || lower.includes('two hours') || lower.includes('hour(s) ahead')
