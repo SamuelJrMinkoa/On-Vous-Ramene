@@ -4,35 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#210B4D">
-  <meta name="description" content="Réservez un chauffeur OVR, retrouvez-le au départ et rentrez dans votre propre voiture. Découvrez les quatre étapes du service.">
-  <meta property="og:title" content="Comment fonctionne le raccompagnement OVR ? | OVR">
-  <meta property="og:description" content="Réservez un chauffeur OVR, retrouvez-le au départ et rentrez dans votre propre voiture. Découvrez les quatre étapes du service.">
+  <meta name="description" content="Découvrez comment réserver un voiturier On Vous Ramène (OVR) à Clermont-Ferrand : estimation, réservation myOVR, prise en charge et retour dans votre propre voiture.">
+  <meta property="og:title" content="Comment ça marche ? | On Vous Ramène – Voiturier à Clermont-Ferrand">
+  <meta property="og:description" content="Découvrez comment réserver un voiturier On Vous Ramène (OVR) à Clermont-Ferrand : estimation, réservation myOVR, prise en charge et retour dans votre propre voiture.">
   <meta property="og:type" content="website">
-  <title>Comment fonctionne le raccompagnement OVR ? | OVR</title>
+  <title>Comment ça marche ? | On Vous Ramène – Voiturier à Clermont-Ferrand</title>
   <link rel="canonical" href="https://onvousramene.com/fonctionnement">
   <link rel="icon" type="image/png" sizes="512x512" href="/assets/ovr-favicon-512.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <style>
-    @font-face{font-family:OVRHeroPoppins;src:url('/assets/myovr-bienvenue-poppins-bold.woff') format('woff');font-weight:700;font-display:swap}
-    .how-photo-hero{position:relative;display:grid;align-items:center;isolation:isolate;overflow:hidden;aspect-ratio:1800/740;min-height:360px;max-width:1450px;margin-block:8px clamp(20px,4vw,47px);border-radius:20px;background:#171125;color:#fff}
-    .how-photo-hero picture{position:absolute;inset:0;display:block;z-index:-2}
-    .how-photo-hero picture img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
-    .how-photo-hero::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(17,9,38,.88) 0%,rgba(17,9,38,.80) 32%,rgba(17,9,38,.70) 58%,rgba(17,9,38,.13) 88%,rgba(17,9,38,.06) 100%)}
-    .how-photo-copy{width:min(72%,820px);padding:clamp(24px,3.8vw,48px)}
-    .how-photo-copy .eyebrow{color:#93f6ff;font-size:clamp(11px,1.3vw,14px);margin:0 0 16px}
-    .how-photo-copy h1{font-family:OVRHeroPoppins,'Poppins',var(--font-display),sans-serif;font-size:clamp(34px,3.7vw,54px);font-weight:700;line-height:1.12;letter-spacing:-.035em;color:#fff;text-wrap:balance;margin:0 0 clamp(12px,1.5vw,22px)}
-    .how-photo-copy .hero-lead{font-size:clamp(15px,1.55vw,19px);line-height:1.55;color:#fff;margin:0;max-width:44ch}
-    @media(max-width:850px) and (min-width:681px){.how-photo-copy{width:80%;padding:32px}.how-photo-copy h1{font-size:clamp(32px,4vw,42px)}}
-    @media(max-width:680px){.how-photo-hero{width:calc(100% - 16px);min-height:390px;aspect-ratio:960/1050;border-radius:13px;align-items:end}.how-photo-hero::before{background:linear-gradient(0deg,rgba(17,9,38,.97) 0%,rgba(17,9,38,.87) 40%,rgba(17,9,38,.76) 65%,rgba(17,9,38,.09) 100%)}.how-photo-copy{width:100%;padding:26px 20px 30px}.how-photo-copy .eyebrow{margin-bottom:10px}.how-photo-copy h1{font-size:clamp(27px,7vw,41px);line-height:1.15;letter-spacing:-.025em}.how-photo-copy .hero-lead{font-size:15px;line-height:1.5}}
-  </style>
+  <link rel="stylesheet" href="/assets/ovr-fonctionnement-editorial.css?v=1">
 
   <script src="script.js" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Comment ça marche ? | On Vous Ramène – Voiturier à Clermont-Ferrand","description":"Découvrez comment réserver un voiturier On Vous Ramène (OVR) à Clermont-Ferrand : estimation, réservation myOVR, prise en charge et retour dans votre propre voiture.","url":"https://onvousramene.com/fonctionnement","about":{"@type":"Service","name":"Raccompagnement dans son véhicule personnel par un voiturier OVR","provider":{"@type":"Organization","name":"On Vous Ramène","alternateName":"OVR","url":"https://onvousramene.com/"}}}</script>
 </head>
-<body>
+<body class="ovr-how-page">
   <div class="cursor-glow" aria-hidden="true"></div>
   <div class="site-shell">
     <header class="site-header">
@@ -43,52 +32,101 @@
     </header>
 
     <main>
-      <section class="page-wrap how-photo-hero" aria-labelledby="how-photo-title">
-        <picture aria-hidden="true">
-          <source media="(max-width: 680px)" srcset="assets/ovr-fonctionnement-hero-mobile.webp?v=2" width="960" height="1050">
-          <img src="assets/ovr-fonctionnement-hero-desktop.webp?v=2" width="1800" height="740" alt="" fetchpriority="high">
-        </picture>
-        <!-- Photo d’illustration : cottonbro studio / Pexels, photo 4606345 ; https://www.pexels.com/photo/man-in-white-dress-shirt-sitting-on-car-seat-4606345/ ; licence https://www.pexels.com/license/ -->
-        <div class="how-photo-copy">
+      <section class="page-wrap ovr-how-hero" aria-labelledby="how-photo-title">
+        <img class="ovr-how-hero-photo" src="/assets/myovr-service-voiture.webp" alt="" width="1000" height="667" fetchpriority="high" decoding="async">
+        <div class="ovr-how-hero-copy">
           <p class="eyebrow"><span></span> COMMENT ÇA MARCHE</p>
-          <h1 id="how-photo-title">Quatre étapes pour rentrer chez vous avec votre voiture en toute sécurité</h1>
-          <p class="hero-lead">Un chauffeur OVR conduit votre véhicule personnel et vous raccompagne à destination. Voici comment se déroule le service, de la réservation au retour du chauffeur.</p>
+          <h1 id="how-photo-title">Votre voiture. <span>Votre retour, en quatre étapes.</span></h1>
+          <p class="hero-lead">On Vous Ramène (OVR) vous propose un voiturier qui vient vous chercher à l’adresse de votre choix, conduit votre propre voiture et vous ramène à destination. Vous profitez du trajet côté passager.</p>
         </div>
       </section>
 
-      <section class="page-section page-wrap how-steps" aria-label="Les quatre étapes du service OVR">
-        <article class="how-step how-step-booking reveal">
-          <div class="how-step-number">01</div>
-          <div class="how-step-content">
-            <p class="eyebrow"><span></span> ÉTAPE 1</p><h2>Effectuer une réservation</h2>
-            <p class="how-step-intro">Choisissez la façon qui vous convient pour organiser votre course OVR.</p>
-            <div class="how-booking-options">
-              <section class="how-option"><span class="how-option-tag">OPTION A</span><h3>Depuis My OVR</h3><p>Connectez-vous à votre espace personnel et renseignez les informations de votre course. Votre demande est transmise automatiquement.</p><p class="how-highlight">Pour le grand public, réservez au minimum 2 heures à l’avance.</p><a class="button button-primary" href="espace-personnel.html">Accéder à My OVR <span aria-hidden="true">↗</span></a></section>
-              <section class="how-option"><span class="how-option-tag">OPTION B</span><h3>Par WhatsApp</h3><p>Posez vos questions et obtenez des informations sur les démarches de réservation. Une personne de l’équipe OVR échange avec vous et recueille les renseignements nécessaires.</p><a class="button button-quiet how-whatsapp-button" href="https://wa.me/message/AFZCT7KP6PD4C1" target="_blank" rel="noopener noreferrer">Contacter OVR sur WhatsApp <span aria-hidden="true">↗</span></a></section>
+      <section class="page-section page-wrap ovr-how-process" aria-labelledby="how-steps-title">
+        <div class="ovr-how-section-intro">
+          <p class="eyebrow"><span></span> LES QUATRE ÉTAPES</p>
+          <h2 id="how-steps-title">Organisez votre retour, simplement.</h2>
+          <p>Depuis votre estimation jusqu’au retour de votre voiturier, découvrez le déroulement d’une course avec OVR à Clermont-Ferrand et dans les environs.</p>
+        </div>
+        <div class="ovr-how-steps">
+          <article class="ovr-how-step ovr-how-step-booking" aria-labelledby="how-step-1">
+            <div class="ovr-how-step-copy">
+              <div class="ovr-how-step-label"><span class="ovr-how-step-index" aria-hidden="true">01</span><span>ÉTAPE 1</span></div>
+              <h3 id="how-step-1">Estimez et réservez sur myOVR.</h3>
+              <p>Indiquez votre adresse de départ et votre destination dans notre estimateur pour connaître le tarif et la durée estimée de votre retour. Créez votre compte personnel ou connectez-vous à votre espace myOVR pour envoyer votre demande de réservation.</p>
+              <p>Renseignez le jour et l’heure de prise en charge souhaités. Une fois votre demande confirmée et un voiturier attribué, vous retrouvez les renseignements utiles à votre course dans votre espace personnel.</p>
+              <div class="ovr-how-tip"><strong>Anticipez votre retour.</strong> Pour le grand public, la demande doit être effectuée au minimum deux heures à l’avance.</div>
             </div>
-          </div>
-        </article>
-
-        <article class="how-step how-step-meet reveal">
-          <div class="how-step-number">02</div>
-          <div class="how-step-content"><p class="eyebrow"><span></span> ÉTAPE 2</p><h2>Rendez-vous avec le chauffeur</h2><p>Une fois la réservation confirmée, le chauffeur OVR vous rejoint à l’endroit convenu.</p><div class="how-note"><strong>Pour repartir en autonomie</strong><span>Le chauffeur peut venir avec une trottinette électrique pliable ou un vélo électrique pliable. Lors d’une réservation sur My OVR, vous pouvez indiquer si vous autorisez cette possibilité.</span></div></div>
-          <figure class="how-step-visual how-keys-visual"><img src="assets/quokka-remise-cles.png" alt="Illustration OVR de la remise des clés" width="760" height="1140" loading="lazy"><figcaption>La prise en charge se fait au point convenu.</figcaption></figure>
-        </article>
-
-        <article class="how-step how-step-drive reveal">
-          <div class="how-step-number">03</div>
-          <div class="how-step-content"><p class="eyebrow"><span></span> ÉTAPE 3</p><h2>Retour à domicile dans votre véhicule</h2><p>Votre chauffeur prend le volant de votre voiture personnelle et vous raccompagne jusqu’à votre domicile.</p><div class="how-highlight-banner"><span aria-hidden="true">OVR</span><strong>Vous rentrez chez vous avec votre propre véhicule, conduit par un chauffeur OVR.</strong></div></div>
-          <figure class="how-step-visual how-driving-visual"><img src="assets/fond-ovr-sans-texte.png" alt="Un chauffeur OVR conduit le véhicule personnel de sa cliente" loading="lazy"><figcaption>Votre voiture reste le véhicule de votre retour.</figcaption></figure>
-        </article>
-
-        <article class="how-step how-step-return reveal">
-          <div class="how-step-number">04</div>
-          <div class="how-step-content"><p class="eyebrow"><span></span> ÉTAPE 4</p><h2>Le chauffeur repart en autonomie</h2><p>Après vous avoir raccompagné, le chauffeur déplie son vélo ou sa trottinette électrique, ou une navette d’entreprise vient le récupérer.</p><div class="how-note"><strong>Vous n’avez rien à organiser</strong><span>OVR prévoit le dispositif et gère le retour du chauffeur. Aucune démarche supplémentaire n’est nécessaire de votre côté.</span></div></div>
-          <div class="how-return-visual" aria-label="Deux solutions de retour du chauffeur : vélo ou navette"><div class="how-return-choice"><span aria-hidden="true">↗</span><strong>Vélo ou trottinette pliable</strong><small>Le chauffeur repart en autonomie.</small></div><div class="how-return-choice"><span aria-hidden="true">↗</span><strong>Navette d’entreprise</strong><small>Une navette vient récupérer le chauffeur.</small></div></div>
-        </article>
+            <aside class="ovr-how-booking-panel">
+              <img class="ovr-how-myovr-logo" src="/assets/myovr_logo_grandpublic.png" alt="myOVR – votre espace personnel" width="2079" height="693" loading="lazy" decoding="async">
+              <h4>Votre espace personnel</h4>
+              <p>Préparez votre trajet, commandez votre voiturier et retrouvez vos réservations.</p>
+              <a class="button button-primary" href="espace-personnel.html">Accéder à myOVR <span aria-hidden="true">↗</span></a>
+              <a class="ovr-how-secondary-link" href="/#estimateur-course">Estimer mon trajet <span aria-hidden="true">↗</span></a>
+            </aside>
+            <div class="ovr-how-assistance">
+              <p><strong>Une question avant de réserver ?</strong> Notre équipe vous renseigne aussi sur WhatsApp. La réservation s’effectue directement dans myOVR.</p>
+              <a href="https://wa.me/message/AFZCT7KP6PD4C1" target="_blank" rel="noopener noreferrer">Contacter OVR sur WhatsApp <span aria-hidden="true">↗</span></a>
+            </div>
+          </article>
+          <article class="ovr-how-step" aria-labelledby="how-step-2">
+            <div class="ovr-how-step-copy">
+              <div class="ovr-how-step-label"><span class="ovr-how-step-index" aria-hidden="true">02</span><span>ÉTAPE 2</span></div>
+              <h3 id="how-step-2">Votre voiturier vous rejoint.</h3>
+              <p>À l’heure convenue, votre chauffeur OVR vient à l’adresse de départ indiquée dans votre réservation. Ce peut être un restaurant, un bar, un hôtel, un lieu de réception ou le domicile de vos proches.</p>
+              <p>Vous lui remettez les clés de votre voiture personnelle. Il effectue les vérifications prévues pour la prise en charge de votre véhicule. Si nécessaire, il peut vous contacter pour convenir du point précis de rendez-vous.</p>
+            </div>
+            <figure class="ovr-how-step-photo"><img src="/assets/ovr-event-cles.webp" alt="Remise des clés d’une voiture au voiturier" width="704" height="440" loading="lazy" decoding="async"></figure>
+          </article>
+          <article class="ovr-how-step" aria-labelledby="how-step-3">
+            <div class="ovr-how-step-copy">
+              <div class="ovr-how-step-label"><span class="ovr-how-step-index" aria-hidden="true">03</span><span>ÉTAPE 3</span></div>
+              <h3 id="how-step-3">Vous rentrez dans votre propre voiture.</h3>
+              <p>Votre voiturier prend le volant de votre véhicule et vous conduit à destination. Vous êtes côté passager, avec votre voiture et vos affaires, sans avoir à conduire.</p>
+              <p>Contrairement à un taxi ou à un VTC, vous n’avez pas besoin de laisser votre véhicule sur place et d’organiser un second déplacement pour le récupérer le lendemain.</p>
+              <div class="ovr-how-tip"><strong>Votre retour avec OVR&nbsp;:</strong> les courses sont couvertes par la RC professionnelle OVR du point A au point B.</div>
+            </div>
+            <figure class="ovr-how-step-photo"><img src="/assets/myovr-service-avec-client.webp" alt="Un voiturier conduit la voiture personnelle de sa cliente" width="1000" height="667" loading="lazy" decoding="async"></figure>
+          </article>
+          <article class="ovr-how-step ovr-how-step-end" aria-labelledby="how-step-4">
+            <div class="ovr-how-step-copy">
+              <div class="ovr-how-step-label"><span class="ovr-how-step-index" aria-hidden="true">04</span><span>ÉTAPE 4</span></div>
+              <h3 id="how-step-4">OVR s’occupe du retour du chauffeur.</h3>
+              <p>À votre arrivée, votre chauffeur vous restitue les clés de votre véhicule. Votre voiture reste avec vous, à destination.</p>
+              <p>À la fin de votre course, une navette de l’entreprise On Vous Ramène vient récupérer votre chauffeur. Vous n’avez rien à organiser de votre côté.</p>
+            </div>
+            <aside class="ovr-how-finish-panel">
+              <div class="ovr-how-finish-kicker">VOTRE RETOUR, TOUT SIMPLEMENT</div>
+              <strong>Votre voiture vous attend déjà chez vous.</strong>
+              <p>OVR organise la suite pour son voiturier.</p>
+            </aside>
+          </article>
+        </div>
       </section>
 
-      <section class="page-cta page-wrap"><div><p class="eyebrow"><span></span> PRÊT À ORGANISER VOTRE RETOUR ?</p><h2>Estimez votre course OVR.</h2></div><a class="button button-primary" href="index.html#estimateur-course">Estimer ma course <span aria-hidden="true">↗</span></a></section>
+      <section class="page-section page-wrap ovr-how-editorial" aria-labelledby="how-local-title">
+        <figure><img src="/assets/myovr-occasion-amis.webp" alt="Des amis réunis autour d’une table" width="600" height="320" loading="lazy" decoding="async"></figure>
+        <div><p class="eyebrow"><span></span> OVR · ON VOUS RAMÈNE</p>
+          <h2 id="how-local-title">Un voiturier privé pour vos retours à Clermont-Ferrand.</h2>
+          <p>On Vous Ramène est une solution de raccompagnement dans votre propre voiture après un dîner, un mariage, une soirée entre amis, un événement professionnel ou tout autre déplacement pour lequel vous ne souhaitez pas conduire.</p>
+          <p>Que vous soyez à Clermont-Ferrand, Aubière, Cournon-d’Auvergne, Chamalières, Royat, Gerzat ou Riom, découvrez notre secteur de raccompagnement dans le Puy-de-Dôme et jusqu’à Vichy. Vérifiez les adresses et la durée de votre trajet avant de réserver.</p>
+          <a class="ovr-how-text-link" href="zone.html">Découvrir notre zone d’intervention <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section class="page-section page-wrap ovr-how-faq" aria-labelledby="how-faq-title">
+        <div class="ovr-how-section-intro"><p class="eyebrow"><span></span> QUESTIONS FRÉQUENTES</p><h2 id="how-faq-title">Préparez votre trajet en toute simplicité.</h2></div>
+        <div class="ovr-how-faq-grid">
+          <article><h3>Comment connaître le prix de ma course ?</h3><p>L’estimateur de l’accueil et votre espace myOVR vous permettent de connaître le tarif estimé à partir de votre adresse de départ et de votre destination.</p></article>
+          <article><h3>Puis-je réserver sans compte myOVR ?</h3><p>Non. Les demandes de réservation s’effectuent dans votre espace personnel myOVR. Notre équipe reste disponible sur WhatsApp pour répondre à vos questions.</p></article>
+          <article><h3>Puis-je organiser le retour de mes invités ?</h3><p>Vous préparez un séminaire, une réception ou un événement d’entreprise ? Retrouvez nos <a href="professionnels.html">solutions de raccompagnement pour les professionnels</a> et les organisateurs d’événements.</p></article>
+          <article><h3>Jusqu’où intervient On Vous Ramène ?</h3><p>OVR intervient autour de Clermont-Ferrand et dans les environs, pour des trajets dont les adresses de départ et d’arrivée sont situées en Auvergne-Rhône-Alpes et dont la durée estimée est inférieure à 50 minutes. <a href="zone.html">Consultez notre zone.</a></p></article>
+        </div>
+      </section>
+
+      <section class="page-section page-wrap ovr-how-cta" aria-labelledby="how-cta-title">
+        <div><p class="eyebrow"><span></span> PRÊT À ORGANISER VOTRE RETOUR ?</p><h2 id="how-cta-title">Votre prochain trajet avec OVR.</h2><p>Découvrez le tarif et la durée estimée de votre course.</p></div>
+        <a class="button button-primary" href="/#estimateur-course">Estimer mon trajet <span aria-hidden="true">↗</span></a>
+      </section>
     </main>
 
     <footer class="site-footer"><a class="footer-brand" href="index.html" aria-label="OVR, retour à l’accueil"><img src="assets/logo-ovr-transparent.png" alt="OVR — On Vous Ramène" width="1665" height="945"></a><nav class="footer-nav" aria-label="Navigation de pied de page"><a href="professionnels.html">Professionnels</a><a href="devenir-voiturier.html">Devenir chauffeur</a><a href="mentions-legales.html">Mentions légales</a><a href="guide-retour-soiree.html">Conseils pour rentrer après une soirée</a></nav><small>© <span id="year">2026</span> OVR — On Vous Ramène</small></footer>

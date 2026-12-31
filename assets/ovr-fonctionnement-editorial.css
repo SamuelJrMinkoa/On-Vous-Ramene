@@ -1,0 +1,66 @@
+@font-face{font-family:OVRHowPoppins;src:url('/assets/myovr-bienvenue-poppins-bold.woff') format('woff');font-weight:700;font-display:swap}
+body.ovr-how-page{color:#102640;background:#fff;background-image:radial-gradient(ellipse at 90% 3%,#c9e4ff 0,rgba(222,240,255,.6) 26%,transparent 52%),linear-gradient(167deg,#eaf5ff 0,#fff 34%,#f7fbff 78%,#e8f4ff 100%);background-attachment:scroll;background-size:cover;background-repeat:no-repeat}
+.ovr-how-page .cursor-glow{display:none}
+.ovr-how-page .site-header{background:rgba(12,33,58,.97);border-bottom-color:#214769}
+.ovr-how-page .site-footer{background:#eaf4ff;border-top:1px solid #d6e6f6}
+.ovr-how-page .site-footer small,.ovr-how-page .footer-nav a{color:#253c55}
+.ovr-how-page main .eyebrow{color:#125da5}
+.ovr-how-page main .eyebrow>span{background:linear-gradient(90deg,#2276cb,transparent);box-shadow:none}
+.ovr-how-page main h2,.ovr-how-page main h3,.ovr-how-page main h4{font-family:OVRHowPoppins,var(--font-display),sans-serif;letter-spacing:-.032em;line-height:1.15;color:#0b274a}
+.ovr-how-page main h2{font-size:clamp(1.7rem,3.8vw,3rem);margin:0 0 15px}
+.ovr-how-page main p:not(.eyebrow){color:#385571;line-height:1.75;font-size:clamp(1rem,1.4vw,1.14rem)}
+.ovr-how-hero{position:relative;isolation:isolate;display:grid;align-content:center;min-height:clamp(460px,40vw,575px);width:min(1320px,calc(100% - 32px));max-width:1320px;margin-block:8px clamp(20px,4vw,47px);overflow:hidden;border-radius:20px;border:1px solid #806da060;background:#0b1e3a;color:#fff;padding:clamp(32px,5vw,76px)}
+.ovr-how-hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 54%;z-index:-3}
+.ovr-how-hero::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(11,30,58,.96) 0%,rgba(16,39,70,.9) 33%,rgba(23,47,75,.55) 57%,rgba(25,41,60,.08) 100%),linear-gradient(0deg,#101d32a8 0%,transparent 35%)}
+.ovr-how-hero-copy{max-width:800px;min-width:0}
+.ovr-how-page .ovr-how-hero-copy .eyebrow{color:#a7efff;margin:0 0 16px}
+.ovr-how-hero-copy h1{font-family:OVRHowPoppins,var(--font-display),sans-serif;font-size:clamp(2.7rem,5vw,4.7rem);font-weight:700;line-height:1.04;letter-spacing:-.04em;color:#fff;margin:0 0 19px;text-wrap:balance}
+.ovr-how-hero-copy h1 span{color:#6eebf3}
+.ovr-how-page .ovr-how-hero-copy .hero-lead{max-width:605px;font-size:clamp(1rem,1.52vw,1.2rem);line-height:1.58;margin:0;color:#fff}
+.ovr-how-section-intro{max-width:930px;margin:0 0 30px}
+.ovr-how-section-intro p:last-child{margin:0}
+.ovr-how-steps{display:grid;gap:22px}
+.ovr-how-step{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.85fr);gap:clamp(24px,4vw,48px);align-items:center;background:#fff;padding:clamp(23px,4vw,38px);border:1px solid #d6e6f6;border-radius:20px;box-shadow:0 12px 30px rgba(11,47,90,.075);overflow:hidden}
+.ovr-how-step-copy{min-width:0}
+.ovr-how-step-label{display:flex;align-items:center;gap:15px;color:#1162b0;font-weight:800;font-size:1rem;letter-spacing:.08em;margin-bottom:16px}
+.ovr-how-step-index{font-family:OVRHowPoppins,var(--font-display),sans-serif;font-size:clamp(2.9rem,6vw,4.65rem);font-weight:700;line-height:.95;letter-spacing:-.055em}
+.ovr-how-step h3{font-size:clamp(1.45rem,3vw,2.45rem);margin:0 0 13px}
+.ovr-how-step p{margin:0 0 12px}
+.ovr-how-step-copy p:last-child{margin:0}
+.ovr-how-tip{margin-top:19px;padding:15px 18px;font-size:clamp(.96rem,1.35vw,1.05rem);line-height:1.65;color:#254b73;background:#eaf5ff;border-left:4px solid #3383d3;border-radius:0 12px 12px 0}
+.ovr-how-tip strong{color:#0b4f91}
+.ovr-how-booking-panel{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:13px;padding:26px 24px;background:linear-gradient(145deg,#f6fbff,#eaf4ff);border:1px solid #d6e6f6;border-radius:17px}
+.ovr-how-booking-panel .ovr-how-myovr-logo{display:block;width:min(230px,100%);height:auto;filter:drop-shadow(0 4px 8px #afc9e1a0);margin:2px 0 3px}
+.ovr-how-booking-panel h4{font-size:clamp(1.15rem,2vw,1.5rem);margin:0}
+.ovr-how-booking-panel p{margin:0}
+.ovr-how-booking-panel .button{width:100%;justify-content:center;min-height:52px;font-size:1rem;background:linear-gradient(115deg,#1268ba,#0b4c91);color:#fff;border-color:#0f5aa4}
+.ovr-how-secondary-link,.ovr-how-assistance a,.ovr-how-text-link,.ovr-how-faq a{color:#0b56a2;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.ovr-how-assistance{display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:25px;border-top:1px solid #d6e6f6;padding-top:20px}
+.ovr-how-assistance p{margin:0;max-width:680px}
+.ovr-how-assistance a{flex:0 0 auto}
+.ovr-how-step-photo,.ovr-how-editorial figure{margin:0;min-width:0;overflow:hidden;border-radius:17px}
+.ovr-how-step-photo img,.ovr-how-editorial figure img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.ovr-how-finish-panel{padding:clamp(24px,4vw,40px);border-radius:17px;background:linear-gradient(140deg,#0b2f59,#164878);color:#fff}
+.ovr-how-finish-kicker{font-size:.73rem;font-weight:800;letter-spacing:.12em;color:#a4ecff;margin-bottom:16px}
+.ovr-how-finish-panel>strong{display:block;font-family:OVRHowPoppins,var(--font-display),sans-serif;font-size:clamp(1.65rem,3.2vw,2.75rem);letter-spacing:-.035em;line-height:1.15;color:white;margin-bottom:16px}
+.ovr-how-page .ovr-how-finish-panel p{color:#e8f5ff}
+.ovr-how-editorial{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:clamp(22px,5vw,54px)}
+.ovr-how-editorial figure{box-shadow:0 12px 30px rgba(11,47,90,.10)}
+.ovr-how-editorial figure img{aspect-ratio:4/3}
+.ovr-how-editorial p{margin:0 0 15px}
+.ovr-how-faq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.ovr-how-faq-grid article{padding:clamp(20px,3vw,26px);background:#fff;border:1px solid #d6e6f6;border-radius:17px;box-shadow:0 12px 30px rgba(11,47,90,.075)}
+.ovr-how-faq-grid h3{font-size:clamp(1.15rem,2.1vw,1.45rem);line-height:1.25;margin:0 0 10px}
+.ovr-how-faq-grid p{margin:0}
+.ovr-how-cta{display:flex;align-items:center;justify-content:space-between;gap:26px;padding:clamp(24px,4vw,42px);border-radius:20px;background:linear-gradient(120deg,#0b2f59,#164878);border:1px solid #376fa5;margin-block:30px 48px}
+.ovr-how-page .ovr-how-cta .eyebrow{color:#a4ecff}
+.ovr-how-page .ovr-how-cta h2,.ovr-how-page .ovr-how-cta p{color:#fff}
+.ovr-how-page .ovr-how-cta p:last-child{margin:0}
+.ovr-how-page .ovr-how-cta .button{flex:0 0 auto;min-height:54px;font-size:1rem;text-align:center;color:#103258;background:#fff}
+@media(max-width:850px){.ovr-how-assistance{align-items:flex-start;flex-direction:column;gap:12px}.ovr-how-step{gap:24px}}
+@media(max-width:680px){.ovr-how-hero{width:calc(100% - 16px);min-height:0;padding:40px 22px 176px;border-radius:13px}.ovr-how-hero-photo{object-position:55% 60%}.ovr-how-hero::before{background:linear-gradient(180deg,#0d2548f5 0%,#102744e3 38%,#10274468 65%,#10274415 80%,#102744d9 100%)}.ovr-how-hero-copy h1{font-size:clamp(2rem,8vw,3rem);text-wrap:initial}.ovr-how-page .ovr-how-hero-copy .hero-lead{font-size:1rem}.ovr-how-step{grid-template-columns:1fr;padding:22px 19px;gap:20px}.ovr-how-step-photo img,.ovr-how-editorial figure img{aspect-ratio:16/10}.ovr-how-booking-panel{padding:20px 16px}.ovr-how-step-label{margin-bottom:14px}.ovr-how-step-label span:last-child{font-size:.86rem}.ovr-how-editorial,.ovr-how-faq-grid{grid-template-columns:1fr}.ovr-how-cta{align-items:flex-start;flex-direction:column;gap:18px}.ovr-how-cta .button{width:100%}.ovr-how-section-intro{margin-bottom:22px}.ovr-how-steps{gap:15px}}
+@media(max-width:360px){.ovr-how-hero{padding-inline:17px}.ovr-how-hero-copy h1{font-size:1.95rem}.ovr-how-step{padding-inline:16px}}
+
+.ovr-how-booking-panel .button span{color:#fff}
+.ovr-how-page main .ovr-how-finish-panel p:not(.eyebrow){color:#e8f5ff}
+.ovr-how-page main .ovr-how-cta p:not(.eyebrow){color:#e8f5ff}
