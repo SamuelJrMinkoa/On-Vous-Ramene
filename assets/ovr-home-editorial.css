@@ -1,0 +1,60 @@
+/* OVR homepage editorial sections: scoped to the content below the estimator. */
+@font-face{font-family:OVRHomePoppins;src:url('/assets/myovr-bienvenue-poppins-bold.woff') format('woff');font-weight:700;font-display:swap}
+.ovr-home-editorial{position:relative;isolation:isolate;width:min(1390px,calc(100% - 32px));margin:clamp(30px,5vw,58px) auto clamp(40px,6vw,75px);padding:clamp(35px,5.2vw,75px) 0;border:1px solid #d8e7f5;border-radius:28px;background:radial-gradient(ellipse at 100% 0,#d3eaff 0,transparent 40%),linear-gradient(163deg,#edf7ff 0%,#fff 35%,#f3f8ff 69%,#e6f2ff 100%);color:#132b4a;box-shadow:0 24px 65px #100a3929}
+.ovr-home-editorial .page-wrap{width:min(1180px,calc(100% - 64px));max-width:none;margin-inline:auto;min-width:0}
+.ovr-home-editorial h2,.ovr-home-editorial h3{font-family:OVRHomePoppins,var(--font-display),sans-serif;font-weight:700;letter-spacing:-.042em;line-height:1.13;color:#10274b}
+.ovr-home-editorial h2{font-size:clamp(1.85rem,3.7vw,3rem);margin:0}
+.ovr-home-editorial h3{font-size:clamp(1.18rem,1.78vw,1.55rem);margin:0 0 11px}
+.ovr-home-editorial p:not(.eyebrow){font-size:clamp(1rem,1.23vw,1.1rem);line-height:1.65;color:#3c5571}
+.ovr-home-editorial .eyebrow{margin-bottom:10px;color:#175d9f;font-size:.73rem;letter-spacing:.12em}
+.ovr-home-editorial .eyebrow>span{background:linear-gradient(90deg,#287ac1,transparent);box-shadow:none}
+.ovr-home-editorial-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin:0 0 clamp(22px,3vw,32px)}
+.ovr-home-editorial-heading>div{min-width:0}
+.ovr-home-editorial-heading>p{max-width:400px;margin:0}
+.ovr-home-story-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.ovr-home-story-card,.ovr-home-article{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #d6e4f3;border-radius:19px;overflow:hidden;box-shadow:0 10px 27px #173d7110}
+.ovr-home-story-visual{display:grid;place-items:center;overflow:hidden;aspect-ratio:16/10;background:#dbeafa}
+.ovr-home-story-visual>img{display:block;width:100%;height:100%;object-fit:cover}
+.ovr-home-story-visual.ovr-home-booking-visual{position:relative;align-content:center;gap:10px;background:radial-gradient(ellipse at 45% 38%,#fff 0%,#f2faff 35%,#d7e8fa 100%)}
+.ovr-home-booking-visual>img{width:70%;height:auto;max-width:255px;filter:drop-shadow(0 3px 8px #87aacf45)}
+.ovr-home-booking-visual>span{font-weight:700;font-size:clamp(.9rem,1.3vw,1.1rem);color:#394e72}
+.ovr-home-story-copy{padding:22px 22px 25px;flex:1}
+.ovr-home-story-number{display:block;font-family:OVRHomePoppins,var(--font-display),sans-serif;font-size:2.45rem;font-weight:700;letter-spacing:-.07em;line-height:1;color:#1971bd;margin-bottom:12px}
+.ovr-home-story-copy p{margin:0}
+.ovr-home-editorial-link{display:inline-flex;align-items:center;gap:13px;color:#0757a1;text-decoration:none;font-weight:800;font-size:1rem;min-height:44px}
+.ovr-home-editorial-link>span{display:grid;place-items:center;flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:#e3effc;color:#0a5596;font-size:21px;line-height:1;transition:background .2s,color .2s}
+.ovr-home-editorial-link:hover{text-decoration:underline;text-underline-offset:4px;color:#0d4480}
+.ovr-home-editorial-link:hover>span{background:#1769b1;color:#fff}
+.ovr-home-story>.ovr-home-editorial-link{margin-top:16px}
+.ovr-home-questions{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:clamp(25px,5vw,70px);align-items:start;padding:clamp(38px,6vw,70px) 0;margin-block:clamp(34px,5vw,66px);border-top:1px solid #d4e2f0;border-bottom:1px solid #d4e2f0}
+.ovr-home-questions-intro>p:not(.eyebrow){margin:18px 0 15px;max-width:440px}
+.ovr-home-editorial .ovr-home-question-list{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;align-items:start}
+.ovr-home-question-list>.faq-item{padding:0;border:1px solid #cedff0;border-radius:14px;background:#fff;box-shadow:0 4px 14px #143d6b08;color:#10274b;overflow:hidden;transition:border-color .2s,background .2s}
+.ovr-home-question-list>.faq-item:hover{border-color:#9bbfe0}
+.ovr-home-question-list>.faq-item[open]{border-color:#80aee0;background:#f4faff}
+.ovr-home-question-list>.faq-item>summary{display:flex;align-items:center;min-height:68px;padding:16px 61px 16px 20px;line-height:1.45;font-size:clamp(1rem,1.25vw,1.08rem);font-weight:750;color:#142f50}
+.ovr-home-question-list>.faq-item>summary::after{display:grid;place-items:center;right:17px;top:50%;transform:translateY(-50%);width:31px;height:31px;border-radius:50%;background:#e7f1fc;color:#1461ac;font-weight:700;font-size:23px;line-height:1}
+.ovr-home-question-list>.faq-item[open]>summary::after{background:#176bb5;color:#fff}
+.ovr-home-question-list .faq-answer{color:#3c5571;padding:0 20px 20px;line-height:1.65}
+.ovr-home-question-list .faq-answer>p{margin:0 0 9px}
+.ovr-home-question-list .faq-answer>p:last-child{margin-bottom:0}
+.ovr-home-question-list .faq-answer>a{font-size:1rem;font-weight:700;color:#0a5da5;text-decoration:underline;text-underline-offset:3px}
+.ovr-home-question-list summary:focus-visible,.ovr-home-editorial a:focus-visible{outline:3px solid #176bb5;outline-offset:3px;border-radius:6px}
+.ovr-home-question-list summary:focus-visible{outline-offset:-4px}
+.ovr-home-articles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.ovr-home-article-photo{display:block;overflow:hidden;aspect-ratio:16/11;background:#e0edf7;position:relative}
+.ovr-home-article-photo>img{width:100%;height:100%;object-fit:cover;object-position:50% 37%;display:block;transition:transform .4s}
+.ovr-home-article:nth-child(2) .ovr-home-article-photo>img{object-position:50% 38%}
+.ovr-home-article:hover .ovr-home-article-photo>img{transform:scale(1.035)}
+.ovr-home-article-copy{display:flex;flex-direction:column;align-items:flex-start;flex:1;padding:20px 22px 21px}
+.ovr-home-article-brand{display:flex;height:45px;align-items:center;margin-bottom:13px;max-width:100%}
+.ovr-home-article-brand>img{display:block;width:auto;max-width:170px;height:auto;max-height:45px;object-fit:contain;object-position:left center}
+.ovr-home-editorial p.ovr-home-article-kicker{font-size:.71rem;font-weight:800;letter-spacing:.07em;line-height:1.45;color:#1765a6;margin:0 0 9px}
+.ovr-home-article-copy h3{font-size:clamp(1.12rem,1.55vw,1.38rem);line-height:1.3;margin-bottom:17px}
+.ovr-home-article-copy .ovr-home-editorial-link{margin-top:auto}
+@media(max-width:880px){.ovr-home-editorial-heading{align-items:flex-start;flex-direction:column;gap:10px}.ovr-home-editorial-heading>p{max-width:600px}.ovr-home-editorial .page-wrap{width:calc(100% - 40px)}.ovr-home-story-grid,.ovr-home-articles{gap:11px}.ovr-home-story-copy,.ovr-home-article-copy{padding:18px 15px}.ovr-home-questions{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:25px}}
+@media(max-width:700px){.ovr-home-editorial{width:calc(100% - 18px);border-radius:20px;padding:30px 0 34px}.ovr-home-editorial .page-wrap{width:calc(100% - 30px)}.ovr-home-editorial h2{font-size:clamp(1.65rem,6.5vw,2.15rem)}.ovr-home-story-grid,.ovr-home-articles{grid-template-columns:minmax(0,1fr);gap:16px}.ovr-home-story-visual{aspect-ratio:16/8.5}.ovr-home-story-copy,.ovr-home-article-copy{padding:19px}.ovr-home-story-number{font-size:2.05rem;margin-bottom:9px}.ovr-home-questions{grid-template-columns:minmax(0,1fr);gap:21px;margin-block:34px;padding-block:32px}.ovr-home-questions-intro>p:not(.eyebrow){margin:12px 0 5px}.ovr-home-question-list>.faq-item>summary{padding:15px 53px 15px 16px;min-height:66px}.ovr-home-question-list>.faq-item>summary::after{right:13px}.ovr-home-question-list .faq-answer{padding:0 16px 17px}.ovr-home-article-photo{aspect-ratio:16/10}.ovr-home-article-brand{margin-bottom:10px}}
+@media(max-width:360px){.ovr-home-editorial .page-wrap{width:calc(100% - 22px)}.ovr-home-editorial h2{font-size:1.57rem}.ovr-home-story-copy,.ovr-home-article-copy{padding:16px}.ovr-home-question-list>.faq-item>summary{padding-left:13px}}
+@media(prefers-reduced-motion:reduce){.ovr-home-editorial *{transition:none}}
+/* Keep the person in the Connecteur portrait in the crop, on every screen. */
+.ovr-home-article:nth-child(3) .ovr-home-article-photo>img{object-position:50% 3%}
