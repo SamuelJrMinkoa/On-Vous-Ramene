@@ -71,6 +71,7 @@
       distanceMeters: Number.isSafeInteger(r.distance_meters) && r.distance_meters > 0 ? r.distance_meters : null,
       durationSeconds: Number.isSafeInteger(r.duration_seconds) && r.duration_seconds > 0 ? r.duration_seconds : null,
       service: r.service_type === "vehicle_only" ? "Acheminement de véhicule" : r.service_type === "personal_return" ? "Accompagnement d’une personne" : "",
+      keyPickup: r.service_type==="vehicle_only"&&r.state==="accepted"&&["accepted","in_progress"].includes(r.booking_status)?{address:str(r.key_pickup_address,250),contact:str(r.key_pickup_contact,100),phone:str(r.key_pickup_phone,30)}:null,
       state: r.state,
       assignedByAdmin: r.assigned_by_admin === true,
       confirmed: ["accepted","in_progress"].includes(r.booking_status),
@@ -313,6 +314,11 @@
       if(row.completed){result.append(travelFacts(row));return result;} // Read-only, no customer details, links or process actions.
       if (row.confirmationPending) result.append(el("p", "Confirmation client en attente", "driver-request-confirmation"));
       result.append(routeFor(row,!compact),travelFacts(row));const cash=cashNote(row);if(cash)result.append(cash);
+      if(row.keyPickup&&row.keyPickup.contact&&row.keyPickup.address){
+        const keys=el("section","","driver-request-route");keys.append(el("h4","Remise des clés du véhicule"),el("p",row.keyPickup.contact),el("p",row.keyPickup.address));
+        if(row.keyPickup.phone){const dial=row.keyPickup.phone.replace(/[^+0-9]/g,"");if(/^\+?[0-9]{8,15}$/.test(dial)){const call=el("a","Appeler la personne qui remet les clés","driver-request-button driver-request-secondary");call.href="tel:"+dial;keys.append(call);}}
+        if(!compact&&!row.inProgress)keys.append(navigationFor(row.keyPickup.address,"Départ"));result.append(keys);
+      }
       const links = routeUrls(row.origin, row.destination);
       if (links.length && !compact && row.state!=="accepted") {
         const maps = el("details", "", "driver-request-maps");

@@ -34,10 +34,10 @@
   <script src="/assets/ovr-route-coverage.js?v=1" defer></script>
   <script src="route-simulator.js?v=tariff-five-1" defer></script>
   <script src="/assets/myovr-lead-time.js?v=20270102" defer></script>
-  <script src="assets/my-ovr-booking.js?v=capacity-reveillon-2" defer></script>
+  <script src="assets/my-ovr-booking.js?v=vehicle-only-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invitation-style-2">
   <script src="assets/myovr-club-events.js?v=invitation-style-2" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
-  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><link rel="stylesheet" href="assets/myovr-booking-payment-first.css?v=payment-choice-2"><script src="assets/myovr-stripe-checkout.js?v=modal-cash-1" defer></script><link rel="stylesheet" href="assets/myovr-favorite-drivers.css?v=1"><script src="assets/myovr-favorite-drivers.js?v=1" defer></script><script defer src="/assets/ovr-portrait-crop.js?v=1"></script><script src="assets/account-portal.js?v=contact-choice-2" defer></script>
+  <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><link rel="stylesheet" href="assets/myovr-booking-payment-first.css?v=payment-choice-2"><script src="assets/myovr-stripe-checkout.js?v=vehicle-only-1" defer></script><link rel="stylesheet" href="assets/myovr-favorite-drivers.css?v=1"><script src="assets/myovr-favorite-drivers.js?v=1" defer></script><script defer src="/assets/ovr-portrait-crop.js?v=1"></script><script src="assets/account-portal.js?v=contact-choice-2" defer></script>
 <meta property="og:site_name" content="OVR – On Vous Ramène">
 <link rel="stylesheet" href="assets/myovr-saved-cards.css?v=1">
 <link rel="stylesheet" href="assets/myovr-payment-methods.css?v=1"><script src="assets/myovr-payment-methods.js?v=secure-card-1" defer></script><link rel="stylesheet" href="assets/myovr-personal-settings.css?v=profil-questionnaire-3"><link rel="stylesheet" href="assets/myovr-club-rides.css?v=1"><script src="assets/myovr-club-rides.js?v=1" defer></script><link rel="stylesheet" href="/assets/myovr-choice-controls.css?v=1"><link rel="stylesheet" href="/assets/myovr-booking-chauffeur.css?v=confirmed-driver-contact-status-4">
@@ -231,11 +231,11 @@
                         <span class="myovr-service-select" aria-hidden="true"><i></i><span class="myovr-service-select-idle">Sélectionner</span><span class="myovr-service-select-active">Sélectionné</span></span>
                         <span class="myovr-service-photo-copy"><strong>Prise en charge de moi et de ma voiture</strong><small>Votre voiturier conduit votre voiture. Vous voyagez côté passager.</small></span>
                       </label>
-                      <label class="myovr-service-option" aria-disabled="true" style="opacity:.52;cursor:not-allowed">
-                        <input type="radio" name="service_type" value="vehicle_only" disabled>
+                      <label class="myovr-service-option">
+                        <input type="radio" name="service_type" value="vehicle_only">
                         <img src="/assets/myovr-service-voiture.webp" alt="" width="1000" height="667" decoding="async">
                         <span class="myovr-service-select" aria-hidden="true"><i></i><span class="myovr-service-select-idle">Sélectionner</span><span class="myovr-service-select-active">Sélectionné</span></span>
-                        <span class="myovr-service-photo-copy"><strong>Prise en charge de ma voiture uniquement</strong><small>Service temporairement indisponible. Vous pouvez toujours réserver un raccompagnement avec votre voiture.</small></span>
+                        <span class="myovr-service-photo-copy"><strong>Prise en charge de ma voiture uniquement</strong><small>Votre voiturier récupère les clés et conduit votre voiture à destination, sans vous à bord.</small></span>
                       </label>
                     </div>
                     <div class="myovr-form-row"><label>V&eacute;hicule<select name="vehicle_id"><option value="">S&eacute;lectionner un v&eacute;hicule</option></select></label><button type="button" class="myovr-button myovr-button-secondary" data-myovr-view="vehicles">Ajouter un v&eacute;hicule</button></div>
@@ -246,6 +246,7 @@
                       <label>Quelle personne de confiance remettra les clés au chauffeur&nbsp;?
                         <input type="text" name="key_pickup_contact" maxlength="100" placeholder="Prénom et nom" disabled>
                       </label>
+                      <label>Numéro de téléphone de la personne qui remettra les clés<input type="tel" name="key_pickup_phone" maxlength="30" autocomplete="tel" placeholder="Ex. 06 12 34 56 78" disabled><small>Ce numéro permettra au voiturier attribué de joindre cette personne pour récupérer les clés.</small></label>
                     </div>
                     <div class="myovr-form-row myovr-pickup-fields"><label for="myovr-pickup-date">Date de r&eacute;cup&eacute;ration<input id="myovr-pickup-date" name="pickup_date" type="date" required></label><label for="myovr-pickup-time">Heure de r&eacute;cup&eacute;ration<select id="myovr-pickup-time" name="pickup_time" required><option value="">Choisir une heure</option></select></label></div>
                     <p class="myovr-lead-time-note">Pour vous garantir une prise en charge optimale, votre voiturier doit être réservé au minimum <strong data-myovr-lead-time>deux heures</strong> à l'avance.</p><p class="myovr-lead-time-note" data-myovr-lead-notice hidden>Exception réveillon : ce délai est réduit à une heure jusqu’au 1er janvier inclus.</p><p id="myovr-reveillon-capacity-note" class="myovr-lead-time-note" role="status" aria-live="polite" hidden></p>

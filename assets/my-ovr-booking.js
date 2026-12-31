@@ -15,6 +15,8 @@
   const keysSection = form.querySelector('#myovr-keys-address-section');
   const keysAddress = form.elements.key_pickup_address;
   const keysContact = form.elements.key_pickup_contact;
+  const keysPhone = form.elements.key_pickup_phone;
+  const validKeysPhone = () => /^[+0-9(). -]+$/.test(keysPhone?.value.trim() || '') && (keysPhone.value.match(/[0-9]/g)||[]).length >= 8 && (keysPhone.value.match(/[0-9]/g)||[]).length <= 15;
   // These values are enforced by the already deployed consent RPC.
   const TERMS_VERSION = 'cgv-ovr-experimentation-2026-11-v1';
   const PRIVACY_VERSION = 'privacy-ovr-2026-12-v1';
@@ -58,7 +60,7 @@
   let stripeAvailable = false, stripeChecked = false;
   const onlineState = form.querySelector('[data-myovr-online-state]');
   const onlineRefresh = form.querySelector('[data-myovr-online-refresh]');
-  function hasPriceForStripe() { const cents=points?.quote?.amountCents;return serviceType()==='personal_return'&&Number.isInteger(cents)&&cents>=50; }
+  function hasPriceForStripe() { const cents=points?.quote?.amountCents;return ['personal_return','vehicle_only'].includes(serviceType())&&Number.isInteger(cents)&&cents>=50; }
   const paymentChoiceReady=()=>hasPriceForStripe()&&(selectedPayment()==='online_card'?stripeAvailable:selectedPayment()==='cash_on_site');
   function refreshOnlineOption() {
     if (!onlineOption || !onlineInput) return;
@@ -179,7 +181,7 @@
     const recap=form.querySelector('[data-booking-payment-recap]');if(recap)recap.textContent=payingCash()?'Votre demande sera transmise à OVR. Vous paierez en espèces lors de la prise en charge, après confirmation de votre chauffeur.':'Votre demande sera transmise à OVR après confirmation du paiement. Elle restera soumise à l’attribution d’un chauffeur.';
     const price = points?.quote?.label || document.getElementById('myovr-route-price')?.textContent?.trim() || 'À calculer';
     const entries = [['Prise en charge', chosen.origin?.label || 'À renseigner'], ['Destination', chosen.destination?.label || 'À renseigner'], ['Date et heure', pickup ? pickup.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) : 'À renseigner'], ['Durée et distance estimées', points ? `${Math.ceil(points.duration / 60)} min · ${(points.distance / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km` : 'À calculer'], ['Véhicule', vehicle ? [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') || vehicle.label : 'À sélectionner'], ['Tarif total', price], ['Moyen de paiement', methodLabel]];
-    if (serviceType() === 'vehicle_only') entries.splice(2, 0, ['Adresse de récupération des clés', keysAddress?.value.trim() || 'À renseigner'], ['Personne qui remettra les clés', keysContact?.value.trim() || 'À renseigner']);
+    if (serviceType() === 'vehicle_only') entries.splice(2, 0, ['Adresse de récupération des clés', keysAddress?.value.trim() || 'À renseigner'], ['Personne qui remettra les clés', keysContact?.value.trim() || 'À renseigner'], ['Téléphone de remise des clés',keysPhone?.value.trim() || 'À renseigner']);
     list.replaceChildren(...entries.map(([label, value]) => { const dt=document.createElement('dt'); dt.textContent=label; const dd=document.createElement('dd'); dd.textContent=value; return [dt,dd]; }).flat());
   }
   function updateSubmitPrice() {
@@ -213,8 +215,9 @@
       [!points, tripLink, 'L’itinéraire est en cours de calcul ou indisponible. Vérifiez le trajet dans l’accueil.'],
       [!vehicles.length, form.querySelector('[data-myovr-view="vehicles"]'), 'Ajoutez d’abord un véhicule dans « Mes véhicules ».'],
       [!form.elements.vehicle_id.value, form.elements.vehicle_id, 'Sélectionnez le véhicule qui sera pris en charge.'],
-      [serviceType() === 'vehicle_only' && !keysAddress?.value.trim(), keysAddress, 'Indiquez à quelle adresse récupérer les clés de la voiture.'],
-      [serviceType() === 'vehicle_only' && !keysContact?.value.trim(), keysContact, 'Indiquez qui remettra les clés au chauffeur.'],
+      [serviceType() === 'vehicle_only' && (keysAddress?.value.trim().length || 0) < 4, keysAddress, 'Indiquez à quelle adresse récupérer les clés de la voiture.'],
+      [serviceType() === 'vehicle_only' && (keysContact?.value.trim().length || 0) < 2, keysContact, 'Indiquez qui remettra les clés au chauffeur.'],
+      [serviceType() === 'vehicle_only' && !validKeysPhone(), keysPhone, 'Indiquez un numéro de téléphone valide pour la remise des clés.'],
       [!form.elements.pickup_date.value, form.elements.pickup_date, 'Choisissez une date de récupération.'],
       [!form.elements.pickup_time.value, form.elements.pickup_time, 'Choisissez une heure de récupération.'],
       [!form.elements.terms_accepted.checked, form.elements.terms_accepted, 'Acceptez les Conditions générales de vente pour continuer.'],
@@ -504,7 +507,7 @@
       if (sequence !== routeSequence) return;
       await window.OVR_ROUTE_PRICING?.load?.();
       if (sequence !== routeSequence) return;
-      const quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(duration) : null;
+      const quote = ['personal_return','vehicle_only'].includes(serviceType()) ? window.OVR_ROUTE_PRICING?.getQuote(duration) : null;
       points = { origin: chosen.origin, destination: chosen.destination, geometry: { type: 'LineString', coordinates }, duration, distance, quote, quoteReady: true };
       tryDrawRoute(points);
       document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
@@ -654,7 +657,7 @@
       const duration = trip.durationSeconds;
       await window.OVR_ROUTE_PRICING?.load?.();
       if (sequence !== routeSequence) return true;
-      const quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(duration) : null;
+      const quote = ['personal_return','vehicle_only'].includes(serviceType()) ? window.OVR_ROUTE_PRICING?.getQuote(duration) : null;
       points = { origin: chosen.origin, destination: chosen.destination, geometry: trip.routeGeometry, duration, distance: trip.distanceMeters, quote, quoteReady: true };
       tryDrawRoute(points);
       document.getElementById('myovr-route-price').textContent = quote?.label || 'Tarif à confirmer';
@@ -673,7 +676,7 @@
   function setServiceSelection() {
     const vehicleOnly = serviceType() === 'vehicle_only';
     if (keysSection) keysSection.hidden = !vehicleOnly;
-    for (const field of [keysAddress, keysContact]) if (field) { field.required = vehicleOnly; field.disabled = !vehicleOnly; }
+    for (const field of [keysAddress, keysContact, keysPhone]) if (field) { field.required = vehicleOnly; field.disabled = !vehicleOnly; }
     form.querySelectorAll('.myovr-service-option').forEach((card) => card.classList.toggle('is-selected', card.querySelector('input').checked));
   }
   function subscribeBookings() {
@@ -688,8 +691,9 @@
   setServiceSelection();
   keysAddress?.addEventListener('input', updateSubmitState);
   keysContact?.addEventListener('input', updateSubmitState);
+  keysPhone?.addEventListener('input', updateSubmitState);
   form.querySelector('[data-myovr-geolocate]')?.addEventListener('click', useCurrentLocation);
-  form.querySelectorAll('[name="service_type"]').forEach((input) => input.addEventListener('change', () => { confirmedQuoteCents = null; setServiceSelection(); if (points) { points.quote = serviceType() === 'personal_return' ? window.OVR_ROUTE_PRICING?.getQuote(points.duration) : null; document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif à confirmer'; } updateSubmitState(); }));
+  form.querySelectorAll('[name="service_type"]').forEach((input) => input.addEventListener('change', () => { confirmedQuoteCents = null; setServiceSelection(); if (points) { points.quote = ['personal_return','vehicle_only'].includes(serviceType()) ? window.OVR_ROUTE_PRICING?.getQuote(points.duration) : null; document.getElementById('myovr-route-price').textContent = points.quote?.label || 'Tarif à confirmer'; } updateSubmitState(); }));
   const pickupDateInput = form.elements.pickup_date;
   const pickupDateLabel = pickupDateInput.closest('label');
   if (pickupDateLabel && !pickupDateLabel.querySelector('[data-open-date-picker]')) {
@@ -746,7 +750,7 @@
       if (!serverQuote?.eligible) throw new Error('Cette course n\u2019est pas \u00e9ligible au service OVR. Modifiez votre trajet.');
       const serverPriceCents = Number.isFinite(serverQuote.estimated_price_cents) ? serverQuote.estimated_price_cents : null;
       const shownPriceCents = Number.isFinite(points.quote?.amountCents) ? points.quote.amountCents : null;
-      if (selectedService === 'personal_return' && serverPriceCents !== shownPriceCents && confirmedQuoteCents !== serverPriceCents) {
+      if (['personal_return','vehicle_only'].includes(selectedService) && serverPriceCents !== shownPriceCents && confirmedQuoteCents !== serverPriceCents) {
         confirmedQuoteCents = serverPriceCents;
         points.quote = serverPriceCents === null ? null : {
           amountCents: serverPriceCents,
@@ -757,8 +761,8 @@
         note('Le tarif affiché a été actualisé par OVR. Vérifiez-le puis confirmez de nouveau votre choix.',true);
         return;
       }
-      if (selectedService === 'personal_return') points.quote = serverPriceCents === null ? null : { amountCents: serverPriceCents, label: (serverPriceCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac' };
-      if (!Number.isInteger(serverPriceCents) || serverPriceCents < 50 || selectedService !== 'personal_return') {
+      if (['personal_return','vehicle_only'].includes(selectedService)) points.quote = serverPriceCents === null ? null : { amountCents: serverPriceCents, label: (serverPriceCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac' };
+      if (!Number.isInteger(serverPriceCents) || serverPriceCents < 50 || !['personal_return','vehicle_only'].includes(selectedService)) {
         throw new Error('Le tarif doit être confirmé avant de pouvoir payer et réserver cette course.');
       }
       const draftArgs = {
@@ -773,7 +777,7 @@
         p_pickup_at: pickupAt.toISOString(),
         p_vehicle_id: form.elements.vehicle_id.value,
         p_allow_foldable_transport: form.elements.allow_foldable_transport.checked,
-        p_additional_info: [selectedService === 'vehicle_only' && keysAddress?.value.trim() ? `Adresse de récupération des clés : ${keysAddress.value.trim()}` : '', selectedService === 'vehicle_only' && keysContact?.value.trim() ? `Personne qui remettra les clés : ${keysContact.value.trim()}` : '', form.elements.additional_info?.value?.trim() || ''].filter(Boolean).join('\n'),
+        p_additional_info: [selectedService === 'vehicle_only' && keysAddress?.value.trim() ? `Adresse de récupération des clés : ${keysAddress.value.trim()}` : '', selectedService === 'vehicle_only' && keysContact?.value.trim() ? `Personne qui remettra les clés : ${keysContact.value.trim()}` : '', selectedService === 'vehicle_only' && validKeysPhone() ? `Téléphone de remise des clés : ${keysPhone.value.trim()}` : '', form.elements.additional_info?.value?.trim() || ''].filter(Boolean).join('\n'),
         p_terms_accepted: form.elements.terms_accepted.checked,
         p_terms_version: TERMS_VERSION,
         p_privacy_accepted: form.elements.privacy_accepted.checked,

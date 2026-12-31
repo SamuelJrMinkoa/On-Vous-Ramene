@@ -88,7 +88,15 @@
    });update();
  }
  function confirmIdentity(data){
-   const d=data.details||{};const p=step('Pouvez-vous confirmer que vous êtes bien avec le client ?');
+   const d=data.details||{};
+   if(d.service_type==='vehicle_only'){
+    const p=step('Pouvez-vous confirmer la personne qui remet les clés ?');
+    p.append(el('p',d.key_pickup_contact||'Personne non renseignée','trip-identify'));
+    if(!d.key_pickup_contact||!d.key_pickup_address){p.append(el('p','Contactez OVR pour vérifier la remise des clés.','trip-intro'));return}
+    p.append(el('p',d.key_pickup_address,'trip-intro'));if(d.key_pickup_phone)p.append(el('p',d.key_pickup_phone,'trip-intro'));
+    p.append(btn('Confirmer',()=>confirmAddresses(data)));return;
+   }
+   const p=step('Pouvez-vous confirmer que vous êtes bien avec le client ?');
    p.append(el('p',d.first_name||'Prénom non renseigné','trip-identify'));
    if(!d.first_name||d.first_name==='Non renseigné'){p.append(el('p','Contactez OVR pour vérifier l’identité du client.','trip-intro'));return}
    p.append(btn('Confirmer',()=>confirmAddresses(data)));

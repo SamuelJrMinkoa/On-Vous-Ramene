@@ -18,12 +18,12 @@ Deno.serve(async(req)=>{
   if(error||!user?.id||!user.email_confirmed_at)return reply({error:'Compte myOVR vérifié requis.'},401);
   const text=await req.text();if(text.length>1100000)return reply({error:'Demande trop volumineuse.'},413);
   let input;try{input=JSON.parse(text)}catch{return reply({error:'Demande invalide.'},400)}
-  const args=input?.booking;if(!args||typeof args!=='object'||Array.isArray(args)||!uuid(input.idempotencyKey)||args.p_service_type!=='personal_return'||!Number.isInteger(args.p_duration_seconds)||args.p_duration_seconds<=0||args.p_duration_seconds>=3000||!uuid(args.p_vehicle_id)||!fields.every(f=>Object.hasOwn(args,f)))return reply({error:'Demande invalide.'},400);
+  const args=input?.booking;if(!args||typeof args!=='object'||Array.isArray(args)||!uuid(input.idempotencyKey)||!['personal_return','vehicle_only'].includes(args.p_service_type)||!Number.isInteger(args.p_duration_seconds)||args.p_duration_seconds<=0||args.p_duration_seconds>=3000||!uuid(args.p_vehicle_id)||!fields.every(f=>Object.hasOwn(args,f)))return reply({error:'Demande invalide.'},400);
   const clean=Object.fromEntries(fields.map(f=>[f,args[f]]));
   // Existing authenticated customer quote, same tariff as the map and Stripe checkout.
   const authenticated=createClient(env('SUPABASE_URL'),env('SUPABASE_PUBLISHABLE_KEY')||env('SUPABASE_ANON_KEY'),{global:{headers:{Authorization:bearer}},auth:{persistSession:false,autoRefreshToken:false}});
   if(!key)return reply({error:'Vérification du trajet momentanément indisponible.'},503);
-  const r=await verifyCashRoute({args:clean,key,rings,quote:async(duration:number)=>{const q=await authenticated.rpc('quote_my_ovr_booking',{p_service_type:'personal_return',p_duration_seconds:duration});if(q.error)throw Error();return q.data;}});
+  const r=await verifyCashRoute({args:clean,key,rings,quote:async(duration:number)=>{const q=await authenticated.rpc('quote_my_ovr_booking',{p_service_type:clean.p_service_type,p_duration_seconds:duration});if(q.error)throw Error();return q.data;}});
   if(r.error)return reply({error:r.error},422);
   const booked=await db.rpc('create_my_ovr_cash_booking',{...r.verified,p_idempotency_key:input.idempotencyKey,p_user:user.id});
   if(booked.error||!booked.data?.id)return reply({error:'La demande en espèces n’a pas pu être enregistrée. Vérifiez vos réservations avant de réessayer.'},409);

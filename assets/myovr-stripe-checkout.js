@@ -118,7 +118,7 @@
     if (row.cash_booking_fixed === true || !valid(row.id) || !['pending_payment','pending_validation','under_review'].includes(row.status)) return;
     const draft=row.status==='pending_payment';
     const ongoing=row.payment_status==='checkout_open';
-    const eligible=enabled && row.service_type==='personal_return' &&
+    const eligible=enabled && ['personal_return','vehicle_only'].includes(row.service_type) &&
       (draft?row.payment_status==='pending_online':row.payment_status==='due_on_site'&&['card_on_site','cash_on_site'].includes(row.payment_method)) &&
       Number.isInteger(row.estimated_price_cents) && row.estimated_price_cents>=50 && Date.parse(row.pickup_at)>Date.now()+45*60000;
     if (!ongoing && !eligible) return;
