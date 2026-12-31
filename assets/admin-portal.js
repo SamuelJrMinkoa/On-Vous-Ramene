@@ -586,7 +586,7 @@
     let panel = document.getElementById("admin-customer-booking-action");
     if (!panel) {
       panel = document.createElement("section"); panel.id = "admin-customer-booking-action"; panel.className = "portal-card admin-booking-action"; panel.hidden = true;
-      panel.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATION MY OVR</p><h2>Traitement sécurisé d’une demande</h2></div><button type="button" class="button button-secondary" data-close-booking-detail>Fermer le détail</button></div><p class="portal-copy" data-booking-action-notice>Chargement de la demande…</p><dl class="admin-booking-details" data-booking-action-details></dl><label class="admin-booking-reason-wrap" data-booking-reason-wrap hidden>Motif obligatoire du refus<textarea data-booking-reason rows="3" maxlength="2000"></textarea></label><div class="myovr-booking-actions admin-booking-actions"><button class="button button-secondary" type="button" data-booking-admin-action="under_review">Étudier la demande</button><button class="button button-primary" type="button" data-booking-admin-action="accepted">Accepter</button><button class="button button-danger" type="button" data-booking-admin-action="refused">Refuser</button></div>';
+      panel.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> RÉSERVATION MY OVR</p><h2>Traitement sécurisé d’une demande</h2></div><button type="button" class="button button-secondary" data-close-booking-detail>Fermer le détail</button></div><p class="portal-copy" data-booking-action-notice>Chargement de la demande…</p><dl class="admin-booking-details" data-booking-action-details></dl><label class="admin-booking-reason-wrap" data-booking-reason-wrap hidden><span data-booking-reason-label>Motif obligatoire du refus</span><textarea data-booking-reason rows="3" maxlength="2000"></textarea></label><div class="myovr-booking-actions admin-booking-actions"><button class="button button-secondary" type="button" data-booking-admin-action="under_review">Étudier la demande</button><button class="button button-primary" type="button" data-booking-admin-action="accepted">Accepter</button><button class="button button-danger" type="button" data-booking-admin-action="refused">Refuser</button><button class="button button-danger" type="button" data-booking-admin-action="cancelled">Annuler la course</button></div>';
       (workspace.querySelector("#admin-page-bookings")||workspace).prepend(panel);
     }
     openAdminWorkspace("myovr","bookings",false);
@@ -649,6 +649,16 @@
       ];
       detailsNode.replaceChildren();
       values.forEach(([label, value]) => { const dt = document.createElement("dt"); dt.textContent = label; const dd = document.createElement("dd"); dd.textContent = value; detailsNode.append(dt, dd); });
+      if (row.status === "cancelled") {
+        const dt = document.createElement("dt"); dt.textContent = "Motif d’annulation";
+        const dd = document.createElement("dd"); dd.textContent = "Chargement…";
+        detailsNode.append(dt, dd);
+        try {
+          const { data: history, error: historyError } = await client.from("customer_booking_status_history")
+            .select("reason").eq("booking_id", row.id).eq("status","cancelled").order("created_at",{ascending:false}).limit(1).maybeSingle();
+          dd.textContent = historyError ? "Motif indisponible. Actualisez la page." : history?.reason || "Non renseigné";
+        } catch { dd.textContent = "Motif indisponible. Actualisez la page."; }
+      }
       if (row.payment_method === "card_online") {
         const dt = document.createElement("dt"); dt.textContent = "Paiement Stripe";
         const dd = document.createElement("dd");
@@ -677,6 +687,19 @@
       }
       renderDriverResponses(panel, row.id);
       const reasonWrap = panel.querySelector("[data-booking-reason-wrap]");
+      const reasonInput = panel.querySelector("[data-booking-reason]");
+      const reasonLabel = panel.querySelector("[data-booking-reason-label]");
+      let activeReasonAction = null;
+      function showReasonFor(status) {
+        const required = status === "refused" || status === "cancelled";
+        if (activeReasonAction !== status) reasonInput.value = "";
+        activeReasonAction = required ? status : null;
+        reasonWrap.hidden = !required;
+        reasonLabel.textContent = status === "cancelled" ? "Justification obligatoire de l’annulation" : "Motif obligatoire du refus";
+        reasonInput.required = required;
+        reasonInput.minLength = 3;
+        return required;
+      }
       panel.querySelectorAll("[data-booking-admin-action]").forEach((button) => button.addEventListener("click", async () => {
         const status = button.dataset.bookingAdminAction;
         if(!decisionChoices.has(status)||button.disabled)return;
@@ -684,10 +707,10 @@
           noticeNode.textContent="Attribuez un chauffeur actif et validé avant d’accepter.";
           return;
         }
-        reasonWrap.hidden = status !== "refused";
-        const reason = panel.querySelector("[data-booking-reason]").value.trim();
-        if (status === "refused" && reason.length < 3) { noticeNode.textContent = "Saisissez le motif du refus avant de continuer."; panel.querySelector("[data-booking-reason]").focus(); return; }
-        const confirmation = status === "accepted" ? "Confirmer l’acceptation et envoyer l’e-mail au client ?" : status === "refused" ? "Confirmer le refus et envoyer son motif au client ?" : (row.status === "accepted" ? "Repasser la demande en cours d’étude et en informer le client ?" : "Passer la demande en cours d’étude et prévenir le client ?");
+        const requiresReason = showReasonFor(status);
+        const reason = requiresReason ? reasonInput.value.trim() : "";
+        if (requiresReason && reason.length < 3) { noticeNode.textContent = status === "cancelled" ? "Saisissez la justification de l’annulation avant de continuer." : "Saisissez le motif du refus avant de continuer."; reasonInput.focus(); return; }
+        const confirmation = status === "accepted" ? "Confirmer l’acceptation et envoyer l’e-mail au client ?" : status === "refused" ? "Confirmer le refus et envoyer son motif au client ?" : status === "cancelled" ? cancellationConfirmation(row) : (row.status === "accepted" ? "Repasser la demande en cours d’étude et en informer le client ?" : "Passer la demande en cours d’étude et prévenir le client ?");
         if (!window.confirm(confirmation)) return;
         panel.querySelectorAll("[data-booking-admin-action]").forEach((item) => { item.disabled = true; });
         try {
@@ -706,7 +729,7 @@
       const intent = params.get("booking_action");
       if (intent && decisionChoices.has(intent)) {
         panel.querySelector(`[data-booking-admin-action="${intent}"]`)?.classList.add("is-email-action");
-        if (intent === "refused") reasonWrap.hidden = false;
+        if (intent === "refused" || intent === "cancelled") showReasonFor(intent);
       }
     } catch {
       closeBookingDetail();
@@ -714,10 +737,14 @@
     }
   }
 
+  function cancellationConfirmation(booking) {
+    return "Confirmer l’annulation de la course " + booking.reservation_number + " ? Le client recevra un e-mail." +
+      (booking.payment_method === "card_online" && booking.payment_status === "paid_online" ? "\nLe règlement passera en remboursement à examiner dans Stripe (aucun remboursement automatique)." : "");
+  }
   function quickBookingChoices(status) {
     if (status === "pending_validation") return [["accepted", "Accepter"], ["under_review", "En cours d’étude"], ["refused", "Refuser"]];
     if (status === "under_review") return [["accepted", "Accepter"], ["refused", "Refuser"]];
-    if (status === "accepted") return [["under_review", "Repasser en cours d’étude"]];
+    if (status === "accepted") return [["under_review", "Repasser en cours d’étude"], ["cancelled", "Annuler la course"]];
     return [];
   }
   function quickBookingActions(booking) {
@@ -835,14 +862,15 @@
           message("Attribuez un chauffeur actif et validé avant d’accepter.",true);return;
         }
         let reason = "";
-        if (status === "refused") {
-          const supplied = window.prompt("Motif du refus de " + booking.reservation_number + " (communiqué au client) :");
+        if (status === "refused" || status === "cancelled") {
+          const supplied = window.prompt((status === "cancelled" ? "Justification obligatoire de l’annulation de " : "Motif du refus de ") + booking.reservation_number + (status === "cancelled" ? " (visible dans l’historique de réservation) :" : " (communiqué au client) :"));
           if (supplied === null) return;
           reason = supplied.trim();
-          if (reason.length < 3) { message("Saisissez un motif de refus avant de continuer.", true); return; }
+          if (reason.length < 3) { message(status === "cancelled" ? "Saisissez une justification d’annulation avant de continuer." : "Saisissez un motif de refus avant de continuer.", true); return; }
+          if (status === "cancelled" && reason.length > 2000) { message("Le motif ne peut pas dépasser 2 000 caractères.", true); return; }
         }
         const label = quickBookingChoices(booking.status).find(([option]) => option === status)?.[1];
-        if (!window.confirm(label + " · " + booking.reservation_number + " ? Le changement sera communiqué au client.")) return;
+        if (!window.confirm(status === "cancelled" ? cancellationConfirmation(booking) : label + " · " + booking.reservation_number + " ? Le changement sera communiqué au client.")) return;
         control.disabled = true;
         try {
           const { data: result, error: actionError } = await client.functions.invoke("admin-update-myovr-booking", { body: { bookingId: booking.id, status, reason } });
@@ -1167,3 +1195,4 @@
     finally { button.disabled=false; }
   }
 })();
+
