@@ -152,7 +152,7 @@
         add(whatsappOperatorAnswer);
         window.OVR_QUOKKA_ANALYTICS?.record('whatsapp-operator',null,true);
       } else if(match) {
-        add(match[1],{action:match[2]});
+        add(match[3] === 'booking' ? match[1].replace('deux heures',window.OVRBookingLeadTime?.words() ?? 'deux heures') : match[1],{action:match[2]});
         if(match[3]) window.OVR_QUOKKA_ANALYTICS?.record(match[3],null,true);
       } else {
         add('Je ne suis pas sûr de pouvoir vous répondre. Vous pouvez écrire à l’équipe OVR sur WhatsApp.',{action:human});

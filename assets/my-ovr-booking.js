@@ -103,13 +103,15 @@
     if (`${final.year}-${final.month}-${final.day}` !== dateValue || `${final.hour}:${final.minute}` !== timeValue) return null;
     return result;
   }
+  const leadTimeHours = () => window.OVRBookingLeadTime?.hours() ?? 2;
+  const leadTimeWords = () => window.OVRBookingLeadTime?.words() ?? 'deux heures';
   function refreshPickupTimes() {
     const dateInput = form.elements.pickup_date;
     const timeSelect = form.elements.pickup_time;
     const previous = timeSelect.value;
     timeSelect.replaceChildren(new Option('Choisir une heure', ''));
     if (!dateInput.value) return;
-    const earliest = Date.now() + 2 * 60 * 60 * 1000;
+    const earliest = Date.now() + leadTimeHours() * 60 * 60 * 1000;
     for (let minutes = 0; minutes < 24 * 60; minutes += 15) {
       const value = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
       const instant = parisInstant(dateInput.value, value);
@@ -178,7 +180,7 @@
     const missing = items.find(([condition]) => condition);
     if (missing) return { field: missing[1], message: missing[2] };
     const pickup = selectedPickupInstant();
-    if (!pickup || pickup.getTime() < Date.now() + 2 * 60 * 60 * 1000) return { field: form.elements.pickup_date, message: 'Choisissez un créneau au moins deux heures à l’avance.' };
+    if (!pickup || pickup.getTime() < Date.now() + leadTimeHours() * 60 * 60 * 1000) return { field: form.elements.pickup_date, message: `Choisissez un créneau au moins ${leadTimeWords()} à l’avance.` };
     return null;
   }
   function reportBookingIssue(issue) {
@@ -655,6 +657,7 @@
   }
   form.elements.pickup_date.min = parisDateValue();
   form.elements.pickup_date.addEventListener('change', () => { refreshPickupTimes(); updateSubmitState(); });
+  window.addEventListener('ovr:booking-lead-time-changed', () => { form.elements.pickup_date.min = parisDateValue(); refreshPickupTimes(); updateSubmitState(); });
   form.elements.pickup_time.addEventListener('change', updateSubmitState);
   form.querySelectorAll('[name="payment_method"]').forEach((input) => input.addEventListener('change', updateSubmitState));
   form.elements.vehicle_id.addEventListener('change', updateSubmitState);
@@ -761,8 +764,8 @@
       const lower = String(error?.message || '').toLowerCase();
       const readable = lower.includes('function') && lower.includes('does not exist')
         ? 'La fonction de r\u00e9servation n\u2019est pas disponible. Contactez OVR.'
-        : lower.includes('2 hours') || lower.includes('two hours')
-          ? 'La r\u00e9cup\u00e9ration doit \u00eatre r\u00e9serv\u00e9e au minimum deux heures \u00e0 l\u2019avance.'
+        : lower.includes('2 hours') || lower.includes('two hours') || lower.includes('hour(s) ahead')
+          ? `La réservation doit être effectuée au minimum ${leadTimeWords()} à l’avance.`
           : error?.message || 'La demande n\u2019a pas pu \u00eatre enregistr\u00e9e. R\u00e9essayez ou contactez OVR.';
       note(readable, true);
     } finally {
@@ -775,6 +778,7 @@
   document.querySelectorAll('[data-myovr-panel="overview"],[data-myovr-panel="booking"]').forEach((panel) => mapPanelObserver.observe(panel, { attributes: true, attributeFilter: ['hidden'] }));
   window.addEventListener('myovr:view-changed', (event) => {
     const isBookingView = event.detail?.view === 'booking';
+    if (isBookingView) { form.elements.pickup_date.min = parisDateValue(); refreshPickupTimes(); updateSubmitState(); }
     const destination = document.getElementById(isBookingView ? 'myovr-booking-panel-mount' : 'myovr-booking-mount');
     if (destination && layout.parentElement !== destination) destination.append(layout);
     if (isBookingView && !points?.quoteReady && bookingStep !== 1) resetBookingSteps?.();

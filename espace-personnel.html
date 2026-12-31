@@ -33,7 +33,8 @@
   <script src="assets/ovr-map-config.js" defer></script>
   <script src="/assets/ovr-route-coverage.js?v=1" defer></script>
   <script src="route-simulator.js?v=tariff-five-1" defer></script>
-  <script src="assets/my-ovr-booking.js?v=payment-choice-2" defer></script>
+  <script src="/assets/myovr-lead-time.js?v=20270102" defer></script>
+  <script src="assets/my-ovr-booking.js?v=lead-time-reveillon-1" defer></script>
   <link rel="stylesheet" href="assets/myovr-club-events.css?v=invitation-style-2">
   <script src="assets/myovr-club-events.js?v=invitation-style-2" defer></script><link rel="stylesheet" href="assets/myovr-club-pickup.css?v=1">
   <link rel="stylesheet" href="/assets/ovr-member-followup.css?v=modal-1"><link rel="stylesheet" href="/assets/ovr-confirm-logout.css?v=1"><script defer src="/assets/ovr-confirm-logout.js?v=session-controls-1"></script><script defer src="/assets/ovr-member-followup.js?v=modal-1"></script><link rel="stylesheet" href="assets/myovr-booking-payment-first.css?v=payment-choice-2"><script src="assets/myovr-stripe-checkout.js?v=modal-cash-1" defer></script><link rel="stylesheet" href="assets/myovr-favorite-drivers.css?v=1"><script src="assets/myovr-favorite-drivers.js?v=1" defer></script><script defer src="/assets/ovr-portrait-crop.js?v=1"></script><script src="assets/account-portal.js?v=contact-choice-2" defer></script>
@@ -62,7 +63,7 @@
     }
   </style>
 <link rel="stylesheet" href="/assets/myovr-quokka-help.css?v=7">
-<script defer src="/assets/ovr-quokka-analytics.js?v=safety-partners-1"></script><script src="/assets/myovr-quokka-help.js?v=quokka-payment-first-1" defer></script>
+<script defer src="/assets/ovr-quokka-analytics.js?v=safety-partners-1"></script><script src="/assets/myovr-quokka-help.js?v=lead-time-reveillon-1" defer></script>
   <link rel="stylesheet" href="/assets/myovr-onboarding-contrast.css?v=service-photos-2">
 <link rel="stylesheet" href="assets/myovr-booking-records-modern.css?v=contact-choice-2">
   <link rel="stylesheet" href="/assets/myovr-floating-hearts.css?v=1">
@@ -247,7 +248,7 @@
                       </label>
                     </div>
                     <div class="myovr-form-row myovr-pickup-fields"><label for="myovr-pickup-date">Date de r&eacute;cup&eacute;ration<input id="myovr-pickup-date" name="pickup_date" type="date" required></label><label for="myovr-pickup-time">Heure de r&eacute;cup&eacute;ration<select id="myovr-pickup-time" name="pickup_time" required><option value="">Choisir une heure</option></select></label></div>
-                    <p class="myovr-lead-time-note">Pour vous garantir une prise en charge optimale, votre voiturier doit être réservé au minimum 2 heures à l'avance.</p>
+                    <p class="myovr-lead-time-note">Pour vous garantir une prise en charge optimale, votre voiturier doit être réservé au minimum <strong data-myovr-lead-time>deux heures</strong> à l'avance.</p><p class="myovr-lead-time-note" data-myovr-lead-notice hidden>Exception réveillon : ce délai est réduit à une heure jusqu’au 1er janvier inclus.</p>
                     <label class="myovr-consent-toggle"><input name="allow_foldable_transport" type="checkbox"><span class="myovr-toggle-track" aria-hidden="true"></span><span><strong>Autorisation facultative</strong><small>J’autorise le voiturier à ranger une trottinette ou un vélo électrique pliable dans le coffre de ma voiture.</small></span></label>
                     <label class="myovr-consent-toggle is-required"><input name="terms_accepted" type="checkbox" required><span class="myovr-toggle-track" aria-hidden="true"></span><span><strong>Acceptation obligatoire</strong><small>J'accepte les <a href="conditions-generales-vente.html" target="_blank" rel="noopener">Conditions générales de vente d'OVR</a>.</small></span></label>
                     <label class="myovr-consent-toggle is-required"><input name="privacy_accepted" type="checkbox" required><span class="myovr-toggle-track" aria-hidden="true"></span><span><strong>Acceptation obligatoire</strong><small>J'accepte la <a href="mentions-legales.html#donnees-personnelles" target="_blank" rel="noopener">Politique de confidentialité et de protection des données personnelles d'OVR (RGPD)</a>.</small></span></label>
@@ -343,7 +344,7 @@
               <img src="assets/ovr-event-route.webp" alt="Un conducteur tient le volant de sa voiture" loading="lazy" decoding="async">
               <p class="myovr-tip-lead">Le meilleur moment pour organiser votre retour, c’est avant d’en avoir besoin. Que vous alliez au restaurant, chez des amis ou à un événement, prenez quelques minutes pour choisir votre point de départ, votre destination et l’heure à laquelle vous comptez quitter les lieux.</p>
 <h2>Commencez par la carte</h2><p>Sur la carte myOVR, saisissez l’adresse où le chauffeur doit vous rejoindre et l’adresse d’arrivée. Sélectionnez la bonne suggestion pour chaque lieu et vérifiez le trajet affiché ainsi que l’estimation. Au départ d’un lieu avec plusieurs entrées, choisissez celle qui est la plus facile à repérer. Le nom de l’établissement ne suffit pas toujours, notamment quand le parking se trouve dans une autre rue.</p>
-<h2>Envoyez votre demande à temps</h2><p>Déposez votre demande au moins deux heures avant l’heure de prise en charge souhaitée. Si vous connaissez déjà l’heure de votre retour, n’attendez pas la fin de la soirée pour réserver. L’estimation ne réserve pas de chauffeur : elle sert à préparer la demande. Attendez la confirmation d’OVR avant de compter sur le trajet.</p>
+<h2>Envoyez votre demande à temps</h2><p>Déposez votre demande au moins <span data-myovr-lead-time>deux heures</span> avant l’heure de prise en charge souhaitée. Si vous connaissez déjà l’heure de votre retour, n’attendez pas la fin de la soirée pour réserver. L’estimation ne réserve pas de chauffeur : elle sert à préparer la demande. Attendez la confirmation d’OVR avant de compter sur le trajet.</p>
 <h2>Préparez les détails qui font gagner du temps</h2><p>Gardez vos clés à portée de main, retenez où est garée votre voiture et vérifiez que le numéro de téléphone de votre profil est à jour. Si votre lieu de prise en charge ou votre heure change, contactez OVR dès que possible plutôt que d’attendre l’arrivée du chauffeur.</p>
 <p class="myovr-tip-cta-copy">Votre adresse de départ est prête ? Commencez par estimer le trajet sur la carte.</p>
               <button type="button" class="myovr-button" data-myovr-view="overview">Estimer mon trajet</button>

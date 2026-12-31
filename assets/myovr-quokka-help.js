@@ -279,7 +279,7 @@
     const canonicalIds = {'réserver':'booking','tarif':'price','suivi':'booking-status','paiement':'payment','annulation':'cancellation','délai':'booking-delay','préférences':'preferences','profil':'profile','notifications':'notifications','entreprise':'enterprise','facture':'invoice','chauffeur-profile':'driver-profile','change-chauffeur':'driver-change','late-chauffeur':'driver-late','another-person':'different-passenger','nobody-at-arrival':'keys'};
     if(entry) window.OVR_QUOKKA_ANALYTICS?.record(canonicalIds[entry[0]] || entry[0],null,true);
     else if (!/^(bonjour|salut|bonsoir|coucou|merci(?: beaucoup)?)$/.test(plain)) window.OVR_QUOKKA_ANALYTICS?.record('unknown',question,false);
-    if(entry)message(entry[3],false,entry[4]&&entry[0]!=='assistance'?[entry[4],entry[5]]:null,entry[6]===true||['assistance','change-chauffeur','late-chauffeur'].includes(entry[0]));
+    if(entry)message((['réserver','délai'].includes(entry[0]) ? entry[3].replace('deux heures',window.OVRBookingLeadTime?.words() ?? 'deux heures') : entry[3]),false,entry[4]&&entry[0]!=='assistance'?[entry[4],entry[5]]:null,entry[6]===true||['assistance','change-chauffeur','late-chauffeur'].includes(entry[0]));
     else if (/^(bonjour|salut|bonsoir|coucou)$/.test(plain)) message('Bonjour ! Je peux vous guider pour une réservation, un tarif, un paiement ou votre compte myOVR.');
     else if (/^merci(?: beaucoup)?$/.test(plain)) message('Avec plaisir !');
     else message('Je ne suis pas sûr de la réponse. Vous pouvez nous écrire sur WhatsApp : quelqu’un de l’équipe OVR pourra vous aider.',false,null,true);
