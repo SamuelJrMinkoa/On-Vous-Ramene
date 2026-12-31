@@ -1,0 +1,24 @@
+/* Transparent press-logo ribbon in the homepage introduction. */
+.ovr-press-hero{position:relative;max-width:min(100%,540px);min-width:0;margin-top:clamp(23px,3.4vw,32px);padding:0;background:none;border:0;box-shadow:none;}
+.ovr-press-hero h2{margin:0 42px 12px 0;font-family:Manrope,var(--font-display),sans-serif;font-size:clamp(20px,2.2vw,25px);font-weight:800;line-height:1.23;letter-spacing:-.025em;color:#f7f8ff;}
+.ovr-press-hero-window{width:100%;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 5%,#000 95%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0%,#000 5%,#000 95%,transparent 100%);}
+.ovr-press-hero-track{display:flex;align-items:center;width:max-content;animation:ovr-press-move 28s linear infinite;will-change:transform;}
+.ovr-press-hero-group{display:flex;align-items:center;flex:0 0 auto;gap:clamp(24px,3vw,40px);list-style:none;margin:0;padding:8px clamp(24px,3vw,40px) 10px 0;}
+.ovr-press-hero-logo{display:grid;place-items:center;flex:0 0 auto;width:clamp(128px,15.5vw,176px);height:clamp(54px,6vw,67px);margin:0;padding:0;background:none;border:none;box-shadow:none;}
+.ovr-press-hero-logo img{width:100%;height:100%;display:block;object-fit:contain;background:transparent;filter:none;}
+.ovr-press-hero-logo--montagne img,.ovr-press-hero-logo--radio img{filter:brightness(0) invert(1);}
+.ovr-press-hero-logo--pic{width:92px;}
+.ovr-press-hero-logo--pic img{width:auto;height:55px;max-width:100%;}
+.ovr-press-hero-logo--eco img{max-height:58px;}
+.ovr-press-hero-logo--connecteur img{max-height:52px;}
+.ovr-press-hero-pause,.ovr-press-hero-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.ovr-press-hero-pause-label{position:absolute;right:0;top:-5px;display:grid;place-items:center;width:40px;height:40px;cursor:pointer;color:#f7f8ff;background:transparent;border:0;}
+.ovr-press-hero-pause-label svg{width:22px;height:22px;}
+.ovr-press-hero-pause-label .ovr-press-hero-play-icon{display:none;}
+.ovr-press-hero-pause:checked+.ovr-press-hero-pause-label .ovr-press-hero-pause-icon{display:none;}
+.ovr-press-hero-pause:checked+.ovr-press-hero-pause-label .ovr-press-hero-play-icon{display:block;}
+.ovr-press-hero-pause:focus-visible+.ovr-press-hero-pause-label{outline:2px solid #c9eaff;outline-offset:1px;border-radius:8px;}
+.ovr-press-hero-pause:checked~.ovr-press-hero-window .ovr-press-hero-track,.ovr-press-hero-window:hover .ovr-press-hero-track{animation-play-state:paused;}
+@keyframes ovr-press-move{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+@media(max-width:700px){.ovr-press-hero{margin-top:26px;}.ovr-press-hero h2{font-size:21px;margin-bottom:9px;}.ovr-press-hero-logo{width:142px;height:57px;}.ovr-press-hero-logo--pic{width:83px;}.ovr-press-hero-logo--pic img{height:49px;}.ovr-press-hero-group{gap:26px;padding-right:26px;}}
+@media(prefers-reduced-motion:reduce){.ovr-press-hero-track{animation:none;transform:none;will-change:auto;}.ovr-press-hero-window{overflow-x:auto;-webkit-mask-image:none;mask-image:none;}.ovr-press-hero-group[aria-hidden=true]{display:none;}.ovr-press-hero-pause,.ovr-press-hero-pause-label{display:none;}}
