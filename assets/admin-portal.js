@@ -448,7 +448,7 @@
     workspace.dataset.navigationReady = "true";
     const universes = {
       myovr:{name:"myOVR", description:"Comptes particuliers, réservations, encaissements et tarifs des trajets.", pages:[
-        ["overview-myovr","Tableau de bord",[]],["bookings","Réservations",["#admin-booking-list"]],["customers","Comptes myOVR",["#admin-customer-list"]],
+        ["overview-myovr","Tableau de bord",[]],["bookings","Réservations",["#admin-booking-list"]],["complaints","Réclamations",[]],["customers","Comptes myOVR",["#admin-customer-list"]],
         ["finances","Finances",["#admin-financial-stats"]],["myovr-pricing","Tarifs des trajets",["#admin-route-tariffs"]]
       ]},
       club:{name:"OVR Club",description:"Demandes événementielles, entreprises et tarifs professionnels.",pages:[
@@ -520,16 +520,20 @@
         heading.textContent=key==="shared"?universe.name:"Univers "+universe.name;
         for(const [id,label] of universe.pages){
           const item=button("admin-nav-item",label);item.dataset.adminSection=id;
+          if(id==="complaints")item.classList.add("admin-claim-nav");
           item.setAttribute("aria-current",id===nextPage?"page":"false");
           item.setAttribute("aria-controls","admin-page-"+id);
           item.addEventListener("click",()=>openAdminWorkspace(key,id));subnav.append(item);
         }
       }
       if(changed&&overviews.has(nextPage))void overviews.get(nextPage)?.();
+      window.OVRAdminComplaints?.decorateNavigation();
+      if(changed&&nextPage==="complaints")window.OVRAdminComplaints?.onOpen(client);
       if(changed&&nextPage==="driver-profiles")document.getElementById("ovr-driver-review-refresh")?.click();
       if(focus)(universe?heading:homeTitle).focus();
     };
     shell.append(toolbar,landing,activeArea);workspace.append(shell);
+    window.OVRAdminComplaints?.mountWorkspace(client,shell,pages.get("complaints"),()=>openAdminWorkspace("myovr","complaints"));
     openAdminWorkspace("home",undefined,false);
   }
   const businessStatuses = { pending: "En attente", approved: "Validé", rejected: "Refusé", suspended: "Suspendu", needs_information: "Complément demandé (ancien suivi)" };
@@ -686,6 +690,7 @@
         }
       }
       renderDriverResponses(panel, row.id);
+      if(row.status==="completed")void window.OVRAdminComplaints?.attachDetail(client,panel,row.id);
       const reasonWrap = panel.querySelector("[data-booking-reason-wrap]");
       const reasonInput = panel.querySelector("[data-booking-reason]");
       const reasonLabel = panel.querySelector("[data-booking-reason-label]");
@@ -924,8 +929,9 @@
       if(button)select.after(button);
     });
     const notificationList = document.getElementById("admin-notification-list");
-    if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => item.notification_type === "marketing_unsubscribe" ? `<li><strong>Désinscription aux actualités OVR</strong><span>${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}</small></li>` : item.notification_type === "customer_booking" ? `<li><strong>Nouvelle réservation · ${txt(item.payload.reservation_number)}</strong><span>${txt(item.payload.origin)} → ${txt(item.payload.destination)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(item.payload.pickup_at ? new Date(item.payload.pickup_at).toLocaleString("fr-FR") : "")}</small><a class="button button-secondary" href="administration.html?booking_id=${encodeURIComponent(item.payload.booking_id || "")}&booking_action=under_review">Ouvrir et traiter</a></li>` : `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
+    if (notificationList) notificationList.innerHTML = notifications.length ? notifications.map((item) => item.notification_type === "marketing_unsubscribe" ? `<li><strong>Désinscription aux actualités OVR</strong><span>${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}</small></li>` : item.notification_type === "customer_complaint" ? `<li class="admin-claim-notification"><strong>PRIORITÉ HAUTE · Réclamation reçue · ${txt(item.payload.reservation_number)}</strong><small>${new Date(item.created_at).toLocaleString("fr-FR")}</small><a class="button button-secondary" href="?booking_id=${encodeURIComponent(item.payload.booking_id || "")}">Ouvrir la réclamation</a></li>` : item.notification_type === "customer_booking" ? `<li><strong>Nouvelle réservation · ${txt(item.payload.reservation_number)}</strong><span>${txt(item.payload.origin)} → ${txt(item.payload.destination)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")} · ${txt(item.payload.pickup_at ? new Date(item.payload.pickup_at).toLocaleString("fr-FR") : "")}</small><a class="button button-secondary" href="administration.html?booking_id=${encodeURIComponent(item.payload.booking_id || "")}&booking_action=under_review">Ouvrir et traiter</a></li>` : `<li><strong>${item.account_type === "professional" ? "Inscription professionnelle" : "Inscription particulière"}</strong><span>${txt([item.payload.first_name, item.payload.last_name].filter(Boolean).join(" "))} · ${txt(item.payload.email)}</span><small>${new Date(item.created_at).toLocaleString("fr-FR")}${item.payload.business_name ? " · " + txt(item.payload.business_name) + " · SIRET " + txt(item.payload.siret) : ""}</small></li>`).join("") : "<li>Aucune notification.</li>";
     if (notificationList) void loadMarketingUnsubscribes(notificationList);
+    void window.OVRAdminComplaints?.refresh(client);
     const roleList = document.getElementById("admin-role-list");
     if (roleList) roleList.innerHTML = profiles.filter((item) => roleById.has(item.id)).map((item) => { const current = roleById.get(item.id); const name = [item.first_name,item.last_name].filter(Boolean).join(" ") || item.email; return `<tr><td>${txt(name)}</td><td>${txt(item.email)}</td><td>${txt(current)}</td><td><select class="admin-status-select" data-role-user="${txt(item.id)}" ${item.id === currentAdminId ? "disabled" : ""}><option value="customer" ${current === "customer" ? "selected" : ""}>Particulier</option><option value="professional" ${current === "professional" ? "selected" : ""}>Professionnel</option><option value="admin" ${current === "admin" ? "selected" : ""}>Administrateur</option></select></td></tr>`; }).join("");
     if (roleList) document.querySelectorAll("[data-role-user]").forEach((select) => select.addEventListener("change", async (event) => { const { error } = await client.rpc("admin_set_user_role", { target_user_id: event.currentTarget.dataset.roleUser, new_role: event.currentTarget.value }); if (error) { message(error.message, true); return; } message("Rôle du compte mis à jour.", false); await loadData(); }));
@@ -1108,7 +1114,7 @@
       document.documentElement.dataset.adminIdleBound = "true";
       ["pointerdown", "keydown", "touchstart", "wheel", "scroll"].forEach((eventName) => document.addEventListener(eventName, () => { if (!workspace.hidden) resetAdminIdleTimer(); }, { passive: true }));
     }
-    if (!notificationChannel) notificationChannel = client.channel("ovr-admin-registration-notifications").on("postgres_changes", { event: "INSERT", schema: "public", table: "admin_notifications" }, () => loadData().catch((error) => message(error.message, true))).subscribe();
+    if (!notificationChannel) notificationChannel = client.channel("ovr-admin-registration-notifications").on("postgres_changes", { event: "INSERT", schema: "public", table: "admin_notifications" }, (event) => { if(event.new?.notification_type==="customer_complaint")void window.OVRAdminComplaints?.refresh(client); return loadData().catch((error) => message(error.message, true)); }).subscribe();
     if (!document.getElementById("admin-account-stats")) {
       const overview = document.createElement("section"); overview.className = "portal-card"; overview.innerHTML = '<div class="portal-card-heading"><div><p class="eyebrow"><span></span> VUE D’ENSEMBLE</p><h2>Comptes OVR</h2></div><button class="button button-secondary" id="admin-push-optin" type="button">Activer les notifications</button></div><div class="admin-stats-grid" id="admin-account-stats"></div>';
       workspace.prepend(overview);
@@ -1195,4 +1201,5 @@
     finally { button.disabled=false; }
   }
 })();
+
 

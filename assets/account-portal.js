@@ -828,6 +828,7 @@
         return;
       }
       rows.forEach((row) => get('#myovr-bookings-list')?.append(makeCard(row)));
+      window.OVRComplaint?.mount(get('#myovr-bookings-list'), {client,ownerId,isCurrent:()=>activeUser?.id===ownerId,hasCompleted:rows.some(row=>row.status==='completed')});
       const sentRows=rows.filter(row=>row.status!=='pending_payment').slice(0,50);
       if(!sentRows.length)empty(get('#myovr-history-list'),'Votre historique est vide.');
       sentRows.forEach((row) => get('#myovr-history-list')?.append(makeCard(row)));
@@ -1930,3 +1931,4 @@
     }
   });
 })();
+
